@@ -94,7 +94,9 @@ export function checks(env) {
           for (const weight of [400, 600]) {
             const loaded = [];
             for (const f of families) {
-              const faces = await document.fonts.load(`${weight} 16px "${f}"`);
+              // A family whose local() names match nothing (Georgia on Linux) makes load()
+              // reject; the role then rests on its next family, so a rejection means "none".
+              const faces = await document.fonts.load(`${weight} 16px "${f}"`).catch(() => []);
               loaded.push(...faces.filter((x) => x.status === 'loaded'));
             }
             out[`${role} ${weight}`] = loaded.length;
