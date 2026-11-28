@@ -155,6 +155,16 @@ function bundles() {
   return out;
 }
 
+/** The text of a stylesheet (a bundle or a single file) as it is on disk, or null. */
+export function cssFromDisk(name, staticDir = join(root, 'crates/gitterrace-web/static')) {
+  const parts = bundles().get(name) ?? [name];
+  try {
+    return parts.map((f) => readFileSync(join(staticDir, f), 'utf8')).join('\n');
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Serves every script and stylesheet of `staticDir` from disk in `ctx`, over the binary's copies.
  * A page asks for them as `/static/app.js?v=<build>`, so the match is on the path and takes any
