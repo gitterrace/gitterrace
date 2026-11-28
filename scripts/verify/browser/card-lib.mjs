@@ -4,7 +4,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { serve, makeRepo, removeAll } from '../../lib/browser-lib.mjs';
+import { serve, makeRepo, removeAll, indexState, poll } from '../../lib/browser-lib.mjs';
 
 /** @param {any} env what browser-check.mjs set up (srv, r, browsers, context, dir, bin, ...) */
 export function checks(env) {
@@ -42,18 +42,28 @@ export function checks(env) {
       } finally { await b.close(); }
     }
     // A cold index: the build waits for a page that needs it, so the fragment asked first of
-    // all answers an empty body, and the card stays out of the page it was asked for.
+    // all answers an empty body, and once a page asks for the build the card fills in.
     const cfg = mkdtempSync(join(tmpdir(), 'gt-cold-'));
     writeFileSync(join(cfg, 'config.toml'), '[index]\nbuild_on_start = false\n');
     const fresh = makeRepo();
     const cold = await serve(bin, fresh, cfg);
     try {
-      const res = await fetch(cold.base + '/api/insight/HEAD/a.txt', {
-        headers: { cookie: `${(await cold.owner()).name}=${(await cold.owner()).value}` },
-      });
-      const body = await res.text();
-      r.verdict('file-card-fragment cold', body.trim() ? ['a card on a cold index'] : [],
+      const { name, value } = await cold.owner();
+      const card = async () => (await fetch(cold.base + '/api/insight/HEAD/a.txt', {
+        headers: { cookie: `${name}=${value}` },
+      })).text();
+      // The server reports the cold state itself: the case starts from it, not from a guess.
+      const before = await indexState(cold);
+      const body = await card();
+      r.verdict('file-card-fragment cold',
+        [before === 'queued' ? '' : `index ${before} before the card`,
+          body.trim() ? 'a card on a cold index' : ''].filter(Boolean),
         'nothing shown');
+      // The ask for the card started the build: asked again, the card fills in once it is built.
+      const filled = await poll(async () => (await card()).includes('fcard-body'),
+        'the card to fill in once the index is built').then(() => true, () => false);
+      r.verdict('file-card-fragment cold fills in', filled ? [] : ['the card never appeared'],
+        'card shown once built');
     } finally {
       await cold.stop();
       removeAll(cfg);

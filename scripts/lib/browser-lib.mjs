@@ -401,13 +401,19 @@ export async function serve(bin, dir, cfg = mkdtempSync(join(tmpdir(), 'gt-cfg-'
     child.on('exit', () => { servers.delete(child); done(); });
   });
   const origin = `http://127.0.0.1:${port}`;
-  let up = false;
-  for (let i = 0; i < 100 && !up; i++) {
-    try { up = (await fetch(origin + '/')).ok; } catch {}
-    if (!up) await new Promise((r) => setTimeout(r, 100));
+  // The list of repositories answers without asking for an index: a page of the repository
+  // would start the build of a server run with index.build_on_start off, and no case could then
+  // see the cold index it set out to see.
+  let items = null;
+  for (let i = 0; i < 100 && !items; i++) {
+    try {
+      const res = await fetch(origin + '/api/repos');
+      if (res.ok) items = await res.json();
+    } catch {}
+    if (!items) await new Promise((r) => setTimeout(r, 100));
   }
-  if (!up) { child.kill(); await exited; throw new Error(`${bin} did not answer on ${origin}`); }
-  const m = /href="(\/r\/[^"\/]+)\/?"/.exec(await (await fetch(origin + '/')).text());
+  if (!items) { child.kill(); await exited; throw new Error(`${bin} did not answer on ${origin}`); }
+  const m = items.length ? [null, items[0].href.replace(/\/$/, '')] : null;
   const secret = join(state, 'gitterrace', `add-token-${port}`);
   const owner = () => ownerCookie(origin, secret);
   // The one way a case runs the binary against this server. The join and remove commands read
@@ -422,6 +428,14 @@ export async function serve(bin, dir, cfg = mkdtempSync(join(tmpdir(), 'gt-cfg-'
   // so a folder removed before that fails with ENOTEMPTY.
   const stop = () => { child.kill(); return exited; };
   return { origin, base: m ? origin + m[1] : origin, stop, owner, cli, state };
+}
+
+/**
+ * The state of the server's index (queued, indexing, warming, ready or failed), as it reports
+ * itself. A case that needs a cold or a built index reads this, it never sleeps for either.
+ */
+export async function indexState(srv) {
+  return (await (await fetch(srv.base + '/api/progress')).json()).state;
 }
 
 /**

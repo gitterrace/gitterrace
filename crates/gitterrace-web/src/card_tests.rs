@@ -43,6 +43,23 @@ async fn a_cold_index_and_a_missing_path_answer_nothing() {
 }
 
 #[tokio::test]
+async fn a_card_asked_on_a_cold_index_starts_the_build_and_fills_in_once_built() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let p = repo(dir.path());
+    let cfg = crate::wiring_tests::with(|c| c.index.build_on_start = false);
+    let app = crate::wiring_tests::app(&p, cfg);
+    app.set_api(gitterrace_api::ApiState::open(&p).expect("api"));
+    tokio::spawn(crate::app::keep_index_fresh_supervised(std::sync::Arc::clone(&app)));
+    let r = crate::routes::router(std::sync::Arc::clone(&app));
+    let (_, body) = gitterrace_testkit::get(&r, "/api/insight/HEAD/src/a.rs").await;
+    assert_eq!(body, "", "the first ask answers nothing");
+    gitterrace_testkit::wait::until("the card fills in", || async {
+        gitterrace_testkit::get(&r, "/api/insight/HEAD/src/a.rs").await.1.contains("fcard-body")
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn a_folder_answers_badges_for_its_hot_entries() {
     let dir = tempfile::tempdir().expect("tmp");
     let p = repo(dir.path());

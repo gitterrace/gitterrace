@@ -103,6 +103,9 @@ pub(crate) async fn fragment(
 /// remembered.
 fn render(a: &App, rev: &str, path: &str) -> (String, bool) {
     if !a.insights_open() {
+        // With `index.build_on_start` off nothing else may have asked for the build yet: the
+        // card is the first page to want it, and it fills in on the next ask once built.
+        a.demand();
         return (String::new(), false);
     }
     let Some(api) = a.api() else {
