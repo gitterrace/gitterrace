@@ -6,7 +6,8 @@
 //
 //   node scripts/verify/browser/err-check.mjs [--bin target/debug/git-terrace]
 import { join, resolve } from 'node:path';
-import { root, loadPlaywright, launch, makeRepo, serve, guard } from '../../lib/browser-lib.mjs';
+import { root, loadPlaywright, launch, makeRepo, serve, guard,
+  eachBrowser } from '../../lib/browser-lib.mjs';
 
 const arg = (k, d) => {
   const i = process.argv.indexOf(k);
@@ -45,6 +46,20 @@ try {
   const part = await run([{ status: 404, path: /missing-for-guard$/ }]);
   say(part.length === 1 && part[0].startsWith('403 '),
     `err-guard narrow: an allowance covers only its own status and path (${part})`);
+  // A rejected page.evaluate in one engine must still reach the engines after it, and be named.
+  const seen = [];
+  const fake = async (n) => ({ b: { close: async () => seen.push(`close ${n}`) }, ctx: n });
+  let thrown = '';
+  try {
+    await eachBrowser(['webkit', 'firefox'], fake, async (ctx) => {
+      seen.push(`run ${ctx}`);
+      if (ctx === 'webkit') await b.newPage().then((p) => p.evaluate(() => Promise.reject(
+        new Error('NetworkError'))));
+    });
+  } catch (e) { thrown = String(e?.message ?? e); }
+  say(seen.join() === 'run webkit,close webkit,run firefox,close firefox'
+    && /webkit: .*NetworkError/.test(thrown) && !/firefox:/.test(thrown),
+  `each-browser: a rejection names its engine and spares the rest (${seen}; ${thrown})`);
 } finally {
   await b.close();
   srv.stop();

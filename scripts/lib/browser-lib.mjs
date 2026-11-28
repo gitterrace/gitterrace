@@ -493,11 +493,14 @@ export function lum(c) {
 
 /** Runs `fn(ctx, name, opts)` in a fresh context of each browser, closing the browser after it. */
 export async function eachBrowser(browsers, context, fn, opts) {
+  const lost = [];
   for (const name of browsers) {
     const { b, ctx } = await context(name, opts);
-    await fn(ctx, name);
+    // A throw (a rejected page.evaluate) must not skip the engines after it, nor leak this one.
+    try { await fn(ctx, name); } catch (e) { lost.push(`${name}: ${e?.stack ?? e}`); }
     await b.close();
   }
+  if (lost.length) throw new Error(`failed in ${lost.length} browser(s)\n${lost.join('\n')}`);
 }
 
 /** Runs `fn(browser, name)` in a freshly launched browser of each name, closing it after. */
