@@ -11,6 +11,12 @@ use gitterrace_types::ColorScheme;
 
 pub(crate) use crate::commit_line::{CommitRow, Count, Lead};
 use crate::fmt::{enc_path, enc_seg, esc_text, href};
+
+/// The most rows the file rail and the review panel list, so a page of 2,000 changed files
+/// stays inside its DOM budget: the full list stays in the files card. Not configurable
+/// (`review.plan_files` is the API's own cut and still applies below it).
+pub(crate) const DOM_ROWS: usize = 50;
+
 #[cfg(test)]
 pub(crate) use crate::views::code::{
     CodeMemo, code_html, code_html_first, code_is_cached, code_memo_has, code_memo_put,

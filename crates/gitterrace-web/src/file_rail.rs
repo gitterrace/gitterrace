@@ -1,15 +1,11 @@
 //! The file rail beside a diff: one list row per changed file, linking to the file's `#fN`
-//! anchor. At most `RAIL_ROWS` rows are written and a link to the first file left out follows,
+//! anchor. At most `DOM_ROWS` rows are written and a link to the first file left out follows,
 //! so a diff of thousands of files stays inside its DOM budget. The page script marks the
 //! current and the viewed rows.
 
 use askama::Template;
 
-use crate::views::FileStatRow;
-
-/// The most rows the rail lists, as many as the review panel: the full list stays in the files
-/// card. Not configurable.
-const RAIL_ROWS: usize = 50;
+use crate::views::{DOM_ROWS, FileStatRow};
 
 struct RailRow {
     anchor: String,
@@ -35,9 +31,9 @@ pub(crate) fn render<'a>(files: impl IntoIterator<Item = &'a FileStatRow>) -> St
     if all.is_empty() {
         return String::new();
     }
-    let rows = all.iter().take(RAIL_ROWS).map(|f| row(f)).collect();
-    let more = all.len().saturating_sub(RAIL_ROWS);
-    let more_anchor = all.get(RAIL_ROWS).map(|f| f.anchor.clone()).unwrap_or_default();
+    let rows = all.iter().take(DOM_ROWS).map(|f| row(f)).collect();
+    let more = all.len().saturating_sub(DOM_ROWS);
+    let more_anchor = all.get(DOM_ROWS).map(|f| f.anchor.clone()).unwrap_or_default();
     // A template that fails leaves the rail out: the files card still lists every file.
     Rail { rows, more_anchor, more }.render().unwrap_or_default()
 }
@@ -95,7 +91,7 @@ mod tests {
     fn rail_stops_at_the_cap_and_links_the_first_file_left_out() {
         let files: Vec<FileStatRow> = (0..120).map(|i| row(i, "d/f.rs")).collect();
         let html = render(&files);
-        assert_eq!(html.matches("<li ").count(), super::RAIL_ROWS);
+        assert_eq!(html.matches("<li ").count(), super::DOM_ROWS);
         assert!(html.contains("href=\"#f50\">and 70 more files"));
         let few: Vec<FileStatRow> = (0..3).map(|i| row(i, "d/f.rs")).collect();
         assert!(!render(&few).contains("more files"));

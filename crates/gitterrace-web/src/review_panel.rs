@@ -12,6 +12,7 @@ use gitterrace_types::api::{
     ChapterKind, PlanChapter, PlanFile, PlanSkipped, ReviewPlan, SignalKind, SkipReason,
 };
 
+use crate::views::DOM_ROWS;
 use crate::{app::App, charttip, fmt};
 
 /// What the panel reads: the changed files of the working tree or of a comparison.
@@ -19,11 +20,6 @@ pub(crate) enum Source<'a> {
     Worktree { scope: WorktreeScope, since: Option<&'a str> },
     Compare { base: &'a str, head: &'a str, three_dot: bool },
 }
-
-/// The most rows the page's panel shows. The panel is read top down and every row carries its
-/// Why list, about a dozen elements, so a page of 2,000 changed files stays inside its DOM
-/// budget. Not configurable: `review.plan_files` is the API's own cut and still applies below.
-const PANEL_ROWS: usize = 50;
 
 struct Row {
     path: String,
@@ -82,8 +78,7 @@ pub(crate) fn render(a: &App, source: &Source<'_>) -> String {
             ..PlanRequest::default()
         },
     };
-    let plan = match api.review_plan(&req, &Params { limit: Some(PANEL_ROWS), ..Params::default() })
-    {
+    let plan = match api.review_plan(&req, &Params { limit: Some(DOM_ROWS), ..Params::default() }) {
         Ok(p) => p,
         Err(e) => {
             tracing::debug!("review panel: {e}");
@@ -104,14 +99,13 @@ pub(crate) fn render(a: &App, source: &Source<'_>) -> String {
 }
 
 fn panel(plan: &ReviewPlan, link: impl Fn(&str) -> String) -> Panel {
+    let code: Vec<&PlanChapter> =
+        plan.chapters.iter().filter(|c| c.kind == ChapterKind::Dir).collect();
+    let headed = code.len() > 1;
     Panel {
         summary: fmt::count(plan.total_files, "file", "files"),
-        order: if headed(plan) {
-            "by chapter, riskiest first within each"
-        } else {
-            "riskiest first"
-        },
-        rows: rows(plan, &link),
+        order: if headed { "by chapter, riskiest first within each" } else { "riskiest first" },
+        rows: rows(plan, &code, headed, &link),
         skipped: plan.skipped.iter().map(skipped).collect(),
         more: if plan.truncated {
             fmt::count(
@@ -125,21 +119,19 @@ fn panel(plan: &ReviewPlan, link: impl Fn(&str) -> String) -> Panel {
     }
 }
 
-/// Whether the plan has more than one code chapter, so rows get chapter headings.
-fn headed(plan: &ReviewPlan) -> bool {
-    plan.chapters.iter().filter(|c| c.kind == ChapterKind::Dir).count() > 1
-}
-
 /// The scored files in chapter order, so one list serves both the chapters and the walk with
-/// `]`. A chapter heads its first row instead of listing its files a second time.
-fn rows(plan: &ReviewPlan, link: &impl Fn(&str) -> String) -> Vec<Row> {
+/// `]`. A chapter heads its first row instead of listing its files a second time. `headed` is
+/// whether the plan has more than one code chapter, so rows get chapter headings.
+fn rows(
+    plan: &ReviewPlan,
+    code: &[&PlanChapter],
+    headed: bool,
+    link: &impl Fn(&str) -> String,
+) -> Vec<Row> {
     let by_path: HashMap<&str, &PlanFile> =
         plan.files.iter().map(|f| (f.path.as_str(), f)).collect();
-    let code: Vec<&PlanChapter> =
-        plan.chapters.iter().filter(|c| c.kind == ChapterKind::Dir).collect();
-    let headed = headed(plan);
     let mut out = Vec::with_capacity(plan.files.len());
-    for c in code {
+    for c in code.iter().copied() {
         let mut heading = headed.then(|| Heading {
             title: c.title.clone(),
             summary: format!(
@@ -264,7 +256,7 @@ mod tests {
     #[tokio::test]
     async fn a_wide_change_lists_the_panel_rows_and_counts_the_rest() {
         let dir = tempfile::tempdir().expect("tmp");
-        let n = super::PANEL_ROWS + 5;
+        let n = super::DOM_ROWS + 5;
         let mut f = Fixture::init(dir.path());
         for i in 0..n {
             f = f.write(&format!("f{i:03}.txt"), "a\n");
@@ -275,7 +267,7 @@ mod tests {
         }
         let (st, page) = gitterrace_testkit::get(&linked(&p), "/worktree").await;
         assert_eq!(st, 200);
-        assert_eq!(page.matches("data-rplan-path=").count(), super::PANEL_ROWS, "{page}");
+        assert_eq!(page.matches("data-rplan-path=").count(), super::DOM_ROWS, "{page}");
         assert!(page.contains("and 5 more files."), "the rest is counted");
     }
 
