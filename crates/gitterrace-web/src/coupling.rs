@@ -3,8 +3,9 @@
 //! switch and a matrix of the top-level directories.
 //!
 //! Every number is `Insights::coupling_report_in`, the one the API serves as
-//! `/insights/coupling`. The section reads three URL keys of its own: `focus`, `cross_dir`
-//! and `min_support`. They are part of the page memo key (`App::canonical_query`).
+//! `/insights/coupling`. The section reads two URL keys of its own: `focus` and `cross_dir`.
+//! They are part of the page memo key (`App::canonical_query`). The support bar is the API's
+//! `min_support`: no page control sets it.
 
 use askama::Template;
 use gitterrace_index::{Counted, CouplingQuery, HeadFile, Insights};
@@ -22,8 +23,7 @@ use crate::{
 
 /// Pairs listed. Not configurable: a page of the strongest pairs, the API takes `limit`.
 const TOP_PAIRS: usize = 30;
-/// Shared commits a pair needs unless `min_support` says otherwise.
-/// Not configurable: the bar the patterns section has always used.
+/// Shared commits a pair needs. Not configurable: the bar the patterns section has always used.
 const MIN_SUPPORT: usize = 3;
 /// Directories on each side of the matrix.
 /// Not configurable: more columns than this stop fitting the page.
@@ -37,7 +37,6 @@ pub(crate) struct CouplingParams {
     pub(crate) focus: Option<String>,
     /// `1` lists pairs across directories too.
     pub(crate) cross_dir: Option<String>,
-    pub(crate) min_support: Option<String>,
 }
 
 impl CouplingParams {
@@ -45,29 +44,21 @@ impl CouplingParams {
         self.cross_dir.as_deref() == Some("1")
     }
 
-    fn support(&self) -> usize {
-        self.min_support.as_deref().and_then(|v| v.parse().ok()).unwrap_or(MIN_SUPPORT).max(1)
-    }
-
     fn focus(&self) -> Option<&str> {
         self.focus.as_deref().map(|f| f.trim_matches('/')).filter(|f| !f.is_empty())
     }
+}
 
-    /// The link to this section with the focus and the switch as given and the support kept.
-    fn link(&self, q: &InsightsQuery, d: &Defaults, focus: Option<&str>, cross: bool) -> String {
-        let support = self.support().to_string();
-        let mut set: Vec<(&str, &str)> = Vec::new();
-        if let Some(f) = focus {
-            set.push(("focus", f));
-        }
-        if cross {
-            set.push(("cross_dir", "1"));
-        }
-        if self.support() != MIN_SUPPORT {
-            set.push(("min_support", &support));
-        }
-        format!("{}#coupled", q.link_with(d, BASE, &set))
+/// The link to this section with the focus and the switch as given.
+fn link(q: &InsightsQuery, d: &Defaults, focus: Option<&str>, cross: bool) -> String {
+    let mut set: Vec<(&str, &str)> = Vec::new();
+    if let Some(f) = focus {
+        set.push(("focus", f));
     }
+    if cross {
+        set.push(("cross_dir", "1"));
+    }
+    format!("{}#coupled", q.link_with(d, BASE, &set))
 }
 
 struct PairRow {
@@ -112,7 +103,7 @@ pub(crate) fn section(
         set,
         &CouplingQuery {
             path: focus,
-            min_support: params.support(),
+            min_support: MIN_SUPPORT,
             cross_dir: cross,
             limit: TOP_PAIRS,
         },
@@ -135,7 +126,7 @@ pub(crate) fn section(
                 file_href: fmt::file_link(file),
                 with: fmt::path_parts(with),
                 with_href: fmt::file_link(with),
-                focus_href: params.link(query, defaults, Some(with), cross),
+                focus_href: link(query, defaults, Some(with), cross),
                 together: fmt::thousands(x.together),
                 of_file: format!("{:.0}%", of_file * 100.0),
                 of_with: format!("{:.0}%", of_with * 100.0),
@@ -147,8 +138,8 @@ pub(crate) fn section(
     let kind = Seg::links(
         "Pairs",
         vec![
-            Choice::new("Same directory", params.link(query, defaults, focus, false), !cross),
-            Choice::new("Across directories", params.link(query, defaults, focus, true), cross),
+            Choice::new("Same directory", link(query, defaults, focus, false), !cross),
+            Choice::new("Across directories", link(query, defaults, focus, true), cross),
         ],
     );
     let none = rows.is_empty().then(|| {
@@ -160,16 +151,16 @@ pub(crate) fn section(
         if cross {
             e
         } else {
-            e.step("Include other directories", params.link(query, defaults, focus, true))
+            e.step("Include other directories", link(query, defaults, focus, true))
         }
     });
     CouplingSection {
         rows,
         kind,
         focus: focus.map(str::to_owned),
-        all_href: params.link(query, defaults, None, cross),
+        all_href: link(query, defaults, None, cross),
         threshold: threshold(rep.max_commit_files, rep.skipped_commits, rep.min_support),
-        matrix: matrix(&rep.matrix, query, defaults, params),
+        matrix: matrix(&rep.matrix, query, defaults),
         none,
     }
     .render()
@@ -196,7 +187,6 @@ fn matrix(
     pairs: &[gitterrace_index::DirPair],
     q: &InsightsQuery,
     d: &Defaults,
-    p: &CouplingParams,
 ) -> Option<MatrixFigure> {
     let mut weight: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
     for x in pairs {
@@ -218,7 +208,7 @@ fn matrix(
     };
     let max = dirs.iter().flat_map(|a| dirs.iter().map(|b| at(a, b))).max().unwrap_or(0);
     let all: usize = pairs.iter().map(|x| x.together).sum();
-    let across = p.link(q, d, None, true);
+    let across = link(q, d, None, true);
     let cells = |r: &str| -> Vec<Cell> {
         dirs.iter()
             .map(|c| {
