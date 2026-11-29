@@ -314,7 +314,7 @@
     // rendered the basket's button (a local server with an owner).
     if (document.getElementById("basketbtn") && commit) {
       head("Review");
-      add("Add to review\u2026", "", function () {
+      add("Add to review\u2026", "r", function () {
         closeMenu();
         window.gtLazy("basket", function () {
           var label = ref(t) || t.subject || document.title;
@@ -324,6 +324,7 @@
           window.gtBasket.add(c);
         });
       });
+      keys.r = items.length - 1;
     }
     // A page may name one place its menu opens (compare: the head commit).
     var open = document.querySelector('meta[name="gt-open"]');

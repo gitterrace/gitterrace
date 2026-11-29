@@ -494,10 +494,11 @@ fn validate(
 /// The page keys come from `nav.js`. An action key is both its menu key and its page chord ("a"
 /// then the key), and a page key would fire its page command too. A web test pins this table to
 /// `nav.js`.
-pub const RESERVED_KEYS: [(char, &str); 9] = [
+pub const RESERVED_KEYS: [(char, &str); 10] = [
     ('p', "the menu's Copy permalink"),
     ('m', "the menu's Copy as markdown"),
     ('s', "the menu's Send to\u{2026}"),
+    ('r', "the menu's Add to review\u{2026}"),
     ('g', "the page's go-to chord"),
     ('t', "the page's Go to file"),
     ('y', "the page's Permalink"),

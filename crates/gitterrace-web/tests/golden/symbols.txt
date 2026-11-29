@@ -1,8 +1,8 @@
-# fix(web): give every font role a stand-in that matches the web font on Linux too
-644d089cebfe0b2e36567683f133736c a1fdb763a921c1e2cbef2aced885a4ec [symbols] /blob/HEAD/cmd/serve.go
-32b9be068200adbaa7888b789406439b 32b9be068200adbaa7888b789406439b [symbols] /blob/HEAD/notes.txt
-40c69e5cc44ce1c528b50740b95a6c54 f6c9371effc351893b2d6099eeebbb64 [symbols] /blob/HEAD/src/shapes.rs
-c71f47a210726f60c6911a955ff30fd3 c71f47a210726f60c6911a955ff30fd3 [symbols] /blob/HEAD/src/two.rs
-5a3477351c5304e5f81745cb5dc62b37 3629cdcbeeee517f245dfabe61d502f3 [symbols] /blob/HEAD/tools/report.py
-6aee0def7dd10425f6dd59ff6c6f5711 383cf0a79307d3c9c011e7024317df71 [symbols] /blob/HEAD/web/store.ts
-18827a562ee88279adfd91df0ef32cc0 d6a189ea5902e65febe68495cf298654 [symbols] /blob/HEAD/web/view.js
+# fix(web): give Add to review its own key in the action menu
+0a5fc4813dc096f77981bcf2a23f6b9b 0c9e43c2b060c3fc6ba2f93f75da9e3b [symbols] /blob/HEAD/cmd/serve.go
+590177abf4ce88ceb200a6024585b542 590177abf4ce88ceb200a6024585b542 [symbols] /blob/HEAD/notes.txt
+1aa52e446b2901d0a157aeee90a9e9e7 8372977651147232fb693f99511627b7 [symbols] /blob/HEAD/src/shapes.rs
+547b9243027e0190f21af2427d03f188 547b9243027e0190f21af2427d03f188 [symbols] /blob/HEAD/src/two.rs
+2ea537d7bf36296fbd365143e34eb5dc 5190f4494b901965a2428888be10e4b0 [symbols] /blob/HEAD/tools/report.py
+faed4c0b7d5fb05f9eda1dcd102cc700 4a246e4974f41fcc4935cdb9fddb3ac0 [symbols] /blob/HEAD/web/store.ts
+406a79f6dbac2d6bb1440fba4852fa99 e1ff5cac486e606a84eb53c4ed80816d [symbols] /blob/HEAD/web/view.js
