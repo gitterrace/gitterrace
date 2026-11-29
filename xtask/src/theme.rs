@@ -222,7 +222,8 @@ src:local(\"Times New Roman\"),local(\"Liberation Serif\"),local(\"Tinos\");\n\
 font-weight:100 500;size-adjust:121.2%;ascent-override:80.7%;\n\
 descent-override:21%;line-gap-override:0%}",
     "@font-face{font-family:\"Fraunces Standin Times\";\n\
-src:local(\"Times New Roman Bold\"),local(\"Liberation Serif Bold\"),local(\"Tinos Bold\");\n\
+src:local(\"Times New Roman Bold\"),local(\"Liberation Serif Bold\"),local(\"Tinos Bold\"),\n\
+local(\"Times New Roman\"),local(\"Liberation Serif\");\n\
 font-weight:501 900;size-adjust:114.6%;ascent-override:85.3%;\n\
 descent-override:22.3%;line-gap-override:0%}",
 ];

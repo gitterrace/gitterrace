@@ -29,7 +29,8 @@ src:local("Times New Roman"),local("Liberation Serif"),local("Tinos");
 font-weight:100 500;size-adjust:121.2%;ascent-override:80.7%;
 descent-override:21%;line-gap-override:0%}
 @font-face{font-family:"Fraunces Standin Times";
-src:local("Times New Roman Bold"),local("Liberation Serif Bold"),local("Tinos Bold");
+src:local("Times New Roman Bold"),local("Liberation Serif Bold"),local("Tinos Bold"),
+local("Times New Roman"),local("Liberation Serif");
 font-weight:501 900;size-adjust:114.6%;ascent-override:85.3%;
 descent-override:22.3%;line-gap-override:0%}
 @font-face{font-family:"JetBrains Mono Standin";
