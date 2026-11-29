@@ -244,6 +244,13 @@ font-weight:501 900;ascent-override:102%;descent-override:30%;line-gap-override:
 /// divided by that: they are the pair that puts the ink of a 13px label in a 28px control
 /// within a quarter pixel of centre in all three engines, measured with the stand-in forced
 /// (inset-balance, "stand-in"). The face's own pair left firefox 0.75px high on Linux.
+/// The body face's own ascent and descent are 93% and 27%: 12.09 and 3.51px at 13px, which
+/// Firefox on Linux rounds apart from the other engines and so moves a select's text a pixel.
+/// These are 12 and 4px of 13, so every engine rounds to the same whole pixels and the text
+/// sits where inset-balance expects on all of them.
+const BODY_WHOLE_PIXEL: &str =
+    ";ascent-override:92.3077%;descent-override:30.7692%;line-gap-override:0%";
+
 const BODY_STANDIN: [&str; 2] = [
     "@font-face{font-family:\"Bricolage Standin\";\n\
 src:local(\"Arial\"),local(\"Liberation Sans\"),local(\"Arimo\");\n\
@@ -266,16 +273,16 @@ fn fonts(design: &Value) -> Result<Vec<String>> {
         "the font roles changed in the snapshot"
     );
     let faces = [
-        ("Fraunces", "fraunces", "100 900", "optional"),
-        ("Bricolage Grotesque", "bricolage-grotesque", "200 800", "optional"),
-        ("JetBrains Mono", "jetbrains-mono", "100 800", "optional"),
+        ("Fraunces", "fraunces", "100 900", ""),
+        ("Bricolage Grotesque", "bricolage-grotesque", "200 800", BODY_WHOLE_PIXEL),
+        ("JetBrains Mono", "jetbrains-mono", "100 800", ""),
     ];
     let mut lines: Vec<String> = faces
         .iter()
-        .map(|(fam, slug, w, display)| {
+        .map(|(fam, slug, w, extra)| {
             format!(
                 "@font-face{{font-family:\"{fam}\";src:url(/static/fonts/{slug}.woff2) \
-                 format(\"woff2\");font-weight:{w};font-display:{display}}}"
+                 format(\"woff2\");font-weight:{w};font-display:optional{extra}}}"
             )
         })
         .collect();

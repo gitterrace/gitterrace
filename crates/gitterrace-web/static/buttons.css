@@ -36,12 +36,10 @@ button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:va
    high; line-height:normal and a fraction of a pixel on top (.5 at 32, .25 at 28, measured
    in the three engines) keep the ink centered. */
 .sm{height:var(--control-h-sm);padding:.25px var(--space-3) 0;font-size:var(--text-sm)}
-/* A select's text box is placed by the engine, not by the line box. Firefox on Linux rounds the
-   face's ascent and descent to whole pixels (12 and 4 at 13px) where other engines keep the
-   fraction, so the same padding lands the text up to a pixel apart. A quarter pixel on top puts
-   the ink within half a pixel of centre under both roundings and in the stand-in (inset-balance,
-   "linux rounding"). */
-select.sm{padding-top:.25px;padding-right:calc(var(--space-3)*2 + var(--space-2))}
+/* A select's text box is placed by the engine, not by the line box. The body face carries whole
+   pixel ascent and descent at 13px (tokens.css), so no engine rounds the text to another pixel
+   and the stand-in is measured against the same box (inset-balance). */
+select.sm{padding-right:calc(var(--space-3)*2 + var(--space-2))}
 .icon{width:var(--control-h);padding:0}.icon.sm{width:var(--control-h-sm)}
 /* A copy button says it worked in the accent for a moment (app.js flashes .copied). */
 .copied{color:var(--accent-ink);border-color:var(--accent-ink)}

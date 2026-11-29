@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { inflateSync } from 'node:zlib';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { eachBrowser, serve, frames, cssFromDisk } from '../../lib/browser-lib.mjs';
+import { eachBrowser, serve, frames } from '../../lib/browser-lib.mjs';
 
 /** Device pixels per CSS px for the ink screenshots, sub-pixel positions averaged, and the
  * most the ink above may differ from the ink below, in CSS px: a label is centered within a
@@ -16,14 +16,7 @@ import { eachBrowser, serve, frames, cssFromDisk } from '../../lib/browser-lib.m
 const INK_SCALE = 4;
 const SHIFTS = 8;
 const INK_TOL = 0.5;
-const FACES = ['web font', 'stand-in', 'linux rounding'];
-/** The body face with the ascent and descent firefox on Linux ends up using at 13px (12 and 4px
- * of 13, whole pixels), so a Mac shows the offset a Linux host does: the face's own 93% and 27%
- * are 12.09 and 3.51px, which that engine rounds apart from the rest. */
-const LINUX_ROUNDING = ';font-weight:200 800;font-display:optional;ascent-override:92.3077%;'
-  + 'descent-override:30.7692%;line-gap-override:0%}';
-const CSS_URL = /\/static\/[^/?#]+\.css(\?.*)?$/;
-const BODY_FACE_END = /;font-weight:200 800;font-display:optional\}/;
+const FACES = ['web font', 'stand-in'];
 
 /** A repository whose one file has a single line. */
 function oneLineRepo() {
@@ -251,16 +244,7 @@ export function checks(env) {
           // font-display:optional keeps the stand-in when the face misses first paint, which is
           // what a cold host shows: refusing the face here makes every host show the stand-in.
           await ctx.unroute('**/fonts/bricolage*');
-          await ctx.unroute(CSS_URL);
           if (face === 'stand-in') await ctx.route('**/fonts/bricolage*', (rt) => rt.abort());
-          if (face === 'linux rounding') {
-            await ctx.route(CSS_URL, async (rt) => {
-              const name = new URL(rt.request().url()).pathname.split('/').pop();
-              const css = cssFromDisk(name) ?? await (await rt.fetch()).text();
-              const body = css.replace(BODY_FACE_END, LINUX_ROUNDING);
-              await rt.fulfill({ contentType: 'text/css', body });
-            });
-          }
           await p.emulateMedia({ colorScheme: scheme });
           await p.setViewportSize({ width: 1200, height: 800 });
           await p.goto(srv.base + '/blame/HEAD/one.txt', { waitUntil: 'load' });
