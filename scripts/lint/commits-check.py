@@ -102,6 +102,11 @@ GATES: list[Gate] = [
             "scripts/lint/browser-gate-check.py",
         ),
     ),
+    (
+        "bench-inert",
+        [PY, "scripts/lint/bench-inert-check.py", "--self-test"],
+        ("scripts/bench/bench-inert-lib.py", "scripts/lint/bench-inert-check.py"),
+    ),
     ("vale-rs", lint_step("vale-rs"), (".rs",)),
     (
         "vale-md",

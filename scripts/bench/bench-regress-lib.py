@@ -17,6 +17,7 @@ import sys
 from typing import Any
 
 bc = importlib.import_module("bench-chart-lib")
+bi = importlib.import_module("bench-inert-lib")
 
 Json = dict[str, Any]
 
@@ -213,9 +214,26 @@ def table(rows: list[Json]) -> list[str]:
     return out
 
 
+def stale(runs: list[Json]) -> list[str]:
+    """Why the newest run no longer stands for HEAD: the paths changed since its commit that are
+    not inert (bench-inert-lib), or nothing when it does. A run with no commit to compare
+    from (pending) is left to the other checks."""
+    c = runs[-1].get("machine", {}).get("commit") if runs else None
+    if not isinstance(c, str) or not re.fullmatch(r"[0-9a-f]{7,40}", c):
+        return []
+    ok, paths = bi.inert_since(c, "HEAD", bc.ROOT)
+    if ok:
+        return []
+    changed = ", ".join(paths)
+    return [f"STALE: the newest run measured {c}, and these paths changed since: {changed}"]
+
+
 def run_cli(against: str | None) -> int:
     runs = [bc.load(p) for p in bc.runs()]
     rows, notes, refused = regress(runs, against)
+    why = stale(runs)
+    notes += why
+    refused = refused or bool(why)
     print("\n".join(notes + table(rows)))
     bad = sum(r["refuse"] for r in rows)
     tail = f", {bad} measure(s)" if bad else ""

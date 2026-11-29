@@ -15,6 +15,9 @@
 #    ci.yml runs there with full=true, the gate waits for it and deletes the branch. Races that
 #    only show on x86_64 runners never show in act on an arm64 Mac, so act cannot stand in.
 #    ACT=1 also runs the release check's Ubuntu jobs through act, as an extra.
+#    The hosted run is the last step and only the push waits on it: the bench record stays
+#    valid across a fix whose changed paths are all inert (scripts/bench/bench-inert-lib.py),
+#    so a browser fix never re-runs the bench.
 #    The benchmark regression check (bench-report.py --regress) refuses a newest run that is
 #    worse than the previous release's outside the noise band, or that has no same-machine
 #    baseline. It has no override.

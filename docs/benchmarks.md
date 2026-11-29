@@ -111,6 +111,13 @@ bar, `--against <run>` names another), per repo, per budget metric and per
 page, cold and warm. It has no override and never widens its band to let a run
 pass: a refused release needs a faster build.
 
+A run stays valid for HEAD while every path changed since its commit is inert:
+docs, scripts, tests, `static/` and the workflow files. Any Rust outside tests,
+a manifest, a lockfile or a template refuses and names the path, so a browser
+fix never costs a re-run. The table is `scripts/bench/bench-inert-lib.py`, its
+self-test `scripts/lint/bench-inert-check.py`. The hosted CI run is the last
+step of the gate, and nothing but the push waits on it.
+
 - A different machine label means no comparison and a refusal. Numbers from two
   machines prove nothing.
 - A change counts only beyond the larger of a floor per kind of metric and the
