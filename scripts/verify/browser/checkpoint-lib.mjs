@@ -15,7 +15,7 @@
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { serve, sh, commitAll, poll, ready } from '../../lib/browser-lib.mjs';
+import { serve, sh, commitAll, poll, ready, synced } from '../../lib/browser-lib.mjs';
 
 function makeRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'gt-checkpoint-'));
@@ -81,6 +81,9 @@ export function checks(env) {
           say((await link.count()) === 1, `${w}: the Since checkpoint tab appears`,
             `${w}: no Since checkpoint tab after saving`);
           writeFileSync(join(dir, 'c.txt'), 'one\ntwo\nthird edit\n');
+          // The server has to hold the edit before the page loads: a page that loads ahead of
+          // the rescan is swapped by a live refresh later, and a click in that swap is lost.
+          await synced(srv, dir);
           await p.goto(`${srv.base}/worktree`, { waitUntil: 'load' });
           await p.locator('.tabs a:text-is("Since checkpoint")').click();
           await p.waitForSelector('[data-cp-since]', WAIT);
@@ -94,6 +97,7 @@ export function checks(env) {
           await p.screenshot({ path: join(tmpdir(), `gt-checkpoint-${name}.png`) });
           // A marked file edited again is stale, and Mark all viewed marks the rest.
           writeFileSync(join(dir, 'a.txt'), 'one\ntwo\nfirst edit\nmore\n');
+          await synced(srv, dir);
           await p.goto(`${srv.base}/worktree`, { waitUntil: 'load' });
           await p.waitForSelector('section.file[data-path="a.txt"] .viewed-changed', WAIT)
             .then(() => r.ok(`${w}: an edited marked file reads Changed since viewed`),
@@ -102,10 +106,14 @@ export function checks(env) {
           // before that ran is lost, and the marks then never change.
           await ready(p, 'checkpoints', 15000);
           await ready(p, 'diffs-viewed', 15000);
+          const saved = p.waitForResponse((x) => x.request().method() === 'POST'
+            && /\/_viewed\/all$/.test(x.url()), WAIT);
           await p.click('[data-mark-all]');
+          const save = await saved.then((x) => x.status(), () => 'no response');
           say(await settled(p, ['a.txt', 'b.txt', 'c.txt']),
             `${w}: Mark all viewed marks every file`,
-            `${w}: marks after Mark all: ${await marked(p)}`);
+            `${w}: marks after Mark all: ${await marked(p)} (save ${save}, note: ` +
+            `${await p.$eval('.cpnote', (e) => e.textContent).catch(() => 'gone')})`);
           // No owner cookie: the write is refused and nothing is saved.
           const plain = await fetch(`${srv.base}/_checkpoint`, {
             method: 'POST',
