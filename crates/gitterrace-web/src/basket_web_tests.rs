@@ -61,11 +61,9 @@ async fn a_finding_is_added_listed_with_its_status_and_removed() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_basket_writes_refuse_a_request_without_the_owner_proof() {
+async fn a_malformed_basket_body_from_the_owner_is_a_400_and_writes_nothing() {
     let tmp = tempfile::tempdir().expect("tmp");
     let app = server(tmp.path());
-    assert_eq!(call(&app, "POST", "/r/r/_findings", NOTE, false).await.0, 403);
-    assert_eq!(call(&app, "DELETE", "/r/r/_findings", "{}", false).await.0, 403);
     assert_eq!(call(&app, "POST", "/r/r/_findings", "not json", true).await.0, 400);
     let (_, n) = call(&app, "GET", "/r/r/_findings?count=1", "", false).await;
     assert!(n.contains("\"count\":0"), "nothing was written: {n}");

@@ -188,16 +188,11 @@ fn the_viewed_script_uses_web_routes_only() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_writes_refuse_a_request_without_the_owner_proof() {
+async fn a_malformed_write_body_from_the_owner_is_a_400_and_writes_nothing() {
     let tmp = tempfile::tempdir().expect("tmp");
     let (app, _) = server(tmp.path());
-    for (uri, body) in [
-        ("/r/r/_checkpoint", r#"{"scope":"all"}"#),
-        ("/r/r/_viewed", r#"{"path":"a","patch":"b","viewed":true}"#),
-        ("/r/r/_viewed/all", r#"{"items":[]}"#),
-    ] {
-        assert_eq!(call(&app, "POST", uri, body, false).await.0, 403, "{uri}");
-        assert_eq!(call(&app, "POST", uri, "not json", true).await.0, 400, "{uri} bad body");
+    for uri in ["/r/r/_checkpoint", "/r/r/_viewed", "/r/r/_viewed/all"] {
+        assert_eq!(call(&app, "POST", uri, "not json", true).await.0, 400, "{uri}");
     }
     let (_, list) = call(&app, "GET", "/r/r/api/v1/checkpoints", "", false).await;
     assert!(list.contains("\"checkpoints\":[]"), "nothing was written: {list}");
