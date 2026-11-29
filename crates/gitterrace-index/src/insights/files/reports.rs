@@ -169,8 +169,7 @@ impl Insights<'_> {
         c: &Counted<'_>,
         depth: usize,
     ) -> OwnershipReport {
-        let s = c.scope();
-        let whole = s.period() == Period::All && s.range().is_none() && s.matcher().is_empty();
+        let whole = c.scope().is_all_history();
         let shown = self.shown(files, c);
         let per_file = self.owner_lines(&shown.iter().collect::<Vec<_>>(), c, whole);
         let mut dirs: BTreeMap<String, Acc> = BTreeMap::new();

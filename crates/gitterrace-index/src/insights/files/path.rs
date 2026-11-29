@@ -235,11 +235,7 @@ impl Insights<'_> {
                     && !self.skips_head(&f.path)
             })
             .collect();
-        let s = c.scope();
-        let whole = s.period() == crate::insights::Period::All
-            && s.range().is_none()
-            && s.matcher().is_empty();
-        let per_file = self.owner_lines(&counted, c, whole);
+        let per_file = self.owner_lines(&counted, c, c.scope().is_all_history());
         let mut owned: FastMap<&str, (Vec<Owner>, bool, bool)> = FastMap::default();
         for (f, who) in counted.iter().zip(per_file) {
             let changed: u64 = who.values().sum();

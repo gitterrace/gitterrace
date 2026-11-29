@@ -152,6 +152,12 @@ impl Scope {
         self.range
     }
 
+    /// True for the whole history with no range and no selection, the set the shared tables
+    /// already summarize.
+    pub(crate) fn is_all_history(&self) -> bool {
+        self.period == Period::All && self.range.is_none() && self.m.is_empty()
+    }
+
     /// The commit filter this scope counts, as canonical text: its period (as `after:`, none
     /// for `all`) and then its selection, whichever way the request said them.
     pub fn query_text(&self) -> String {

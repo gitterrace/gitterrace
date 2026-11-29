@@ -11,7 +11,7 @@ use std::cmp::{Ordering, Reverse};
 use std::collections::{BTreeMap, BinaryHeap};
 
 use crate::insights::files::{STALE_SECS, reports::Acc};
-use crate::insights::{Counted, HeadFile, Insights, Period, bus_factor};
+use crate::insights::{Counted, HeadFile, Insights, bus_factor};
 
 /// Rows an orphan or file list holds when the caller names no limit.
 /// Not configurable: a page of the largest rows.
@@ -223,8 +223,7 @@ impl Insights<'_> {
             .filter(|f| f.lines != 0 && m.row(&f.path) && !self.skips_head(&f.path))
             .filter(|f| who.is_some() || ask.prefix.is_none_or(|x| f.path.starts_with(x)))
             .peekable();
-        let s = c.scope();
-        let whole = s.period() == Period::All && s.range().is_none() && s.matcher().is_empty();
+        let whole = c.scope().is_all_history();
         let chunk = if self.source().has_tip() { RISK_CHUNK } else { files.len().max(1) };
         let mut got = Scan::new(q.limit.min(RISK_MAX_LIMIT));
         // One chunk of the tree is held at a time, never a list of the whole of it.

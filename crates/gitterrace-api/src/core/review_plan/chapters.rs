@@ -93,28 +93,23 @@ fn is_doc(path: &str) -> bool {
         || [".md", ".rst", ".txt"].iter().any(|e| path.to_ascii_lowercase().ends_with(e))
 }
 
-/// One folder's rows while chapters are built.
-struct Draft<'a> {
-    files: Vec<&'a PlanFile>,
-}
-
 /// Groups `files` (riskiest first) by folder root, the highest risk first, with chapters of
 /// only tests or only docs after the code ones, and the unscored `skipped` files last.
 pub(super) fn chapters(files: &[PlanFile], skipped: &[PlanSkipped]) -> Vec<PlanChapter> {
-    let mut drafts: BTreeMap<String, Draft<'_>> = BTreeMap::new();
+    let mut drafts: BTreeMap<String, Vec<&PlanFile>> = BTreeMap::new();
     for f in files {
-        drafts.entry(root(&f.path)).or_insert_with(|| Draft { files: Vec::new() }).files.push(f);
+        drafts.entry(root(&f.path)).or_default().push(f);
     }
     let mut out: Vec<(bool, PlanChapter)> = drafts
         .into_iter()
         .map(|(title, d)| {
-            let tail = d.files.iter().all(|f| f.is_test || is_doc(&f.path));
+            let tail = d.iter().all(|f| f.is_test || is_doc(&f.path));
             let chapter = PlanChapter {
                 id: format!("dir:{title}"),
                 kind: ChapterKind::Dir,
-                risk_max: d.files.iter().map(|f| f.risk).max().unwrap_or(0),
-                risk_sum: d.files.iter().map(|f| f.risk).sum(),
-                files: d.files.iter().map(|f| f.path.clone()).collect(),
+                risk_max: d.iter().map(|f| f.risk).max().unwrap_or(0),
+                risk_sum: d.iter().map(|f| f.risk).sum(),
+                files: d.iter().map(|f| f.path.clone()).collect(),
                 title,
             };
             (tail, chapter)
