@@ -15,7 +15,7 @@
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { serve, sh, commitAll, poll } from '../../lib/browser-lib.mjs';
+import { serve, sh, commitAll, poll, ready } from '../../lib/browser-lib.mjs';
 
 function makeRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'gt-checkpoint-'));
@@ -58,6 +58,7 @@ export function checks(env) {
           const p = await ctx.newPage({ viewport: { width: 1200, height: 900 } });
           await p.goto(`${srv.base}/worktree`, { waitUntil: 'load' });
           await p.waitForSelector('[data-checkpoint]', WAIT);
+          await ready(p, 'checkpoints', 15000);
           say(!(await p.$('.tabs a:text-is("Since checkpoint")')),
             `${w}: no tab before a checkpoint`,
             `${w}: a Since checkpoint tab with no checkpoint`);
@@ -97,6 +98,10 @@ export function checks(env) {
           await p.waitForSelector('section.file[data-path="a.txt"] .viewed-changed', WAIT)
             .then(() => r.ok(`${w}: an edited marked file reads Changed since viewed`),
               () => r.fail(`${w}: no Changed since viewed badge`));
+          // The button is server rendered but its handler comes with a lazy script: a click
+          // before that ran is lost, and the marks then never change.
+          await ready(p, 'checkpoints', 15000);
+          await ready(p, 'diffs-viewed', 15000);
           await p.click('[data-mark-all]');
           say(await settled(p, ['a.txt', 'b.txt', 'c.txt']),
             `${w}: Mark all viewed marks every file`,
@@ -132,6 +137,7 @@ export function checks(env) {
           const p = await ctx.newPage({ viewport: { width: 1200, height: 900 } });
           await p.goto(`${srv.base}/worktree`, { waitUntil: 'load' });
           await p.waitForSelector('[data-checkpoint]', WAIT);
+          await ready(p, 'checkpoints', 15000);
           await p.click('[data-checkpoint]');
           await p.waitForSelector('.cpnote:text("Checkpoint saved")', WAIT);
           writeFileSync(join(dir, 'c.txt'), 'one\ntwo\nbetween\n');
