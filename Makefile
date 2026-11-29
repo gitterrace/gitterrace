@@ -204,8 +204,8 @@ bench-guard:
 	python3 scripts/bench/speed-check.py --self-test
 
 ##@ Slow checks, not in check
-.PHONY: memory-check speed-check browser-deps browser-check browser-reap browser-disk browser-err \
-	docker-check coverage-check act-check
+.PHONY: memory-check speed-check browser-deps browser-check browser-behavior browser-pixel \
+	browser-reap browser-disk browser-err docker-check coverage-check act-check
 
 ## memory-check: An idle server's memory stays flat as history and tree grow (about 5 minutes)
 memory-check: build
@@ -235,6 +235,14 @@ browser-deps:
 ## browser-check: Real-browser checks of the served pages (BIN=path to git-terrace)
 browser-check: browser-reap browser-disk browser-err
 	node scripts/verify/browser/browser-check.mjs $(if $(BIN),--bin $(BIN))
+
+## browser-behavior: The behavior tier only, every engine (BIN=path to git-terrace)
+browser-behavior: browser-reap browser-disk browser-err
+	node scripts/verify/browser/browser-check.mjs --tier behavior $(if $(BIN),--bin $(BIN))
+
+## browser-pixel: The pixel tier only, every engine, marked as the reference run
+browser-pixel:
+	node scripts/verify/browser/browser-check.mjs --tier pixel --pixel-ref $(if $(BIN),--bin $(BIN))
 
 ## browser-reap: A killed or throwing browser check leaves no test server behind
 browser-reap:

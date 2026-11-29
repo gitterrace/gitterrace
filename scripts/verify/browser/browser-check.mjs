@@ -5,6 +5,7 @@
 //
 //   node scripts/verify/browser/browser-check.mjs [--bin PATH] [--checks a,b]
 //        [--browsers webkit,chromium,firefox] [--tabs 8,12] [--from-disk]
+//        [--tier behavior|pixel|all] [--pixel-ref] [--list]
 //
 // Every check is an export of a scripts/verify/browser/*-lib.mjs `checks(env)`, described where it
 // is defined. `--checks` names them in kebab-case; an unknown name prints the list.
@@ -47,8 +48,73 @@ const fromDisk = process.argv.includes('--from-disk');
 const tabCounts = arg('--tabs', '8,12').split(',').map(Number);
 const browsers = arg('--browsers', 'webkit,chromium,firefox').split(',');
 const ALL = ['truncation', 'live-tabs', 'mermaid', 'csp-style', 'chip', 'doctabs', 'chords', 'header', 'marked', 'menu-same', 'menu-keys', 'gutter', 'overlays', 'overlay-native', 'paned-nojs', 'tips', 'date-tips', 'repo-switch', 'outline', 'mark-seam', 'about-place', 'site-theme', 'landing-no-sideways', 'install-tabs', 'site-bar', 'site-rail', 'site-tables', 'doc-menus', 'bar-steady', 'side-width', 'calm-header', 'header-theme', 'tabs-one-line', 'tab-levels', 'huge-diff', 'diff-find', 'diff-open-all', 'file-rail', 'rail-name-dir', 'sticky-heads', 'md-anchor', 'live-scroll', 'live-read', 'worktree-scroll', 'sticky-line', 'seg-one-row', 'period-steady', 'period-click', 'range-graph', 'coupling-toggle', 'ownership-person-drill', 'export-from-disk', 'export-switch', 'inline-controls', 'section-gaps', 'path-cells', 'view-file', 'code-rows', 'mark-flat', 'tab-stops', 'help-keys', 'side-order', 'settings', 'lone-rows', 'page-heads', 'crumb-flow', 'compare-head', 'commit-head', 'scope-switch', 'search-head', 'small-layout', 'send-dialog', 'send-copy-failure', 'keyboard-walk', 'reflow', 'text-spacing', 'targets', 'keys-off', 'axe-all', 'forced-colors', 'reduced-motion', 'outline-menu', 'avatar-fit', 'graph-view', 'layout-shift', 'head-align', 'symbols', 'outline-current', 'no-sideways-scroll', 'head-fits', 'repos-filter', 'log-filter', 'log-filter-help', 'home-live', 'row-overlap', 'blame-fit', 'inset-balance', 'anatomy', 'popup-place', 'buttons', 'line-hover', 'font-sample', 'file-card-fragment', 'phone-layout', 'repos-page', 'not-found-states', 'failed-repo', 'checkpoint-since-tab', 'checkpoint-between', 'basket-send-all', 'basket-send-subset', 'blob-finding-marker', 'blame-diff-finding-marker', 'review-order-walk', 'review-chapters', 'viewed-migrate-rejected', 'viewed-migrate-saved', 'viewed-migrate-kept', 'viewed-migrate-two-tabs', 'viewed-migrate-later-click-wins', 'viewed-migrate-other-tab-unmark', 'date-wrap', 'agent-trailers', 'muted-link'];
-const wanted = arg('--checks', ALL.join(',')).split(',');
-for (const c of wanted) if (!ALL.includes(c)) { console.error(`unknown check ${c}; known: ${ALL.join(', ')}`); process.exit(2); }
+// Every case's tier, a classification only: both tiers assert on every engine wherever they run.
+// pixel cases (widths, offsets, metrics that move with the font set and the scrollbar) are named
+// apart so a pinned reference can be wired for them (--pixel-ref marks that run). --tier selects.
+// scripts/lint/browser-all-check.py holds this table to ALL.
+const TIER = {
+  'truncation': 'behavior', 'live-tabs': 'behavior', 'mermaid': 'behavior',
+  'csp-style': 'behavior', 'chip': 'behavior', 'doctabs': 'behavior', 'chords': 'behavior',
+  'header': 'behavior', 'marked': 'behavior', 'menu-same': 'behavior', 'menu-keys': 'behavior',
+  'gutter': 'behavior', 'overlays': 'behavior', 'overlay-native': 'behavior',
+  'paned-nojs': 'behavior', 'tips': 'behavior', 'date-tips': 'behavior',
+  'repo-switch': 'behavior', 'outline': 'behavior', 'mark-seam': 'pixel',
+  'about-place': 'behavior', 'site-theme': 'behavior', 'landing-no-sideways': 'pixel',
+  'install-tabs': 'behavior', 'site-bar': 'pixel', 'site-rail': 'behavior',
+  'site-tables': 'behavior', 'doc-menus': 'behavior', 'bar-steady': 'pixel',
+  'side-width': 'pixel', 'calm-header': 'pixel', 'header-theme': 'pixel', 'tabs-one-line': 'pixel',
+  'tab-levels': 'behavior', 'huge-diff': 'behavior', 'diff-find': 'behavior',
+  'diff-open-all': 'behavior', 'file-rail': 'behavior', 'sticky-heads': 'behavior',
+  'md-anchor': 'behavior', 'live-scroll': 'behavior', 'live-read': 'behavior',
+  'worktree-scroll': 'behavior', 'sticky-line': 'behavior', 'seg-one-row': 'pixel',
+  'period-steady': 'behavior', 'period-click': 'behavior', 'range-graph': 'behavior',
+  'coupling-toggle': 'behavior', 'ownership-person-drill': 'behavior',
+  'export-from-disk': 'behavior', 'export-switch': 'behavior', 'inline-controls': 'behavior',
+  'section-gaps': 'pixel', 'path-cells': 'behavior', 'view-file': 'behavior',
+  'code-rows': 'behavior', 'mark-flat': 'behavior', 'tab-stops': 'behavior',
+  'help-keys': 'behavior', 'side-order': 'behavior', 'settings': 'behavior',
+  'lone-rows': 'behavior', 'page-heads': 'behavior', 'crumb-flow': 'pixel',
+  'compare-head': 'behavior', 'commit-head': 'behavior', 'scope-switch': 'behavior',
+  'search-head': 'behavior', 'small-layout': 'pixel', 'send-dialog': 'behavior',
+  'send-copy-failure': 'behavior', 'keyboard-walk': 'behavior', 'reflow': 'pixel',
+  'text-spacing': 'pixel', 'targets': 'behavior', 'keys-off': 'behavior', 'axe-all': 'behavior',
+  'forced-colors': 'behavior', 'reduced-motion': 'behavior', 'outline-menu': 'behavior',
+  'avatar-fit': 'pixel', 'graph-view': 'behavior', 'layout-shift': 'pixel', 'head-align': 'pixel',
+  'symbols': 'behavior', 'outline-current': 'behavior', 'no-sideways-scroll': 'pixel',
+  'head-fits': 'pixel', 'repos-filter': 'behavior', 'log-filter': 'behavior',
+  'log-filter-help': 'pixel', 'home-live': 'behavior', 'row-overlap': 'pixel',
+  'blame-fit': 'pixel', 'inset-balance': 'pixel', 'anatomy': 'pixel', 'popup-place': 'pixel',
+  'buttons': 'pixel', 'line-hover': 'behavior', 'font-sample': 'pixel',
+  'file-card-fragment': 'behavior', 'phone-layout': 'pixel', 'repos-page': 'behavior',
+  'not-found-states': 'behavior', 'failed-repo': 'behavior', 'checkpoint-since-tab': 'behavior',
+  'checkpoint-between': 'behavior', 'basket-send-all': 'behavior',
+  'basket-send-subset': 'behavior', 'blob-finding-marker': 'behavior',
+  'blame-diff-finding-marker': 'behavior', 'review-order-walk': 'behavior',
+  'review-chapters': 'behavior', 'viewed-migrate-rejected': 'behavior',
+  'viewed-migrate-saved': 'behavior', 'viewed-migrate-kept': 'behavior',
+  'viewed-migrate-two-tabs': 'behavior', 'viewed-migrate-later-click-wins': 'behavior',
+  'viewed-migrate-other-tab-unmark': 'behavior', 'date-wrap': 'pixel',
+  'agent-trailers': 'behavior', 'rail-name-dir': 'behavior', 'muted-link': 'behavior',
+};
+const tier = arg('--tier', 'all');
+if (!['all', 'behavior', 'pixel'].includes(tier)) {
+  console.error(`unknown --tier ${tier}; use behavior, pixel or all`);
+  process.exit(2);
+}
+// Marks the pinned reference run. It selects nothing and demotes nothing yet.
+const pixelRef = process.argv.includes('--pixel-ref');
+const named = arg('--checks', ALL.join(',')).split(',');
+for (const c of named) {
+  if (ALL.includes(c)) continue;
+  console.error(`unknown check ${c}; known: ${ALL.join(', ')}`);
+  process.exit(2);
+}
+const wanted = named.filter((c) => tier === 'all' || TIER[c] === tier);
+// --list prints the selected cases with their tier and exits, so a selection can be diffed.
+if (process.argv.includes('--list')) {
+  for (const c of wanted) console.log(`${c} ${TIER[c]}${pixelRef ? ' pixel-ref' : ''}`);
+  process.exit(0);
+}
 
 // Build artifacts a case reads but does not make. A missing one fails the run here with one
 // message, not as an ENOENT inside every case. scripts/lint/browser-gate-check.py holds each

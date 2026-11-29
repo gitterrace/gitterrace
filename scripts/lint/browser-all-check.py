@@ -39,6 +39,26 @@ def parse_all(runner: str) -> set[str]:
     return {alias.get(n, camel(n)) for n in names}
 
 
+def parse_tier(runner: str) -> dict[str, str]:
+    found = re.search(r"const TIER = \{(.*?)\};", runner, re.S)
+    return dict(re.findall(r"'([^']+)':\s*'([^']+)'", found.group(1))) if found else {}
+
+
+def tier_problems(runner: str) -> list[str]:
+    """Every ALL case has exactly one tier, behavior or pixel, and TIER names no other case."""
+    found = re.search(r"const ALL = \[(.*?)\];", runner, re.S)
+    names = re.findall(r"'([^']+)'", found.group(1)) if found else []
+    tier = parse_tier(runner)
+    bad = [f"{n}: in ALL but has no tier in TIER" for n in names if n not in tier]
+    bad += [f"{n}: in TIER but not in ALL" for n in tier if n not in names]
+    bad += [
+        f"{n}: tier {t!r} is not behavior or pixel"
+        for n, t in tier.items()
+        if t not in ("behavior", "pixel")
+    ]
+    return bad
+
+
 def top_level(src: str) -> list[str]:
     """Split on commas outside brackets, so `k: () => f(a, b)` stays one entry."""
     parts, depth, cur = [], 0, ""
@@ -117,6 +137,7 @@ def launch_problems(files: dict[str, str]) -> list[str]:
 def check_tree() -> int:
     libs = {p.name: p.read_text(encoding="utf-8") for p in sorted(DIR.glob("*-lib.mjs"))}
     bad = problems(RUNNER.read_text(encoding="utf-8"), libs)
+    bad += tier_problems(RUNNER.read_text(encoding="utf-8"))
     bad += port_problems(libs)
     scripts = [*DIR.glob("*.mjs"), *(ROOT / "scripts/lib").glob("*.mjs")]
     bad += launch_problems({p.name: p.read_text(encoding="utf-8") for p in scripts})
@@ -150,6 +171,11 @@ def self_test() -> int:
     ok = not green and len(red) == 1 and "forgotten" in red[0] and len(arrow) == 1
     ok = ok and len(fixed) == 1 and len(fixed2) == 1 and not clean
     ok = ok and len(raw) == 1 and len(raw2) == 1 and len(raw3) == 1 and not via and not own
+    tf = RUNNER_FIXTURE + "const TIER = { 'alpha-one': 'pixel', 'beta': 'behavior' };\n"
+    ok = ok and not tier_problems(tf)
+    ok = ok and len(tier_problems(tf.replace("'beta': 'behavior'", ""))) == 1
+    ok = ok and len(tier_problems(tf.replace("};", ", 'ghost': 'pixel' };"))) == 1
+    ok = ok and len(tier_problems(tf.replace("'pixel'", "'visual'"))) == 1
     print("browser-all-check self-test", "ok" if ok else "FAILED")
     return 0 if ok else 1
 
