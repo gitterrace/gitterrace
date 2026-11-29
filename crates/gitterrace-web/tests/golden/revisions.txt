@@ -1,4 +1,4 @@
-# fix(web): give Add to review its own key in the action menu
+# fix(web): keep the repo prefix on code search links
 9054e2e53958d82d56dc6b5a4dff0f89 4a2b0b4a7a8de19ac68d3f829d3758d9 [HEAD~3] /?period=1m&bots=0&q=author%3Abob%40y.io&rev=HEAD~3
 9054e2e53958d82d56dc6b5a4dff0f89 4a2b0b4a7a8de19ac68d3f829d3758d9 [HEAD~3] /?period=1m&bots=0&q=path%3Asrc&rev=HEAD~3
 9054e2e53958d82d56dc6b5a4dff0f89 4a2b0b4a7a8de19ac68d3f829d3758d9 [HEAD~3] /?period=1m&bots=0&q=scope%3Acore&rev=HEAD~3

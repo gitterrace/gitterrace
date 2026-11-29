@@ -43,6 +43,7 @@ mod refs_one_page;
 mod renamed_ownership;
 mod running_cache_rewritten;
 mod safe_sites;
+mod search_links_keep_repo;
 mod sha_links;
 mod shared_markup_pages;
 mod stats_drill;

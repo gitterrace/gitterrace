@@ -412,7 +412,6 @@ fn search_code(a: &App, rev: &str, re: &Regex, glob: Option<&Regex>) -> Result<C
         std::thread::scope(|s| {
             for reader in &mut readers {
                 let (next, slots) = (&next, &slots);
-                let rev_enc = &rev_enc;
                 s.spawn(move || {
                     loop {
                         let i = next.fetch_add(1, Ordering::Relaxed);
@@ -422,7 +421,7 @@ fn search_code(a: &App, rev: &str, re: &Regex, glob: Option<&Regex>) -> Result<C
                         let r = match reader.text(f.blob, a.repo.text_limit()) {
                             None => Scanned::Skipped,
                             Some(text) if re.is_match(&text) => {
-                                Scanned::Hits(file_hits(&f.path, rev_enc, &text, re, per_file))
+                                Scanned::Hits(file_hits(&f.path, &text, re, per_file))
                             }
                             Some(_) => Scanned::Miss,
                         };
@@ -444,6 +443,7 @@ fn search_code(a: &App, rev: &str, re: &Regex, glob: Option<&Regex>) -> Result<C
                     }
                     hits.count = hits.count.min(max_matches - out.matches);
                     out.matches += hits.count;
+                    hits.href = fmt::href(&format!("/blob/{rev_enc}/{}", fmt::enc_path(&hits.path)));
                     out.files.push(hits);
                     if out.matches >= max_matches {
                         out.capped = true;
@@ -457,7 +457,7 @@ fn search_code(a: &App, rev: &str, re: &Regex, glob: Option<&Regex>) -> Result<C
 }
 
 /// Hit lines of one file, each with one line of context before and after.
-fn file_hits(path: &str, rev_enc: &str, text: &str, re: &Regex, per_file: usize) -> FileHits {
+fn file_hits(path: &str, text: &str, re: &Regex, per_file: usize) -> FileHits {
     let lines: Vec<&str> = text.lines().collect();
     let mut hit_idx = Vec::new();
     for (i, l) in lines.iter().enumerate() {
@@ -493,7 +493,8 @@ fn file_hits(path: &str, rev_enc: &str, text: &str, re: &Regex, per_file: usize)
         last = Some(to);
     }
     FileHits {
-        href: fmt::href(&format!("/blob/{rev_enc}/{}", fmt::enc_path(path))),
+        // Filled on the request thread: `fmt::href` reads thread-locals a worker lacks.
+        href: String::new(),
         path: path.to_owned(),
         count: hit_idx.len(),
         lines: out,

@@ -84,7 +84,7 @@ fn highlights_escape_and_mark() {
 fn hits_carry_context_and_gaps() {
     let re = build_regex("x", false, true).expect("re");
     let text = "x\n.\n.\n.\n.\nx\n.\n";
-    let h = file_hits("a", "HEAD", text, &re, 100);
+    let h = file_hits("a", text, &re, 100);
     assert_eq!(h.count, 2);
     let ns: Vec<usize> = h.lines.iter().map(|l| l.n).collect();
     assert_eq!(ns, vec![1, 2, 0, 5, 6, 7]);
@@ -93,8 +93,8 @@ fn hits_carry_context_and_gaps() {
 #[test]
 fn a_file_header_counts_its_matching_lines_with_the_noun() {
     let re = build_regex("x", false, true).expect("re");
-    assert_eq!(file_hits("a", "HEAD", "x\n", &re, 100).matches(), "1 match");
-    assert_eq!(file_hits("a", "HEAD", "x\nx x\n.\n", &re, 100).matches(), "2 matches");
+    assert_eq!(file_hits("a", "x\n", &re, 100).matches(), "1 match");
+    assert_eq!(file_hits("a", "x\nx x\n.\n", &re, 100).matches(), "2 matches");
 }
 
 /// Guard: a commit search that matches nothing builds no summary, so a miss costs the walk

@@ -1,4 +1,4 @@
-# fix(web): give Add to review its own key in the action menu
+# fix(web): keep the repo prefix on code search links
 3d6331935b06992963d36c2eaffb6666 3d6331935b06992963d36c2eaffb6666 [browse] /api/files/HEAD
 5926060c7e0029dde61fa7387dbc2baf 5926060c7e0029dde61fa7387dbc2baf [browse] /api/refs
 23c430ac3994dd2b45eca6064d2d9222 cf12449b60f30958467e675644402c38 [browse] /blame/HEAD/missing.rs
@@ -37,9 +37,9 @@ a2214258fb76fcd4463660d0bbbf5eeb 0121d1c324840f1721b538ffeb2102db [browse] /log/
 b1b46302d1ca94501bb02c2bca02b6b7 b1b46302d1ca94501bb02c2bca02b6b7 [browse] /search
 c628c18c3b6fdd1243ffcffc67625c33 c628c18c3b6fdd1243ffcffc67625c33 [browse] /search?q=FN&case=1
 ba1c53d46eaceab7e3b6d37c77771598 d24f0093aaf056dc103ddff6e9e678ac [browse] /search?q=feat&kind=commits
-dac3e62586d5c94fb6c7f9df123d04d6 dac3e62586d5c94fb6c7f9df123d04d6 [browse] /search?q=fn
-3a9bef9a1798ba0381e3c5c9f1152821 3a9bef9a1798ba0381e3c5c9f1152821 [browse] /search?q=fn&glob=src%2F%2A%2A
-0974534368d8a245ce311a97bc9d9bbf 0974534368d8a245ce311a97bc9d9bbf [browse] /search?q=fn.%2A&regex=1
+d3ea1f73599dc1f6a9f5f945bcf49950 d3ea1f73599dc1f6a9f5f945bcf49950 [browse] /search?q=fn
+bd7b6932f38951ccc94b5bcbae55daab bd7b6932f38951ccc94b5bcbae55daab [browse] /search?q=fn&glob=src%2F%2A%2A
+74b53e64e49d92f361b7008394729cc1 74b53e64e49d92f361b7008394729cc1 [browse] /search?q=fn.%2A&regex=1
 1e48eeac739bd010db1c5e6d99803718 1e48eeac739bd010db1c5e6d99803718 [browse] /search?q=nothing-matches-this
 b3d230f3fa4c7fe2ee263a6af7f5b2b0 3d8063d763148f70df6f7606d756ed1a [browse] /stashes
 27abad5263e02bb8228204793165e2a5 27abad5263e02bb8228204793165e2a5 [browse] /stats/ownership/Bob
