@@ -154,6 +154,14 @@ export function checks(env) {
                 document.querySelector(`section[data-path="${q}"]`)?.getBoundingClientRect().top,
               path,
             );
+          // A refresh in flight swaps the sections, and for a frame nothing sits under the
+          // point: wait for a section there before reading where the reader stopped.
+          await domQuiet(p);
+          await p.waitForFunction(
+            () => !!document.elementFromPoint(550, 400)?.closest('section[data-path]'),
+            null,
+            { timeout: 8000 },
+          );
           const stop = await where();
           const seen = await p.evaluate(() => /** @type {any} */ (window).__refreshed);
           writeFileSync(join(repo, name2(2)), body('last'));
