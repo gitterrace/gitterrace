@@ -17,7 +17,7 @@
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { serve, sh, commitAll } from '../../lib/browser-lib.mjs';
+import { serve, sh, commitAll, ready } from '../../lib/browser-lib.mjs';
 
 const BODY = Array.from({ length: 10 }, (_, i) => `line ${i + 1}`).join('\n') + '\n';
 
@@ -49,6 +49,7 @@ export function checks(env) {
           for (const [lines, text] of notes) {
             await p.goto(`${srv.base}/blob/main/a.txt#${lines}`, { waitUntil: 'load' });
             await p.waitForSelector('#basketbtn', WAIT);
+            await ready(p, 'basket', 15000);
             await p.keyboard.press('.');
             await p.locator('.actmenu li:has-text("Add to review")').click();
             await p.locator('textarea.basket-note').fill(text);
@@ -59,6 +60,7 @@ export function checks(env) {
           await p.waitForSelector('.basketn:text-is("3")', WAIT).then(
             () => r.ok(`${w}: the header counts three`),
             () => r.fail(`${w}: the header count is not 3`));
+          await ready(p, 'basket', 15000);
           await p.click('#basketbtn');
           await p.waitForSelector('.basket-row', WAIT);
           const chips = await p.$$eval('.basket-chip', (c) => c.map((x) => x.textContent));
@@ -79,6 +81,7 @@ export function checks(env) {
           await p.keyboard.press('Escape');
           writeFileSync(join(dir, 'a.txt'), BODY.replace('line 4', 'changed 4'));
           await p.reload({ waitUntil: 'load' });
+          await ready(p, 'basket', 15000);
           await p.click('#basketbtn');
           await p.waitForSelector('.basket-chip:text-is("lines edited")', WAIT).then(
             () => r.ok(`${w}: an edited range reads lines edited`),
@@ -129,6 +132,7 @@ export function checks(env) {
           });
           await p.goto(`${srv.base}/blob/main/a.txt`, { waitUntil: 'load' });
           await p.waitForSelector('#basketbtn', WAIT);
+          await ready(p, 'basket', 15000);
           const added = await p.evaluate(async (n) => {
             let ok = 0;
             const base = window['baseOf']();
@@ -146,6 +150,7 @@ export function checks(env) {
           }, 501);
           say(added === 501, `${w}: 501 entries added`, `${w}: only ${added} added`);
           await p.goto(`${srv.base}/`, { waitUntil: 'load' });
+          await ready(p, 'basket', 15000);
           await p.click('#basketbtn');
           await p.waitForSelector('.basket-row', WAIT);
           const go = p.locator('.basket-foot .primary');
@@ -195,6 +200,7 @@ export function checks(env) {
           const p = await ctx.newPage({ viewport: { width: 1200, height: 900 } });
           await p.goto(`${srv.base}/blob/main/a.txt#L4-L5`, { waitUntil: 'load' });
           await p.waitForSelector('#basketbtn', WAIT);
+          await ready(p, 'basket', 15000);
           await p.keyboard.press('.');
           await p.locator('.actmenu li:has-text("Add to review")').click();
           await p.locator('textarea.basket-note').fill('mind this');
@@ -242,6 +248,7 @@ export function checks(env) {
           const p = await ctx.newPage({ viewport: { width: 1200, height: 900 } });
           await p.goto(`${srv.base}/blob/main/a.txt#L4-L5`, { waitUntil: 'load' });
           await p.waitForSelector('#basketbtn', WAIT);
+          await ready(p, 'basket', 15000);
           await p.keyboard.press('.');
           await p.locator('.actmenu li:has-text("Add to review")').click();
           await p.locator('textarea.basket-note').fill('mind this');
