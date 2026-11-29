@@ -93,7 +93,7 @@ Runs are made on a quiet machine: the harness waits for it to settle, and
 `make docs-check` refuses results from a busy one. Quiet means three things. The
 1-minute load average stays under half the core count, which misses a single
 busy process on a many-core machine. So no process outside the harness's own
-tree uses more than 10% of a core, and all of them together stay under 50%, for
+tree uses more than 15% of a core, and all of them together stay under 50%, for
 20 seconds before each timed phase. The same CPU is sampled during each phase
 and the worst reading is stored, and `make docs-check` refuses a phase that saw
 more. Last, the run refuses to start while Docker, a VM or a booted iOS

@@ -131,8 +131,10 @@ def process_cores() -> tuple[float, float]:
 
 # Quiet means: no foreign process over SINGLE_PCT and all of them under TOTAL_PCT, in percent of
 # one core. One busy process adds about 1 to the load average of a 10 core machine, so the load
-# guard alone cannot see it.
-SINGLE_PCT, TOTAL_PCT = 10.0, 50.0
+# guard alone cannot see it. SINGLE_PCT sits just above the measured idle floor of a desk with a
+# terminal and an agent session open (12 to 14%), so it still refuses an indexer or a sync burst
+# (70 to 95%) without refusing every run.
+SINGLE_PCT, TOTAL_PCT = 15.0, 50.0
 
 
 def foreign_procs(me: int | None = None) -> list[tuple[float, str]]:
