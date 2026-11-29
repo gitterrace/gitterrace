@@ -347,12 +347,7 @@ impl Insights<'_> {
                 .then_with(|| head[x.0 as usize].cmp(head[y.0 as usize]))
                 .then_with(|| head[x.1 as usize].cmp(head[y.1 as usize]))
         };
-        if kept.len() > limit {
-            if limit > 0 {
-                kept.select_nth_unstable_by(limit - 1, order);
-            }
-            kept.truncate(limit);
-        }
+        keep_best(&mut kept, limit, &order);
         kept.sort_by(order);
         kept.into_iter()
             .map(|t| {
@@ -449,6 +444,20 @@ impl Insights<'_> {
     ) -> std::cmp::Ordering {
         let key = |i| self.person_at(i).map(|x| (&x.name, &x.emails));
         key(a).cmp(&key(b))
+    }
+}
+
+/// Keeps the best `limit` of `buf` under `order`, unsorted.
+pub(super) fn keep_best<T>(
+    buf: &mut Vec<T>,
+    limit: usize,
+    order: &impl Fn(&T, &T) -> std::cmp::Ordering,
+) {
+    if buf.len() > limit {
+        if limit > 0 {
+            buf.select_nth_unstable_by(limit - 1, order);
+        }
+        buf.truncate(limit);
     }
 }
 

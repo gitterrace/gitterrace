@@ -10,12 +10,10 @@
 //! kept in a list that is cut back to `limit` whenever it reaches `COUPLING_PAIR_BUDGET`,
 //! which never changes the answer: a pair cut is below `limit` others under the same order.
 
-use std::cmp::Ordering;
-
 use rustc_hash::FxHashMap as FastMap;
 
 use crate::insights::files::COUPLING_MAX_FILES;
-use crate::insights::files::reports::under_path;
+use crate::insights::files::reports::{keep_best, under_path};
 use crate::insights::{Counted, HeadFile, Insights};
 
 /// Candidate pairs held before the list is cut back to the limit asked for.
@@ -124,16 +122,6 @@ fn top(path: &str) -> &str {
     path.split_once('/').map_or("", |(d, _)| d)
 }
 
-/// Keeps the best `limit` of `buf` under `order`.
-fn cut(buf: &mut Vec<Cand>, limit: usize, order: &impl Fn(&Cand, &Cand) -> Ordering) {
-    if buf.len() > limit {
-        if limit > 0 {
-            buf.select_nth_unstable_by(limit - 1, order);
-        }
-        buf.truncate(limit);
-    }
-}
-
 impl Insights<'_> {
     /// The coupling of `files` over the commits `c` counts: see the module docs and
     /// [`CouplingQuery`].
@@ -179,12 +167,12 @@ impl Insights<'_> {
             for a in 0..head.len() {
                 walk.file(u32::try_from(a).unwrap_or(u32::MAX), false, &mut found);
                 if found.len() >= COUPLING_PAIR_BUDGET {
-                    cut(&mut found, q.limit, &order);
+                    keep_best(&mut found, q.limit, &order);
                 }
             }
             matrix = dir_matrix(&head, &g, min);
         }
-        cut(&mut found, q.limit, &order);
+        keep_best(&mut found, q.limit, &order);
         found.sort_by(order);
         let pairs = found
             .iter()
