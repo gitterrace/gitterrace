@@ -112,7 +112,8 @@ page, cold and warm. It has no override and never widens its band to let a run
 pass: a refused release needs a faster build.
 
 A run stays valid for HEAD while every path changed since its commit is inert:
-docs, scripts, tests, `static/` and the workflow files. Any Rust outside tests,
+docs, scripts, tests, `static/`, `xtask/` and the workflow files. Any Rust outside
+tests and `xtask/`,
 a manifest, a lockfile or a template refuses and names the path, so a browser
 fix never costs a re-run. The table is `scripts/bench/bench-inert-lib.py`, its
 self-test `scripts/lint/bench-inert-check.py`. The hosted CI run is the last

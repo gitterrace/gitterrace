@@ -5,7 +5,8 @@ then is inert: the bench times the server and the index, so a change that cannot
 binary's work or the numbers (docs, scripts, tests, the browser-side static files) does not
 call for a 35 minute re-run. Any Rust outside tests, a manifest, a lockfile or a template does
 (templates are compiled in and rendered by the pages the bench times). The bench never loads
-static/ assets and measures no page paint, so static/ is inert.
+static/ assets and measures no page paint, so static/ is inert. xtask/ is the build helper and
+is not part of the shipped binary, so it is inert too (its manifest still is not).
 
 Stdlib only. bench-regress-lib.py and scripts/lint/bench-inert-check.py use it.
 """
@@ -24,6 +25,7 @@ INERT = (
     "tests/*",
     "*/tests.rs",
     "scripts/*",
+    "xtask/*",
     "docs/*",
     "*.md",
     ".github/*",
