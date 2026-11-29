@@ -10,6 +10,11 @@
      wider than "main") and on the working-tree chip, which comes with the page or later, so a
      bar that wraps only when it must would change height between pages. */
   .topbar:not(.searching)>.where{flex:1 1 100%}
+  /* The working-tree chip sits on the second line, left of the tools, out of the flow: it comes
+     with the page or later, and as a flex item it wrapped (or not) by the length of the ref
+     label, which moved the bar's height between pages. */
+  .where{position:relative}
+  .where>.wtchip{position:absolute;left:0;top:calc(100% + var(--space-2))}
   .tools .icon{min-width:44px}
   .branch{height:44px}
   /* The sha is a 44px target without growing the row: its hit area reaches past its box. */
