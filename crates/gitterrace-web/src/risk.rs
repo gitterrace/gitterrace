@@ -188,20 +188,8 @@ pub(crate) fn section(
     drill: &Drill,
 ) -> RiskView {
     let query = RiskQuery { path: drill.path(), author: None, limit: RISK_LIMIT };
-    let rep = ins.knowledge_risk_in(files, c, &query).unwrap_or_else(empty);
+    let rep = ins.knowledge_risk_in(files, c, &query).unwrap_or_default();
     view(&rep, &Links { q, d, page: BASE }, drill.path(), None)
-}
-
-const fn empty() -> KnowledgeRisk {
-    KnowledgeRisk {
-        dirs: Vec::new(),
-        orphans: Vec::new(),
-        orphan_files: 0,
-        orphan_lines: 0,
-        person: None,
-        at_risk_lines: 0,
-        at_risk_dirs: 0,
-    }
 }
 
 #[derive(Template)]
@@ -257,17 +245,14 @@ pub(crate) async fn person(
         let files = head_lines(a);
         let set = counted(&ins, &scope, r);
         let query = RiskQuery { path: drill.path(), author: Some(&author), limit: RISK_LIMIT };
-        let rep = ins.knowledge_risk_in(&files, &set, &query).unwrap_or_else(empty);
+        let rep = ins.knowledge_risk_in(&files, &set, &query).unwrap_or_default();
         let page = format!("{BASE}/{}", fmt::enc_seg(&author));
         let links = Links { q: &q, d: &d, page: &page };
         let now = fmt::now();
         let p = rep.person.clone().unwrap_or_else(|| RiskPerson {
             name: author.clone(),
-            files: 0,
-            lines: 0,
-            share_of_repo: 0.0,
             last_active: i64::MIN,
-            top_files: Vec::new(),
+            ..RiskPerson::default()
         });
         let risk = view(&rep, &links, drill.path(), Some(&author));
         let fb = f.bar(&page, &**r, period);

@@ -73,7 +73,7 @@ pub struct PersonFile {
 }
 
 /// What one person holds: the files where they are the top owner.
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
 pub struct RiskPerson {
     pub name: String,
     pub files: usize,
@@ -84,7 +84,7 @@ pub struct RiskPerson {
     pub top_files: Vec<PersonFile>,
 }
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
 pub struct KnowledgeRisk {
     pub dirs: Vec<RiskDir>,
     pub orphans: Vec<Orphan>,
