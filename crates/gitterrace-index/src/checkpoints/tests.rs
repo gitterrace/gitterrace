@@ -24,7 +24,13 @@ fn add(
     now: i64,
 ) -> io::Result<(String, bool)> {
     let snap = Snapshot { files: files.to_vec(), files_omitted: false };
-    idx.checkpoint_add(&snap, head, auto, label, cap, now)
+    let r = idx.checkpoint_add_report(&snap, head, auto, label, cap, now)?;
+    Ok((r.id, r.is_new))
+}
+
+/// The files of checkpoint `id` with their copies, `None` for an unknown id.
+fn files_of(idx: &Index, id: &str) -> io::Result<Option<Vec<SnapFile>>> {
+    Ok(idx.checkpoint(id)?.map(|c| c.files))
 }
 
 fn open() -> io::Result<(tempfile::TempDir, Index)> {
@@ -45,9 +51,9 @@ fn a_checkpoint_round_trips_and_the_same_state_dedupes() -> io::Result<()> {
     assert_eq!(list.items.len(), 1);
     assert_eq!((list.items[0].files, list.items[0].created), (2, 100));
     assert!(list.bytes_used > 0);
-    let back = idx.checkpoint_files(&id)?.expect("known");
+    let back = files_of(&idx, &id)?.expect("known");
     assert_eq!(back, files);
-    assert!(idx.checkpoint_files("cp-000000000000")?.is_none());
+    assert!(files_of(&idx, "cp-000000000000")?.is_none());
     Ok(())
 }
 
@@ -80,9 +86,9 @@ fn the_cap_drops_the_oldest_copies_and_keeps_their_names() -> io::Result<()> {
     let list = idx.checkpoint_list()?;
     assert_eq!(list.items.len(), 3, "a dropped copy keeps its checkpoint");
     assert!(list.bytes_used <= 3000, "{}", list.bytes_used);
-    let oldest = idx.checkpoint_files(&ids[0])?.expect("kept");
+    let oldest = files_of(&idx, &ids[0])?.expect("kept");
     assert!(oldest[0].text.is_none() && !oldest[0].hash.is_empty());
-    let newest = idx.checkpoint_files(&ids[2])?.expect("kept");
+    let newest = files_of(&idx, &ids[2])?.expect("kept");
     assert!(newest[0].text.is_some());
     Ok(())
 }
@@ -97,7 +103,7 @@ fn a_torn_tail_is_ignored_and_the_next_write_repairs_it() -> io::Result<()> {
     torn.extend_from_slice(&whole[..whole.len() - 3]);
     std::fs::write(&path, &torn)?;
     assert_eq!(idx.checkpoint_list()?.items.len(), 1);
-    assert!(idx.checkpoint_files(&id)?.is_some());
+    assert!(files_of(&idx, &id)?.is_some());
     add(&idx, &[snap("b", "2\n")], "h", false, "", 1 << 20, 2)?;
     assert_eq!(idx.checkpoint_list()?.items.len(), 2);
     assert!(std::fs::read(&path)?.starts_with(&whole));
@@ -113,7 +119,7 @@ fn a_flipped_byte_in_a_copy_reads_as_a_gone_copy() -> io::Result<()> {
     let last = b.len() - 1;
     b[last] ^= 0xff;
     std::fs::write(&path, &b)?;
-    let files = idx.checkpoint_files(&id)?.expect("header intact");
+    let files = files_of(&idx, &id)?.expect("header intact");
     assert!(files[0].text.is_none());
     Ok(())
 }
@@ -168,7 +174,7 @@ fn a_length_that_wraps_the_end_offset_is_damage_not_a_panic() -> io::Result<()> 
     let (_t, idx) = open()?;
     planted(&idx, &fixed_claiming(u64::MAX - 5))?;
     assert_eq!(idx.checkpoint_list()?.items.len(), 0);
-    assert!(idx.checkpoint_files("cp-planted00000")?.is_none());
+    assert!(files_of(&idx, "cp-planted00000")?.is_none());
     Ok(())
 }
 
@@ -181,7 +187,7 @@ fn a_sparse_file_claiming_a_huge_blob_is_refused_before_any_allocation() -> io::
     f.set_len(super::FIXED + 1 + claim)?;
     drop(f);
     assert_eq!(idx.checkpoint_list()?.items.len(), 0);
-    assert!(idx.checkpoint_files("cp-planted00000")?.is_none());
+    assert!(files_of(&idx, "cp-planted00000")?.is_none());
     Ok(())
 }
 
@@ -221,7 +227,7 @@ fn copies_that_point_outside_their_blob_read_as_gone() -> io::Result<()> {
         file_with(wild(z.len() as u64, 1)),
     ];
     planted(&idx, &frame(files, &z)?)?;
-    let got = idx.checkpoint_files("cp-planted00000")?.expect("header sound");
+    let got = files_of(&idx, "cp-planted00000")?.expect("header sound");
     let texts: Vec<bool> = got.iter().map(|f| f.text.is_some()).collect();
     assert_eq!(texts, [true, false, false, false, false]);
     Ok(())
@@ -237,7 +243,7 @@ fn a_copy_that_unpacks_past_its_stated_size_or_the_cap_reads_as_gone() -> io::Re
     let lies = super::Copy { off: 0, len, size: 10, crc };
     let huge = super::Copy { off: 0, len, size: super::MAX_COPY + 1, crc };
     planted(&idx, &frame(vec![file_with(lies), file_with(huge)], &z)?)?;
-    let got = idx.checkpoint_files("cp-planted00000")?.expect("header sound");
+    let got = files_of(&idx, "cp-planted00000")?.expect("header sound");
     assert!(got.iter().all(|f| f.text.is_none()));
     Ok(())
 }
@@ -261,7 +267,7 @@ fn the_first_checkpoint_keeps_within_the_cap_and_names_what_it_dropped() -> io::
     let (id, _) = add(&idx, &files, "h", false, "", 3000, 1)?;
     let list = idx.checkpoint_list()?;
     assert!(list.bytes_used <= 3000, "{}", list.bytes_used);
-    let back = idx.checkpoint_files(&id)?.expect("kept");
+    let back = files_of(&idx, &id)?.expect("kept");
     assert_eq!(back.len(), 6, "every path stays");
     assert!(back.iter().all(|f| !f.hash.is_empty()));
     assert!(back.iter().all(|f| f.text.is_none()), "a frame over the cap keeps no copy");
@@ -273,7 +279,7 @@ fn a_zero_cap_keeps_names_and_hashes_but_no_copies() -> io::Result<()> {
     let (_t, idx) = open()?;
     let (id, _) = add(&idx, &[snap("a", "x\n")], "h", false, "", 0, 1)?;
     assert_eq!(idx.checkpoint_list()?.bytes_used, 0);
-    assert!(idx.checkpoint_files(&id)?.expect("kept")[0].text.is_none());
+    assert!(files_of(&idx, &id)?.expect("kept")[0].text.is_none());
     Ok(())
 }
 
@@ -282,7 +288,7 @@ fn a_cap_stored_log_survives_a_lower_cap_unread_until_the_next_write() -> io::Re
     let (_t, idx) = open()?;
     let (id, _) = add(&idx, &[snap("a", "x\n")], "h", false, "", 1 << 20, 1)?;
     let before = std::fs::read(idx.dir().join(FILE))?;
-    assert!(idx.checkpoint_files(&id)?.is_some(), "a reader never deletes");
+    assert!(files_of(&idx, &id)?.is_some(), "a reader never deletes");
     assert_eq!(std::fs::read(idx.dir().join(FILE))?, before);
     Ok(())
 }
@@ -324,7 +330,7 @@ fn an_id_with_two_frames_reads_the_newest_one() -> io::Result<()> {
     let (id, _) = add(&idx, &a, "h", false, "", 0, 1)?;
     add(&idx, &[snap("f", "B\n")], "h", false, "", 1 << 20, 2)?;
     add(&idx, &a, "h", false, "", 1 << 20, 3)?;
-    let back = idx.checkpoint_files(&id)?.expect("kept");
+    let back = files_of(&idx, &id)?.expect("kept");
     assert!(back[0].text.is_some(), "the old frame lost its copy, the newest has it");
     Ok(())
 }
@@ -333,7 +339,7 @@ fn an_id_with_two_frames_reads_the_newest_one() -> io::Result<()> {
 fn a_checkpoint_remembers_that_its_file_list_was_cut() -> io::Result<()> {
     let (_t, idx) = open()?;
     let cut = Snapshot { files: vec![snap("a", "1\n")], files_omitted: true };
-    let (id, _) = idx.checkpoint_add(&cut, "h", false, "", 1 << 20, 1)?;
+    let id = idx.checkpoint_add_report(&cut, "h", false, "", 1 << 20, 1)?.id;
     let (whole, _) = add(&idx, &[snap("b", "2\n")], "h", false, "", 1 << 20, 2)?;
     let flags: Vec<bool> = idx.checkpoint_list()?.items.iter().map(|c| c.files_omitted).collect();
     assert_eq!(flags, [false, true]);
@@ -399,7 +405,7 @@ fn an_incompressible_copy_at_the_size_limit_reads_back() -> io::Result<()> {
     };
     let (id, _) = add(&idx, std::slice::from_ref(&file), "h", false, "", 1 << 30, 1)?;
     assert!(idx.checkpoint_list()?.items[0].bytes > super::MAX_COPY);
-    assert_eq!(idx.checkpoint_files(&id)?.expect("known"), [file]);
+    assert_eq!(files_of(&idx, &id)?.expect("known"), [file]);
     Ok(())
 }
 
@@ -478,7 +484,7 @@ fn a_restore_budget_omission_is_reported_by_the_write_and_the_list() -> io::Resu
     let r = idx.checkpoint_add_with(&snap, "h", false, "", 1, small)?;
     assert_eq!(r.copies_omitted, 1, "b.txt does not fit the budget of 10 bytes");
     assert_eq!(idx.checkpoint_list()?.items[0].copies_omitted, 1);
-    let got = idx.checkpoint_files(&r.id)?.expect("known");
+    let got = files_of(&idx, &r.id)?.expect("known");
     assert!(got[0].text.is_some() && got[1].text.is_none() && got[2].text.is_some());
     Ok(())
 }

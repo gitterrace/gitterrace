@@ -463,7 +463,7 @@ async fn review_plan_since_a_checkpoint_reports_base_missing_baseline_and_gone_c
     let s = McpServer::new(state.clone());
     let add = |files: Vec<gitterrace_git::SnapFile>, head: &str| {
         let snap = gitterrace_git::Snapshot { files, files_omitted: false };
-        state.index.checkpoint_add(&snap, head, false, "", 1 << 20, 1).expect("add").0
+        state.index.checkpoint_add_report(&snap, head, false, "", 1 << 20, 1).expect("add").id
     };
     let plan = |args: serde_json::Value| {
         let a = Parameters(serde_json::from_value(args).expect("args"));

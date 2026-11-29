@@ -413,31 +413,13 @@ fn fit(frame: (Meta, Vec<u8>), cap: u64) -> io::Result<Vec<u8>> {
 }
 
 impl Index {
-    /// Records `files` as a checkpoint at `now` and returns its id and whether it is new. The
-    /// same state as the newest checkpoint returns its id; one that matches only an older
-    /// checkpoint is recorded again, and the id then names the newest of them. Copies past
-    /// `cap_bytes` drop oldest first.
+    /// Records `files` as a checkpoint at `now` and reports its id, whether it is new, and the
+    /// checkpoints and copies the write gave up. The same state as the newest checkpoint returns
+    /// its id; one that matches only an older checkpoint is recorded again, and the id then
+    /// names the newest of them. Copies past `cap_bytes` drop oldest first.
     ///
     /// # Errors
     /// When the cache cannot be written: a newer build owns it, or the disk refuses.
-    pub fn checkpoint_add(
-        &self,
-        snap: &Snapshot,
-        head: &str,
-        auto: bool,
-        label: &str,
-        cap_bytes: u64,
-        now: i64,
-    ) -> io::Result<(String, bool)> {
-        let b = Budgets::with_cap(cap_bytes);
-        let r = self.checkpoint_add_with(snap, head, auto, label, now, b)?;
-        Ok((r.id, r.is_new))
-    }
-
-    /// [`Self::checkpoint_add`] that reports dropped checkpoints and skipped copies.
-    ///
-    /// # Errors
-    /// As `checkpoint_add`.
     pub fn checkpoint_add_report(
         &self,
         snap: &Snapshot,
@@ -544,15 +526,6 @@ impl Index {
         let bytes_used = items.iter().map(|i| i.bytes).sum();
         let dropped = frames.last().map_or(0, |x| x.meta.dropped as usize);
         Ok(CheckpointList { items, bytes_used, dropped })
-    }
-
-    /// The files of checkpoint `id` with their copies, `None` for an unknown id. A copy that is
-    /// gone or fails its checksum reads as no copy, and the caller then diffs against HEAD.
-    ///
-    /// # Errors
-    /// When the file cannot be read.
-    pub fn checkpoint_files(&self, id: &str) -> io::Result<Option<Vec<SnapFile>>> {
-        Ok(self.checkpoint(id)?.map(|c| c.files))
     }
 
     /// Checkpoint `id`: the HEAD it was taken at and its files with their copies, `None` for an

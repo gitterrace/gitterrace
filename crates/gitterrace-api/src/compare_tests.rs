@@ -183,7 +183,7 @@ fn checkpoint_ago(s: &ApiState, ago: i64) -> String {
     let snap = gitterrace_git::worktree_snapshot(&s.repo, 1 << 20, u64::MAX).expect("snap");
     let head = s.repo.resolve("HEAD").expect("head");
     let now = gitterrace_index::wall_clock();
-    s.index.checkpoint_add(&snap, &head, false, "", 20 << 20, now - ago).expect("add").0
+    s.index.checkpoint_add_report(&snap, &head, false, "", 20 << 20, now - ago).expect("add").id
 }
 
 fn between(w: &gitterrace_types::api::WorktreeResponse) -> Vec<&str> {

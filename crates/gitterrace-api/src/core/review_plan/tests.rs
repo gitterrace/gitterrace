@@ -221,7 +221,7 @@ fn a_since_plan_is_based_on_the_checkpoint_head() {
 /// name a commit the repository does not hold and a copy the store dropped.
 fn stored(s: &ApiState, files: Vec<gitterrace_git::SnapFile>, head: &str) -> String {
     let snap = gitterrace_git::Snapshot { files, files_omitted: false };
-    s.index.checkpoint_add(&snap, head, false, "", 1 << 20, 1).expect("add").0
+    s.index.checkpoint_add_report(&snap, head, false, "", 1 << 20, 1).expect("add").id
 }
 
 /// The plan of `s` since `id`.
