@@ -9,6 +9,9 @@ import { eachBrowser } from '../../lib/browser-lib.mjs';
 /** How far (px) a box may differ between two page kinds. */
 const TOL = 0.5;
 
+/** The late-revealed header elements: [id, text they carry when live.js shows them]. */
+const LATE = [['wtchip', ''], ['livenote', 'Updated, refresh']];
+
 /** @param {any} env what browser-check.mjs set up (srv, r, browsers, context, ...) */
 export function checks(env) {
   const { srv, r, browsers, context } = env;
@@ -77,15 +80,33 @@ export function checks(env) {
             const frame = () => new Promise((ok) => requestAnimationFrame(ok));
             return frame().then(frame);
           });
-          // The working-tree chip starts hidden and is revealed when /_dirty or the live feed
-          // answers, so a bar read before or after that differs by timing alone. Show it on every
-          // page: the bar must hold still in the state where it is widest.
-          await p.evaluate(() => {
-            const chip = document.getElementById('wtchip');
-            if (chip) chip.hidden = false;
-          });
+          // Every header element that is revealed late (by /_dirty or the live feed) is shown
+          // here, in its widest state, so a bar read before or after it differs by timing alone.
+          // A new late element goes into LATE. headstate and actnote sit below the header, not in
+          // the bar, and are filled by the server per page, so they are not part of this list.
+          const setLate = (on) => p.evaluate(([late, on]) => {
+            for (const [id, text] of late) {
+              const e = document.getElementById(id);
+              if (!e) continue;
+              if (on && text) e.textContent = text;
+              e.hidden = !on;
+            }
+          }, [LATE, on]);
+          // The bar must also be the same height with them hidden: a page read before the late
+          // element arrives and one read after it must not differ.
+          await setLate(false);
+          const quiet = await p.evaluate(boxes);
+          await setLate(true);
           const m = await p.evaluate(boxes);
           if (!ref) { ref = m; refKey = key; }
+          for (const f of ['header', 'bar', 'nav']) {
+            for (const k of ['y', 'h']) {
+              if (Math.abs(m[f][k] - quiet[f][k]) > TOL) {
+                const d = (m[f][k] - quiet[f][k]).toFixed(1);
+                bad.push(`${key} ${f}.${k} moves ${d} when a late element shows`);
+              }
+            }
+          }
           const d = (what, a, c, ...ks) => {
             for (const k of ks) {
               if (a && c && Math.abs(a[k] - c[k]) > TOL) {

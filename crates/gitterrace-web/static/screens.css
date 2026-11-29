@@ -14,6 +14,13 @@
      with the page or later, and as a flex item it wrapped (or not) by the length of the ref
      label, which moved the bar's height between pages. */
   .where{position:relative}
+  /* The ref switch always has the group's second line, whatever its label or the repo name's
+     width: sharing a line made the bar's height depend on a sha against "main" and on fonts
+     settling. The group keeps room for both lines, so a page without a switch is as tall. A long
+     name breaks inside its words, so nothing is cut. */
+  .where{align-content:flex-start;min-height:calc(2 * 44px + var(--space-2))}
+  .where>.reponame{min-width:0;overflow-wrap:anywhere}
+  .where>.refswitch{flex:1 0 100%;min-width:0}
   .where>.wtchip{position:absolute;left:0;top:calc(100% + var(--space-2))}
   .tools .icon{min-width:44px}
   .branch{height:44px}
