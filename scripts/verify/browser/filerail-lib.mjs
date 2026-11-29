@@ -5,7 +5,7 @@
 // - a click on a row lands on that file's section and marks the row current
 // - ticking Viewed on a file marks its rail row
 // At 900px wide the rail is not shown and the files card is.
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { eachBrowser, serve, sh, commitAll, ready } from '../../lib/browser-lib.mjs';
@@ -64,5 +64,46 @@ export function checks(env) {
       rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   }
-  return { fileRail };
+  // A rail row's folder never shares a line with its file name: the two are inline in one link
+  // with no separator, so on one line they read as one word ("benchmarks.mddocs/").
+  async function railNameDir() {
+    const dir = mkdtempSync(join(tmpdir(), 'gt-raildir-'));
+    sh(dir, 'git', 'init', '-q', '-b', 'main');
+    for (const parts of [['top.md'], ['docs', 'top.md'], ['a', 'b', 'c', 'deep.rs']]) {
+      mkdirSync(join(dir, ...parts.slice(0, -1)), { recursive: true });
+      writeFileSync(join(dir, ...parts), 'one\n');
+    }
+    commitAll(dir, 'init');
+    const srv = await serve(bin, dir, cfg);
+    try {
+      const id = sh(dir, 'git', 'rev-parse', 'HEAD');
+      await eachBrowser(browsers, context, async (ctx, name) => {
+        const where = `rail-name-dir ${name}`;
+        const p = await ctx.newPage({ viewport: { width: 1280, height: 900 } });
+        await p.goto(`${srv.base}/commit/${id}`, { waitUntil: 'load' });
+        await ready(p, 'diffs-rail');
+        const bad = await p.$$eval('[data-rail] li', (rows) => rows.flatMap((li) => {
+          const d = li.querySelector('.dir');
+          const b = li.querySelector('a b');
+          if (!d || !b || !d.textContent.trim()) return [];
+          const db = d.getBoundingClientRect();
+          const bb = b.getBoundingClientRect();
+          const below = db.top >= bb.bottom - 1;
+          const sep = /^[\s/]/.test(d.textContent) || /[\s]$/.test(b.textContent);
+          return below || sep ? [] : [`${b.textContent}${d.textContent} shares a line`];
+        }));
+        const n = await p.$$eval('[data-rail] .dir', (l) =>
+          l.filter((e) => e.textContent.trim()).length);
+        say(n >= 2 && !bad.length, `${where}: folder below name on ${n} rows`,
+          `${where}: ${n} folders, ${bad.join('; ')}`);
+        await p.close();
+      });
+    } catch (e) {
+      r.fail(`rail-name-dir: ${e && e.stack}`);
+    } finally {
+      srv.stop();
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
+  }
+  return { fileRail, railNameDir };
 }

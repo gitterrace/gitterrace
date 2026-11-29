@@ -108,7 +108,7 @@ div.diff .del{border-left-style:double;border-left-color:var(--del)}
   .rail li:first-child{border-top:0}
   .rail a{display:block;min-width:0;overflow-wrap:anywhere;font-family:var(--mono);
     color:var(--fg);text-decoration:none}
-  .rail .dir{color:var(--muted)}
+  .rail .dir{display:block;color:var(--muted)}
   .rail .counts{font-weight:var(--weight-semibold)}
   .rail li:hover{background:var(--soft)}
   .rail li[aria-current]{background:var(--accent-soft);border-left-color:var(--accent)}
