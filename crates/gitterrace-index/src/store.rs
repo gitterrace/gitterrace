@@ -43,6 +43,17 @@ pub(crate) fn writable(dir: &Path) -> io::Result<()> {
     cache::open_append(dir, LOCK_FILE).map(drop)
 }
 
+/// The error of a write that would rewrite a user file and so destroy bytes it cannot read.
+pub(crate) fn refuse_unreadable(file: &str, problem: impl std::fmt::Display) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!(
+            "{problem}: not rewriting it, so nothing is lost. Keep a copy of \
+             .git/gitterrace/{file} and remove it to start over"
+        ),
+    )
+}
+
 /// Whether `e` says the file system refused a write, so another folder may work.
 pub(crate) fn cannot_write(e: &io::Error) -> bool {
     matches!(e.kind(), io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem)

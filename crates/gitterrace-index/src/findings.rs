@@ -317,10 +317,10 @@ fn read(idx: &Index) -> io::Result<Option<(Scan, usize)>> {
 
 /// The error of a write that would rewrite the file and so destroy bytes it cannot read.
 fn refuse_rewrite(damaged: usize) -> io::Error {
-    bad(format_args!(
-        "the review basket holds {damaged} damaged span(s) this build cannot read: not rewriting \
-         it, so nothing is lost. Keep a copy of .git/gitterrace/{FILE} and remove it to start over"
-    ))
+    crate::store::refuse_unreadable(
+        FILE,
+        format_args!("the review basket holds {damaged} damaged span(s) this build cannot read"),
+    )
 }
 
 /// The one way the file is rewritten, so the tail rule holds for every caller: a pass that found
@@ -358,10 +358,7 @@ impl Index {
     /// # Errors
     /// When the cache cannot be written: a newer build owns it, or the disk refuses.
     pub fn findings_add(&self, f: &StoredFinding, cap_entries: usize) -> io::Result<bool> {
-        self.writable()?;
-        // The cache's writer lock: a rewrite replaces the file, so it must not run between
-        // another writer's scan and append.
-        let _lock = crate::store::WriteLock::take(self.dir())?;
+        let _lock = self.locked_for_write()?;
         let (scan, size) = read(self)?.unwrap_or_default();
         let Scan { mut items, valid, damaged, incomplete, .. } = scan;
         if incomplete {
@@ -391,8 +388,7 @@ impl Index {
     /// # Errors
     /// When the cache cannot be written.
     pub fn findings_remove(&self, ids: &[String]) -> io::Result<usize> {
-        self.writable()?;
-        let _lock = crate::store::WriteLock::take(self.dir())?;
+        let _lock = self.locked_for_write()?;
         let Some((scan, _)) = read(self)? else {
             return Ok(0);
         };

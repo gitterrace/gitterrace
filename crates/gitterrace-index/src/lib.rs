@@ -350,6 +350,13 @@ impl Index {
         store::check_writable(&self.dir)
     }
 
+    /// [`Self::writable`], then the cache's writer lock: a rewrite replaces a file, so it must
+    /// not run between another writer's scan and append, in this process or another.
+    fn locked_for_write(&self) -> io::Result<store::WriteLock> {
+        self.writable()?;
+        store::WriteLock::take(&self.dir)
+    }
+
     pub fn dir(&self) -> &std::path::Path {
         &self.dir
     }
@@ -429,8 +436,7 @@ impl Index {
     /// Deletes the whole cache (an unreadable one is never repaired in place), so the next update
     /// rebuilds it. A newer build's cache is never touched.
     pub fn rebuild(&self) -> io::Result<()> {
-        self.writable()?;
-        let _lock = store::WriteLock::take(&self.dir)?;
+        let _lock = self.locked_for_write()?;
         store::wipe(&self.dir)
     }
 

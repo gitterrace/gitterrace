@@ -433,21 +433,17 @@ impl Index {
         now: i64,
         budgets: Budgets,
     ) -> io::Result<AddReport> {
-        self.writable()?;
+        let _lock = self.locked_for_write()?;
         let cap_bytes = budgets.cap.min(MAX_BLOB);
-        // The cache's writer lock: a rewrite replaces the file, so it must not run between
-        // another writer's scan and append, in this process or another.
-        let _lock = crate::store::WriteLock::take(self.dir())?;
         let (mut frames, valid) = match cache::open_read(self.dir(), FILE)? {
             Some(mut f) => {
                 let found = scan(&mut f)?;
                 if found.damaged {
                     // A rewrite would drop what this build cannot read. That is the user's
                     // call, not ours.
-                    return Err(io::Error::new(
-                        io::ErrorKind::InvalidData,
-                        "the checkpoints file holds data this build cannot read; move or delete \
-                         .git/gitterrace/checkpoints to start a new one",
+                    return Err(crate::store::refuse_unreadable(
+                        FILE,
+                        "the checkpoints file holds data this build cannot read",
                     ));
                 }
                 (Some((f, found.frames)), found.valid)

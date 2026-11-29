@@ -34,33 +34,24 @@ impl Index {
     /// When the file cannot be read. A file that does not decode reads as no marks,
     /// with a warning, and every write refuses until it is removed.
     pub fn viewed_list(&self) -> io::Result<Vec<Viewed>> {
-        Ok(self.viewed_records()?.into_iter().filter(|v| !v.off).collect())
-    }
-
-    fn viewed_records(&self) -> io::Result<Vec<Viewed>> {
-        let Some(bytes) = cache::read(self.dir(), FILE)? else {
-            return Ok(Vec::new());
-        };
-        Ok(serde_json::from_slice(&bytes).unwrap_or_else(|e| {
+        let all = self.viewed_records()?.unwrap_or_else(|e| {
             crate::warn(format_args!("{FILE} does not decode ({e}): listed as no marks"));
             Vec::new()
-        }))
+        });
+        Ok(all.into_iter().filter(|v| !v.off).collect())
     }
 
-    /// The records a write starts from. A file that does not decode is an error, never an empty
-    /// start, because the write would replace the user's marks with it.
+    /// The decoded file, or the decode error apart from an io one: a read lists as no marks,
+    /// a write must never start from an empty set, because it would replace the user's marks.
+    fn viewed_records(&self) -> io::Result<Result<Vec<Viewed>, serde_json::Error>> {
+        Ok(cache::read(self.dir(), FILE)?
+            .map_or_else(|| Ok(Vec::new()), |bytes| serde_json::from_slice(&bytes)))
+    }
+
     fn viewed_records_for_write(&self) -> io::Result<Vec<Viewed>> {
-        let Some(bytes) = cache::read(self.dir(), FILE)? else {
-            return Ok(Vec::new());
-        };
-        serde_json::from_slice(&bytes).map_err(|e| {
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!(
-                    "the viewed marks do not decode ({e}): not rewriting them, so nothing is \
-                     lost. Keep a copy of .git/gitterrace/{FILE} and remove it to start over"
-                ),
-            )
+        self.viewed_records()?.map_err(|e| {
+            let what = format_args!("the viewed marks do not decode ({e})");
+            crate::store::refuse_unreadable(FILE, what)
         })
     }
 
@@ -77,8 +68,7 @@ impl Index {
     /// # Errors
     /// When the cache cannot be written.
     pub fn viewed_set(&self, items: &[(String, String)], on: bool, now: i64) -> io::Result<()> {
-        self.writable()?;
-        let _lock = crate::store::WriteLock::take(self.dir())?;
+        let _lock = self.locked_for_write()?;
         let mut all = self.viewed_records_for_write()?;
         for (path, patch) in items {
             if path.len() > MAX_FIELD || patch.len() > MAX_FIELD {
@@ -97,8 +87,7 @@ impl Index {
     /// # Errors
     /// When the cache cannot be written.
     pub fn viewed_add_missing(&self, items: &[(String, String)], now: i64) -> io::Result<usize> {
-        self.writable()?;
-        let _lock = crate::store::WriteLock::take(self.dir())?;
+        let _lock = self.locked_for_write()?;
         let mut all = self.viewed_records_for_write()?;
         let mut held: std::collections::HashSet<String> =
             all.iter().map(|v| v.path.clone()).collect();
