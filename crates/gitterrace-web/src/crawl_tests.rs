@@ -107,7 +107,12 @@ async fn every_crawled_page_keeps_the_page_rules() {
     let mut tipped = 0;
     for name in ["alpha", "beta"] {
         let prefix = format!("/r/{name}/");
-        let mut todo = vec![prefix.clone()];
+        // Searches with matches: their rows are built from worker-thread results.
+        let mut todo = vec![
+            prefix.clone(),
+            format!("{prefix}search?q=main&kind=code&rev=HEAD"),
+            format!("{prefix}search?q=first&kind=commits"),
+        ];
         let mut seen = HashSet::new();
         let mut seen_related = BTreeSet::new();
         while let Some(u) = todo.pop() {

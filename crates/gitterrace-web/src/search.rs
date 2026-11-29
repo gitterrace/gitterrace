@@ -443,7 +443,8 @@ fn search_code(a: &App, rev: &str, re: &Regex, glob: Option<&Regex>) -> Result<C
                     }
                     hits.count = hits.count.min(max_matches - out.matches);
                     out.matches += hits.count;
-                    hits.href = fmt::href(&format!("/blob/{rev_enc}/{}", fmt::enc_path(&hits.path)));
+                    let blob = format!("/blob/{rev_enc}/{}", fmt::enc_path(&hits.path));
+                    hits.href = fmt::href(&blob);
                     out.files.push(hits);
                     if out.matches >= max_matches {
                         out.capped = true;
