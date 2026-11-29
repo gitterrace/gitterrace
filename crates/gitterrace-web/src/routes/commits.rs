@@ -510,7 +510,7 @@ pub(super) async fn commit(State(app): Shared, Path(id): Path<String>) -> Result
 async fn marked_commit(app: &Arc<App>, id: &str, html: String) -> Result<Html<String>> {
     let id = id.to_owned();
     let html = blocking(app, move |a| {
-        let marks = crate::blob_marks::diff_marks(a, crate::blob_marks::DiffAt::Commit(&id));
+        let marks = crate::blob_marks::diff_marks(a, Some(&id));
         Ok(crate::blob_marks::apply_diff(html, &marks))
     })
     .await?;

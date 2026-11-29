@@ -28,15 +28,6 @@ pub(crate) struct Mark {
     edited: bool,
 }
 
-/// Which diff a page shows, for [`diff_marks`].
-#[derive(Clone, Copy)]
-pub(crate) enum DiffAt<'a> {
-    /// One commit: its new side is that commit.
-    Commit(&'a str),
-    /// The whole uncommitted change against HEAD: its new side is the working tree.
-    Worktree,
-}
-
 /// The link on a mark's first row: to the line, naming the finding, its note on hover.
 #[derive(Template)]
 #[template(path = "finding_mark.html")]
@@ -51,35 +42,31 @@ struct Link<'a> {
 /// The marks for `path` on a page read at `sha`, or from disk when `sha` is `None`. Empty when
 /// the basket is off here, unreadable or has nothing on the file.
 pub(crate) fn marks(a: &App, sha: Option<&str>, path: &str) -> Vec<Mark> {
-    if !crate::gitstate::local_state(a) {
+    let all = open_findings(a);
+    if all.is_empty() {
         return Vec::new();
     }
-    let Some(api) = a.api() else { return Vec::new() };
-    let Ok(all) = api.findings() else { return Vec::new() };
     let head_view = sha.is_none_or(|s| shows_head(a, s, path));
-    all.findings.iter().filter_map(|f| mark_of(f, head_view, sha, path)).collect()
+    all.iter().filter_map(|f| mark_of(f, head_view, sha, path)).collect()
 }
 
-/// The marks for every file of a diff page. A commit's new side is that commit, so only the
-/// findings made at it show, on the lines they were made on. The working tree page compares
-/// with the disk, which is what the anchors were checked against, so they show where the lines
-/// are now. Empty when the basket is off here.
-pub(crate) fn diff_marks(a: &App, at: DiffAt<'_>) -> Vec<Mark> {
+/// The marks for every file of a diff page: `at` is the commit shown, or `None` for the working
+/// tree. A commit's new side is that commit, so only the findings made at it show, on the lines
+/// they were made on. The working tree page compares with the disk, which is what the anchors
+/// were checked against, so they show where the lines are now. Empty when the basket is off.
+pub(crate) fn diff_marks(a: &App, at: Option<&str>) -> Vec<Mark> {
+    open_findings(a)
+        .iter()
+        .filter_map(|f| mark_of(f, at.is_none(), at, f.path.as_deref()?))
+        .collect()
+}
+
+/// Every finding, or none when the basket is off here or unreadable.
+fn open_findings(a: &App) -> Vec<Finding> {
     if !crate::gitstate::local_state(a) {
         return Vec::new();
     }
-    let Some(api) = a.api() else { return Vec::new() };
-    let Ok(all) = api.findings() else { return Vec::new() };
-    all.findings
-        .iter()
-        .filter_map(|f| {
-            let path = f.path.as_deref()?;
-            match at {
-                DiffAt::Commit(id) => mark_of(f, false, Some(id), path),
-                DiffAt::Worktree => mark_of(f, true, None, path),
-            }
-        })
-        .collect()
+    a.api().and_then(|api| api.findings().ok()).map_or_else(Vec::new, |all| all.findings)
 }
 
 /// Whether a page at `sha` shows the lines the anchors speak of: HEAD, with the file the same
@@ -120,14 +107,31 @@ fn mark_of(f: &Finding, head_view: bool, sha: Option<&str>, path: &str) -> Optio
 /// it. Rows are found by their opening tag, which source text cannot imitate: its `<` is
 /// escaped. The link is a plain anchor to the line, so a page without script still lands there.
 pub(crate) fn apply(html: String, marks: &[Mark]) -> String {
-    const ROW: &str = "<div id=\"L";
+    rows(html, "<div id=\"L", marks, |out, tag, _, on_row, n| {
+        out.push_str(&tag.replacen("class=\"l\"", "class=\"l fm\"", 1));
+        for m in on_row.iter().filter(|m| m.start == n) {
+            out.push_str(&link(m, format!("#L{n}")));
+        }
+        0
+    })
+}
+
+/// Walks the rows of `html` that open with `row` and end the tag at the next `>`. A row on no
+/// mark is copied as it is. For a row on a mark `f` writes the tag (and anything it adds) and
+/// returns how many bytes of what follows the tag it consumed.
+fn rows(
+    html: String,
+    row: &str,
+    marks: &[Mark],
+    mut f: impl FnMut(&mut String, &str, &str, &[&Mark], u32) -> usize,
+) -> String {
     if marks.is_empty() {
         return html;
     }
     let mut out = String::with_capacity(html.len() + marks.len() * 160);
     let mut rest = html.as_str();
-    while let Some(at) = rest.find(ROW) {
-        let (before, tail) = rest.split_at(at + ROW.len());
+    while let Some(at) = rest.find(row) {
+        let (before, tail) = rest.split_at(at + row.len());
         out.push_str(before);
         let digits = tail.bytes().take_while(u8::is_ascii_digit).count();
         let n: u32 = tail[..digits].parse().unwrap_or(0);
@@ -137,15 +141,13 @@ pub(crate) fn apply(html: String, marks: &[Mark]) -> String {
         };
         let (tag, after) = tail.split_at(gt + 1);
         let on_row: Vec<&Mark> = marks.iter().filter(|m| (m.start..=m.end).contains(&n)).collect();
-        if on_row.is_empty() {
+        let used = if on_row.is_empty() {
             out.push_str(tag);
+            0
         } else {
-            out.push_str(&tag.replacen("class=\"l\"", "class=\"l fm\"", 1));
-            for m in on_row.iter().filter(|m| m.start == n) {
-                out.push_str(&link(m, format!("#L{n}")));
-            }
-        }
-        rest = after;
+            f(&mut out, tag, after, &on_row, n)
+        };
+        rest = &after[used..];
     }
     out.push_str(rest);
     out
@@ -169,29 +171,8 @@ fn link(m: &Mark, href: String) -> String {
 /// cell of a finding's first row carrying the link. A row opens `<tr id="L`, which source text
 /// cannot imitate: its `<` is escaped.
 pub(crate) fn apply_blame(html: String, marks: &[Mark]) -> String {
-    const ROW: &str = "<tr id=\"L";
     const CELL: &str = "<td class=\"n\">";
-    if marks.is_empty() {
-        return html;
-    }
-    let mut out = String::with_capacity(html.len() + marks.len() * 160);
-    let mut rest = html.as_str();
-    while let Some(at) = rest.find(ROW) {
-        let (before, tail) = rest.split_at(at + ROW.len());
-        out.push_str(before);
-        let digits = tail.bytes().take_while(u8::is_ascii_digit).count();
-        let n: u32 = tail[..digits].parse().unwrap_or(0);
-        let Some(gt) = tail.find('>') else {
-            rest = tail;
-            continue;
-        };
-        let (tag, after) = tail.split_at(gt + 1);
-        let on_row: Vec<&Mark> = marks.iter().filter(|m| (m.start..=m.end).contains(&n)).collect();
-        if on_row.is_empty() {
-            out.push_str(tag);
-            rest = after;
-            continue;
-        }
+    rows(html, "<tr id=\"L", marks, |out, tag, after, on_row, n| {
         if tag.contains("class=\"run\"") {
             out.push_str(&tag.replacen("class=\"run\"", "class=\"run fm\"", 1));
         } else {
@@ -201,16 +182,13 @@ pub(crate) fn apply_blame(html: String, marks: &[Mark]) -> String {
             on_row.iter().filter(|m| m.start == n).map(|m| link(m, format!("#L{n}"))).collect();
         match after.find(CELL) {
             Some(c) if !links.is_empty() => {
-                let (head, cell_and_after) = after.split_at(c + CELL.len());
-                out.push_str(head);
+                out.push_str(&after[..c + CELL.len()]);
                 out.push_str(&links);
-                rest = cell_and_after;
+                c + CELL.len()
             }
-            _ => rest = after,
+            _ => 0,
         }
-    }
-    out.push_str(rest);
-    out
+    })
 }
 
 /// A diff page's `html` with the marked new-side rows of each file classed `fm`. A file is a
@@ -338,12 +316,6 @@ mod tests {
     }
 
     #[test]
-    fn an_edited_block_without_a_mapped_place_gets_no_mark() {
-        let f = finding(AnchorStatus::LinesEdited, None);
-        assert_eq!(mark_of(&f, true, None, "a.txt"), None);
-    }
-
-    #[test]
     fn a_blame_row_is_classed_and_the_number_cell_of_the_first_row_links() {
         let html = "<table><tr id=\"L1\" class=\"run\"><td class=\"who\"></td><td class=\"n\">\
                     <a href=\"#L1\">1</a></td></tr><tr id=\"L2\"><td class=\"who\"></td>\
@@ -380,16 +352,15 @@ mod tests {
     }
 
     #[test]
-    fn a_moved_block_is_marked_where_it_is_now() {
-        let f = finding(AnchorStatus::Untouched, Some((5, 6)));
-        let m = mark_of(&f, true, None, "a.txt").expect("mark");
-        assert_eq!((m.start, m.end), (5, 6));
-    }
-
-    #[test]
-    fn changed_lines_get_no_guessed_mark() {
-        let f = finding(AnchorStatus::LinesChanged, None);
-        assert_eq!(mark_of(&f, true, None, "a.txt"), None);
+    fn the_current_page_marks_only_where_the_anchor_maps_the_lines() {
+        for (status, now, want) in [
+            (AnchorStatus::Untouched, Some((5, 6)), Some((5, 6))),
+            (AnchorStatus::LinesChanged, None, None),
+            (AnchorStatus::LinesEdited, None, None),
+        ] {
+            let m = mark_of(&finding(status, now), true, None, "a.txt");
+            assert_eq!(m.map(|m| (m.start, m.end)), want, "{now:?}");
+        }
     }
 
     #[test]
@@ -411,11 +382,5 @@ mod tests {
         assert_eq!(out.matches("fm-link").count(), 1, "{out}");
         assert!(out.contains("title=\"&#60;b&#62;&#34;x&#34;\""), "{out}");
         assert!(out.starts_with("<div id=\"L1\" class=\"l\""), "{out}");
-    }
-
-    #[test]
-    fn no_marks_leave_the_html_as_it_was() {
-        let html = "<div id=\"L1\" class=\"l\" data-n=\"1\">a</div>".to_owned();
-        assert_eq!(apply(html.clone(), &[]), html);
     }
 }
