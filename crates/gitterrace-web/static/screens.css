@@ -6,6 +6,10 @@
   .tabnav a,.tabs>a{display:inline-flex;align-items:center;min-height:44px;padding-block:0}
   .tabnav a.on{padding-bottom:0}
   .tools .icon,.branch,.wtchip{min-height:44px}
+  /* Two rows always: whether the tools fit beside the branch depends on its label (a sha is
+     wider than "main") and on the working-tree chip, which comes with the page or later, so a
+     bar that wraps only when it must would change height between pages. */
+  .topbar:not(.searching)>.where{flex:1 1 100%}
   .tools .icon{min-width:44px}
   .branch{height:44px}
   /* The sha is a 44px target without growing the row: its hit area reaches past its box. */
