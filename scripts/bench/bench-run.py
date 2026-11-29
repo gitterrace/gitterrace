@@ -492,7 +492,7 @@ def main():
     if not Path(a.bin).exists():
         sys.exit(f"no binary at {a.bin}, run `make build` (release) first")
     corpus = bl.parse_toml((bl.ROOT / "tests/bench/corpus.toml").read_text())
-    base = Path(os.environ.get("GITTERRACE_BENCH_DIR", Path.home() / ".cache/gitterrace-bench"))
+    base = bl.bench_dir()
     base.mkdir(parents=True, exist_ok=True)
     logdir = Path(tempfile.mkdtemp(prefix="gt-bench-"))
     todo = []

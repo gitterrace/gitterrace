@@ -179,11 +179,6 @@ def describe(procs: list[tuple[float, str]], top: int = 3) -> str:
     return ", ".join(f"{label(n)} {c:.0f}%" for c, n in procs[:top]) or "none"
 
 
-def foreign_cores() -> float:
-    """CPU in cores of every process that is not this harness or its descendants."""
-    return process_cores()[1]
-
-
 def load_now() -> float:
     """The 1-minute load average without the harness's own tree: its server and git count as
     load otherwise, and a run would wait for a quiet machine it is itself keeping busy."""

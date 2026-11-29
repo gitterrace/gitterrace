@@ -15,7 +15,7 @@ while nobody browses is the bug this catches, whatever cache holds it.
 from __future__ import annotations
 
 import argparse
-import importlib.util
+import importlib
 import subprocess
 import sys
 import tempfile
@@ -23,19 +23,11 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 # RECORDS_IDLE is 30 s and the sweeper checks every quarter of it: a release later than this
 # is a server that does not release.
 RELEASE_WAIT_SECS = 120
 SLACK_MB = 25
-
-
-def bench():
-    spec = importlib.util.spec_from_file_location("bench_lib", ROOT / "scripts/bench/bench-lib.py")
-    if spec is None or spec.loader is None:
-        sys.exit("cannot load scripts/bench/bench-lib.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def make_repo(d: Path, commits: int) -> None:
@@ -105,7 +97,7 @@ def main() -> int:
     if not Path(binary).exists():
         sys.exit(f"no binary at {binary}, run `make build` first")
     assert_zero_decay(binary)
-    br = bench()
+    br = importlib.import_module("bench-lib")
     seen = []
     with tempfile.TemporaryDirectory(prefix="gt-mem-") as tmp:
         for n in (int(s) for s in a.sizes.split(",")):

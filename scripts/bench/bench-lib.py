@@ -119,6 +119,11 @@ def scrub_own(v: Any, own: set[str]) -> Any:
     return v
 
 
+def bench_dir() -> Path:
+    """The cache of bench clones and runs."""
+    return Path(os.environ.get("GITTERRACE_BENCH_DIR", Path.home() / ".cache/gitterrace-bench"))
+
+
 def run(cmd: list[str], cwd: str | Path | None = None, check: bool = True) -> str:
     return subprocess.run(cmd, cwd=cwd, check=check, capture_output=True, text=True).stdout
 

@@ -138,7 +138,7 @@ def self_test() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--bin")
-    bench = Path(os.environ.get("GITTERRACE_BENCH_DIR", Path.home() / ".cache/gitterrace-bench"))
+    bench = bl.bench_dir()
     ap.add_argument("--repos", default=",".join(GATES))
     ap.add_argument("--runs", type=int, default=3)
     ap.add_argument("--max-load", type=float, default=float(os.cpu_count() or 2))

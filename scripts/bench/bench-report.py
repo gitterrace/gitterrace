@@ -391,7 +391,7 @@ def footprint_test() -> None:
 
 def pins() -> list[str]:
     """A clone that exists must hold its pin. Clones are optional, so a missing one passes."""
-    base = Path(os.environ.get("GITTERRACE_BENCH_DIR", Path.home() / ".cache/gitterrace-bench"))
+    base = bl.bench_dir()
     errs: list[str] = []
     for r in bc.corpus_repos():
         d = base / f"{r['name']}.git"
