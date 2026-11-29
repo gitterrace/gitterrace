@@ -373,7 +373,7 @@ impl Payload {
             "url" => self.permalink.clone(),
             "repo" => self.repo.name.clone(),
             "root" => self.repo.root.clone(),
-            "kind" => self.kind.to_string(),
+            "kind" => self.kind.name().to_owned(),
             _ => self.vars.get(name.strip_prefix("var.")?)?.clone(),
         })
     }

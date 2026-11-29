@@ -189,11 +189,9 @@ fn reserved_keys_named_in_the_key_row_are_the_reserved_keys() {
 fn kind_codec_matches_serde_and_round_trips() {
     for k in Kind::ALL {
         let json = serde_json::to_string(&k).expect("serialize");
-        assert_eq!(json, format!("\"{k}\""), "serde form of {k}");
-        assert_eq!(k.name().parse::<Kind>(), Ok(k));
+        assert_eq!(json, format!("\"{}\"", k.name()), "serde form of {}", k.name());
         assert_eq!(serde_json::from_str::<Kind>(&json).expect("deserialize"), k);
     }
-    assert_eq!(Kind::SearchHit.to_string(), "search-hit");
-    assert!("nope".parse::<Kind>().is_err());
+    assert_eq!(Kind::SearchHit.name(), "search-hit");
     assert_eq!(KINDS.map(|(k, _)| k), Kind::ALL);
 }

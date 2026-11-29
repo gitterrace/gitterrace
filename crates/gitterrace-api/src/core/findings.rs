@@ -21,7 +21,7 @@ fn now() -> i64 {
 
 /// The kinds a finding may have: every kind but the basket's own.
 fn is_finding_kind(k: &str) -> bool {
-    k.parse::<Kind>().is_ok_and(|kind| kind != Kind::Review)
+    k != Kind::Review.name() && Kind::ALL.iter().any(|x| x.name() == k)
 }
 
 /// The API shape of what the anchor says about a finding's lines now.
