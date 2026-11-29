@@ -3,7 +3,7 @@
 //! A 16 B header, blocks, a table of contents and a 64 B footer. Encoding and the checks of a
 //! parsed footer and toc live here, file access lives in `read` and `write`.
 
-use crate::seg::bounds::{Cursor, MAX_BLOCK, MAX_TOC};
+use crate::seg::bounds::{Cursor, MAX_BLOCK, MAX_TOC, u32_at};
 use crate::seg::{SegError, SegResult};
 
 pub(crate) const MAGIC: [u8; 4] = *b"GTS1";
@@ -155,7 +155,7 @@ impl Footer {
         let at = len.saturating_sub(FOOTER_LEN);
         let bad = |what| SegError::unreadable(file, at, what);
         let mut c = Cursor::new(b, file, at);
-        let stored = u32::from_le_bytes([b[60], b[61], b[62], b[63]]);
+        let stored = u32_at(b, 60);
         if crc32fast::hash(&b[..60]) != stored {
             return Err(bad("footer crc"));
         }

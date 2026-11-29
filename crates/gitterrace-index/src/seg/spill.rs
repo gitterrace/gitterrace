@@ -8,6 +8,7 @@ use std::collections::BinaryHeap;
 use std::fs::File;
 use std::io::{self, BufWriter, Seek, SeekFrom, Write};
 
+use crate::seg::bounds::u32_at;
 use crate::seg::io::read_exact_at;
 
 /// 128 MB of 12-byte entries.
@@ -141,8 +142,7 @@ impl Run {
         }
         let b = &self.buf[self.at..self.at + ENTRY];
         self.at += ENTRY;
-        let w = |i: usize| u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
-        Ok(Some((w(0), w(4), w(8))))
+        Ok(Some((u32_at(b, 0), u32_at(b, 4), u32_at(b, 8))))
     }
 }
 

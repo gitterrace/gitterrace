@@ -19,7 +19,7 @@ use std::io::{self, Write};
 
 use gitterrace_git::content_id;
 
-use crate::seg::bounds::{Cursor, MAX_STRING, put_varint, unzigzag, zigzag};
+use crate::seg::bounds::{Cursor, MAX_STRING, put_varint, u32_at, unzigzag, zigzag};
 use crate::{Index, cache};
 
 pub(crate) const FILE: &str = "findings";
@@ -213,8 +213,8 @@ fn frame_at<'a>(
     let Some(head) = bytes.get(at..at + FIXED) else {
         return Ok(None);
     };
-    let len = u32::from_le_bytes([head[4], head[5], head[6], head[7]]) as usize;
-    let crc = u32::from_le_bytes([head[8], head[9], head[10], head[11]]);
+    let len = u32_at(head, 4) as usize;
+    let crc = u32_at(head, 8);
     if &head[..4] != MAGIC || len > MAX_FRAME {
         return Ok(None);
     }
@@ -234,7 +234,7 @@ fn holds_whole_frame(bytes: &[u8], at: usize) -> bool {
     let Some(head) = bytes.get(at..at + FIXED) else {
         return false;
     };
-    let crc = u32::from_le_bytes([head[8], head[9], head[10], head[11]]);
+    let crc = u32_at(head, 8);
     let mut hasher = crc32fast::Hasher::new();
     bytes[at + FIXED..].iter().any(|b| {
         hasher.update(&[*b]);
@@ -248,7 +248,7 @@ fn is_torn(bytes: &[u8], at: usize) -> bool {
     if rest.len() < FIXED {
         return MAGIC.starts_with(&rest[..rest.len().min(4)]);
     }
-    let len = u32::from_le_bytes([rest[4], rest[5], rest[6], rest[7]]) as usize;
+    let len = u32_at(rest, 4) as usize;
     &rest[..4] == MAGIC && len <= MAX_FRAME && FIXED + len > rest.len()
 }
 

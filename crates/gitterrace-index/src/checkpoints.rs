@@ -16,6 +16,7 @@ use gitterrace_git::{SnapFile, Snapshot, content_id};
 use serde::{Deserialize, Serialize};
 
 use self::report::{Budgets, is_zero};
+use crate::seg::bounds::{u32_at, u64_at};
 use crate::{Index, cache};
 
 pub use self::report::AddReport;
@@ -137,14 +138,6 @@ fn id_of(files: &[SnapFile], head: &str) -> String {
     rows.sort();
     let id = content_id(format!("{head}\n{}", rows.concat()).as_bytes());
     format!("cp-{}", &id[..12])
-}
-
-const fn u32_at(b: &[u8], i: usize) -> u32 {
-    u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]])
-}
-
-const fn u64_at(b: &[u8], i: usize) -> u64 {
-    u64::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3], b[i + 4], b[i + 5], b[i + 6], b[i + 7]])
 }
 
 /// What a scan of the log found.
