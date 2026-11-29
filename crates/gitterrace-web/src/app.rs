@@ -163,6 +163,11 @@ impl Env {
         self.settings_on.load(Ordering::Acquire)
     }
 
+    /// Whether this is a static export run, which has no query to read and so links real pages.
+    pub(crate) const fn exporting(&self) -> bool {
+        self.changes.is_some()
+    }
+
     /// Whether this server is public: committed history only, see `public.rs`.
     pub(crate) const fn public(&self) -> bool {
         self.public

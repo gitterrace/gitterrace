@@ -524,3 +524,37 @@ fn followed_links_are_the_rewritten_links() {
     let out = crate::export::relative::relativize(html, "/p", true);
     assert!(links(&out).is_empty(), "{out}");
 }
+
+/// Class: a link whose target the copy lacks loses its `href`. The README card's tabs reload
+/// the page with a query when served, which a static host ignores, so each tab of the copy
+/// must name a page the export wrote.
+#[tokio::test]
+async fn export_keeps_a_real_href_on_every_doc_tab() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let repo = gitterrace_testkit::Fixture::init(&dir.path().join("r"))
+        .write("README.md", "# Hi\n")
+        .write("LICENSE", "Permission granted\n")
+        .commit("feat: docs");
+    let out = dir.path().join("out");
+    let scope = crate::export::scope_of(5, 64 * 1024, false);
+    crate::export::export(&[repo.path().to_path_buf()], &out, &scope, DEFAULT_PAGES)
+        .await
+        .expect("export");
+    let page = std::fs::read_to_string(out.join("r/r/index.html")).expect("overview");
+    let nav = page
+        .split("tabs doctabs")
+        .nth(1)
+        .and_then(|t| t.split("</nav>").next())
+        .expect("the tab row");
+    assert_eq!(nav.matches("<a ").count(), 2, "{nav}");
+    for tab in nav.split("<a ").skip(1) {
+        let href = tab
+            .split("href=\"")
+            .nth(1)
+            .and_then(|h| h.split('"').next())
+            .unwrap_or_else(|| panic!("a tab without href: {tab}"));
+        assert!(!href.contains('?'), "{href} asks a static page for a query");
+        let file = out.join("r/r").join(href);
+        assert!(file.is_file(), "{href} names no written file");
+    }
+}

@@ -61,6 +61,20 @@ pub(crate) fn find(entries: &[TreeEntry]) -> Vec<Doc> {
         .collect()
 }
 
+/// Where a tab of the about card leads. Served, `?doc=` reloads the page on the card (`#about`
+/// lands the reload on it, not the top). Exported, the first document is the page and the rest
+/// are their files' pages.
+fn tab_href(exporting: bool, first: bool, rev: &str, dir: &str, page: &str, d: &Doc) -> String {
+    if !exporting {
+        return fmt::href(&format!("{page}?doc={}#about", d.slug));
+    }
+    if first {
+        return fmt::href(page);
+    }
+    let file = if dir.is_empty() { d.file.clone() } else { format!("{dir}/{}", d.file) };
+    fmt::href(&format!("/blob/{}/{}", fmt::enc_seg(rev), fmt::enc_path(&file)))
+}
+
 /// Builds the card for `docs`, showing the one whose slug is `want` (else the first). `page` is
 /// the page's own path, to which `?doc=` is appended. `None` when there is no document.
 pub(crate) fn card(
@@ -94,11 +108,14 @@ pub(crate) fn card(
         Some(t) => format!("<pre>{}</pre>", fmt::esc_text(&t)),
         None => "<p class=\"muted\">Too large or not text.</p>".to_owned(),
     };
+    // A static copy ignores a query, so there a tab names a page that exists: the first
+    // document is the page itself, any other its file's page.
+    let exporting = a.env.exporting();
     let tabs = if docs.len() > 1 {
         docs.iter()
-            .map(|d| DocTab {
-                // `#about` lands the reload on the card, not the top of the page.
-                href: fmt::href(&format!("{page}?doc={}#about", d.slug)),
+            .enumerate()
+            .map(|(i, d)| DocTab {
+                href: tab_href(exporting, i == 0, rev, dir, page, d),
                 label: d.label,
                 on: d.slug == active.slug,
             })
