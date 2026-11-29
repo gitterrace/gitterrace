@@ -372,9 +372,8 @@ fn trimmed(
     let mut encoded = Vec::with_capacity(frames.len() + 1);
     for (fr, strip) in frames.iter().zip(&stripped) {
         if *strip {
-            let mut m = fr.meta.clone();
-            m.files.iter_mut().for_each(|x| x.copy = None);
-            encoded.push(encode(&m, &[])?);
+            let (m, none) = bare(fr.meta.clone());
+            encoded.push(encode(&m, &none)?);
         } else {
             let (m, blobs) = repack(f, fr)?;
             encoded.push(encode(&m, &blobs)?);

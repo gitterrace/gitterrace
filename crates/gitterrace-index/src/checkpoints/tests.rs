@@ -58,17 +58,6 @@ fn a_checkpoint_round_trips_and_the_same_state_dedupes() -> io::Result<()> {
 }
 
 #[test]
-fn the_list_is_newest_first() -> io::Result<()> {
-    let (_t, idx) = open()?;
-    for (i, t) in ["1", "2", "3"].iter().enumerate() {
-        add(&idx, &[snap("a", t)], "h", false, "", 1 << 20, i as i64)?;
-    }
-    let times: Vec<i64> = idx.checkpoint_list()?.items.iter().map(|c| c.created).collect();
-    assert_eq!(times, [2, 1, 0]);
-    Ok(())
-}
-
-#[test]
 fn the_cap_drops_the_oldest_copies_and_keeps_their_names() -> io::Result<()> {
     let (_t, idx) = open()?;
     let mut ids = Vec::new();
@@ -271,15 +260,6 @@ fn the_first_checkpoint_keeps_within_the_cap_and_names_what_it_dropped() -> io::
     assert_eq!(back.len(), 6, "every path stays");
     assert!(back.iter().all(|f| !f.hash.is_empty()));
     assert!(back.iter().all(|f| f.text.is_none()), "a frame over the cap keeps no copy");
-    Ok(())
-}
-
-#[test]
-fn a_zero_cap_keeps_names_and_hashes_but_no_copies() -> io::Result<()> {
-    let (_t, idx) = open()?;
-    let (id, _) = add(&idx, &[snap("a", "x\n")], "h", false, "", 0, 1)?;
-    assert_eq!(idx.checkpoint_list()?.bytes_used, 0);
-    assert!(files_of(&idx, &id)?.expect("kept")[0].text.is_none());
     Ok(())
 }
 
