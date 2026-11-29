@@ -48,6 +48,7 @@ library.
 
 from __future__ import annotations
 
+import importlib
 import re
 import shutil
 import subprocess
@@ -61,6 +62,9 @@ from typing import NamedTuple
 import tomllib  # pyright: ignore[reportMissingImports]
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts/lib"))
+sys.dont_write_bytecode = True
+wl = importlib.import_module("workflow-lib")
 WF = ".github/workflows"
 # A recipe that builds: any cargo subcommand but fmt, or a clippy wrapper.
 BUILDS = re.compile(r"\bcargo (?!fmt\b)|clippy")
@@ -78,14 +82,8 @@ def check_steps(makefile: str) -> list[str]:
     return prerequisites(makefile, "check")
 
 
-def recipe(makefile: str, target: str) -> str:
-    text = makefile.replace("\\\n", " ")
-    m = re.search(rf"^{re.escape(target)}:[^\n]*\n((?:\t[^\n]*\n)*)", text, re.M)
-    return m.group(1) if m else ""
-
-
 def static_problems(makefile: str, steps: list[str]) -> list[str]:
-    want = [s for s in steps if not BUILDS.search(recipe(makefile, s))]
+    want = [s for s in steps if not BUILDS.search(wl.recipe(makefile, s))]
     got = prerequisites(makefile, "check-static")
     if got == want:
         return []
@@ -150,28 +148,6 @@ COVERS = {
 }
 
 
-def jobs(text: str) -> dict[str, str]:
-    """Each job under `jobs:` with its body text."""
-    out: dict[str, str] = {}
-    cur = None
-    inside = False
-    for line in text.splitlines():
-        if re.match(r"^jobs:\s*$", line):
-            inside = True
-            continue
-        if inside and re.match(r"^\S", line):
-            inside = False
-        if not inside:
-            continue
-        m = re.match(r"^  ([A-Za-z0-9_-]+):\s*$", line)
-        if m:
-            cur = m.group(1)
-            out[cur] = ""
-        elif cur:
-            out[cur] += line + "\n"
-    return out
-
-
 MAKE_RUN = re.compile(r"\bmake\s+(?:-k\s+)?((?:[a-z][a-z0-9-]*\s*)+)")
 
 
@@ -204,7 +180,7 @@ def mac_problems(makefile: str, tiers: dict[str, str]) -> list[str]:
 def tier_problems(repo: Path) -> list[str]:
     wf = repo / WF
     bad = []
-    ci = jobs((wf / "ci.yml").read_text())
+    ci = wl.jobs((wf / "ci.yml").read_text())
     calls = [
         j
         for j, body in ci.items()
@@ -227,8 +203,8 @@ def tier_problems(repo: Path) -> list[str]:
             f"ci.yml: one job, the lint-and-test.yml call, expected; has {sorted(ci)}. "
             f"Move {extra or 'the jobs'} into lint-and-test.yml under a tier"
         )
-    tiers = jobs((wf / "lint-and-test.yml").read_text())
-    release = jobs((wf / "release-check.yml").read_text())
+    tiers = wl.jobs((wf / "lint-and-test.yml").read_text())
+    release = wl.jobs((wf / "release-check.yml").read_text())
     for j, body in tiers.items():
         if not re.search(r"^    if: \$?\{?\{? ?inputs\.full", body, re.M):
             continue
@@ -548,7 +524,7 @@ def self_test() -> int:
         ("built-gates", "built-test lint", True),
         ("built-gates doc", "built-test", True),
     ):
-        got = mac_problems(mk, jobs("jobs:\n" + job.format(a=a, b=b)))
+        got = mac_problems(mk, wl.jobs("jobs:\n" + job.format(a=a, b=b)))
         results.append((got, red))
     for c in landing_cases:
         with tempfile.TemporaryDirectory() as t:

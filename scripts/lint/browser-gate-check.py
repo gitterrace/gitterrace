@@ -14,36 +14,18 @@ default must stay the whole ALL list. Then every case in ALL is reachable from t
 
 from __future__ import annotations
 
+import importlib
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts/lib"))
+sys.dont_write_bytecode = True
+wl = importlib.import_module("workflow-lib")
 RUNNER = "scripts/verify/browser/browser-check.mjs"
 WORKFLOW = ".github/workflows/lint-and-test.yml"
 NARROW = re.compile(r"--(?:checks|browsers)\b")
-
-
-def job_body(text: str, name: str) -> str | None:
-    """The body of job `name` under `jobs:` (2-space job keys), or None."""
-    cur, inside, body = None, False, ""
-    for line in text.splitlines():
-        if re.match(r"^jobs:\s*$", line):
-            inside = True
-        elif inside and re.match(r"^\S", line):
-            inside = False
-        elif inside:
-            m = re.match(r"^  ([A-Za-z0-9_-]+):\s*$", line)
-            if m:
-                cur = m.group(1)
-            elif cur == name:
-                body += line + "\n"
-    return body if cur is not None and (body or re.search(rf"^  {name}:", text, re.M)) else None
-
-
-def recipe(makefile: str, target: str) -> str:
-    m = re.search(rf"^{re.escape(target)}:[^\n]*\n((?:\t[^\n]*\n)*)", makefile, re.M)
-    return m.group(1) if m else ""
 
 
 # The step that makes each artifact browser-check.mjs lists in NEEDS, as the job must run it.
@@ -69,7 +51,7 @@ def artifact_problems(body: str, runner: str, libs: str) -> list[str]:
 
 
 def problems(workflow: str, makefile: str, runner: str, libs: str = "") -> list[str]:
-    body = job_body(workflow, "browser")
+    body = wl.jobs(workflow).get("browser")
     if body is None:
         return [f"{WORKFLOW}: no `browser` job, so no gate runs {RUNNER}"]
     bad = []
@@ -81,7 +63,7 @@ def problems(workflow: str, makefile: str, runner: str, libs: str = "") -> list[
         if "browser-check" in line and NARROW.search(line):
             bad.append(f"{WORKFLOW}: job browser narrows the run ({line.strip()}); it runs all")
     for t in ("browser-check", "browser-reap", "browser-disk", "browser-err"):
-        if NARROW.search(recipe(makefile, t)):
+        if NARROW.search(wl.recipe(makefile, t)):
             bad.append(f"Makefile: {t} filters cases or browsers; the gate runs them all")
     if not re.search(r"arg\('--checks', ALL\.join\(','\)\)", runner):
         bad.append(f"{RUNNER}: --checks no longer defaults to the whole ALL list")
