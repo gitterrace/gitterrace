@@ -24,15 +24,20 @@ fn is_finding_kind(k: &str) -> bool {
     k.parse::<Kind>().is_ok_and(|kind| kind != Kind::Review)
 }
 
+/// The API shape of what the anchor says about a finding's lines now.
+pub(super) fn finding_anchor(a: &Anchor) -> FindingAnchor {
+    FindingAnchor {
+        checked_against: if a.worktree { AnchorBasis::Worktree } else { AnchorBasis::Head },
+        now_lines: a.now_lines.map(|(start, end)| FindingLines { end, start }),
+        now_path: a.now_path.clone(),
+        status: a.status,
+    }
+}
+
 fn anchored(f: StoredFinding, a: &Anchor) -> Finding {
     Finding {
         added: f.added,
-        anchor: FindingAnchor {
-            checked_against: if a.worktree { AnchorBasis::Worktree } else { AnchorBasis::Head },
-            now_lines: a.now_lines.map(|(start, end)| FindingLines { end, start }),
-            now_path: a.now_path.clone(),
-            status: a.status,
-        },
+        anchor: finding_anchor(a),
         id: f.id,
         kind: f.kind,
         lines: f.lines.map(|(start, end)| FindingLines { end, start }),
@@ -158,9 +163,7 @@ impl ApiState {
     /// many went. Web only.
     pub fn findings_remove(&self, ids: &[String]) -> Result<usize, ApiError> {
         self.only_here("findings")?;
-        if self.index.newer_owner().is_some() {
-            return Err(ApiError::BadRequest("the cache belongs to a newer gitterrace".to_owned()));
-        }
+        self.writable()?;
         Ok(self.index.findings_remove(ids)?)
     }
 }

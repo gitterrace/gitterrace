@@ -2,7 +2,6 @@
 
 use gitterrace_actions::Link;
 use gitterrace_git::AnchorQuery;
-use gitterrace_types::AnchorBasis;
 use gitterrace_types::api::{FindingAnchor, FindingLines};
 use serde::Serialize;
 
@@ -119,11 +118,6 @@ impl ApiState {
             lines: link.lines.map(|l| (l.start, l.end)),
         };
         let found = gitterrace_git::anchors_now(&self.repo, &[query])?;
-        Ok(found.into_iter().next().map(|a| FindingAnchor {
-            checked_against: if a.worktree { AnchorBasis::Worktree } else { AnchorBasis::Head },
-            now_lines: a.now_lines.map(|(start, end)| FindingLines { end, start }),
-            now_path: a.now_path,
-            status: a.status,
-        }))
+        Ok(found.first().map(crate::core::findings::finding_anchor))
     }
 }

@@ -48,6 +48,14 @@ impl ApiState {
         Ok(())
     }
 
+    /// Refuses a write when a newer gitterrace owns the cache.
+    pub(super) fn writable(&self) -> Result<(), ApiError> {
+        if self.index.newer_owner().is_some() {
+            return Err(ApiError::BadRequest("the cache belongs to a newer gitterrace".to_owned()));
+        }
+        Ok(())
+    }
+
     fn cap_bytes(&self) -> u64 {
         (self.settings().review.checkpoint_mb as u64) << 20
     }
@@ -173,9 +181,7 @@ impl ApiState {
     /// Web only.
     pub fn viewed_set(&self, items: &[(String, String)], on: bool) -> Result<(), ApiError> {
         self.only_here("viewed marks")?;
-        if self.index.newer_owner().is_some() {
-            return Err(ApiError::BadRequest("the cache belongs to a newer gitterrace".to_owned()));
-        }
+        self.writable()?;
         Ok(self.index.viewed_set(items, on, now())?)
     }
 
@@ -183,9 +189,7 @@ impl ApiState {
     /// critical section for the check and the write. Answers how many were marked. Web only.
     pub fn viewed_add_missing(&self, items: &[(String, String)]) -> Result<usize, ApiError> {
         self.only_here("viewed marks")?;
-        if self.index.newer_owner().is_some() {
-            return Err(ApiError::BadRequest("the cache belongs to a newer gitterrace".to_owned()));
-        }
+        self.writable()?;
         Ok(self.index.viewed_add_missing(items, now())?)
     }
 }
