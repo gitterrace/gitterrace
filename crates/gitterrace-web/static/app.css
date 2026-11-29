@@ -71,7 +71,7 @@ header.top>.wrap{container:topbar/inline-size}
 
 /* primitives */
 .muted{color:var(--muted)}
-.muted a{text-decoration:underline;text-underline-offset:2px}
+.muted a:not([class]){text-decoration:underline;text-underline-offset:2px}
 .r{text-align:right}.pad{padding:var(--space-4)}
 .card{border:var(--border);border-radius:var(--radius);overflow:hidden;overflow-x:auto;background:var(--bg)}
 .scroll{overflow-x:auto}
