@@ -183,6 +183,14 @@
     if (server() && served === null) void load().then(decorate);
   }
   start();
+  // Another tab moved this address's local marks to the server (it drops them from storage only
+  // after the server confirmed): this tab may have read the server before that, so read again,
+  // queued behind this tab's own saves so a click in flight is not shown undone.
+  window.addEventListener("storage", function (e) {
+    // Also while the first read is still in flight: load() makes that older answer void.
+    if (e.key !== KEY || !server()) return;
+    void enqueue(function () { return load(); }).then(decorate);
+  });
   document.addEventListener("gt:live-refreshed", start);
   // The Checkpoint bar's Mark all viewed wrote marks: read them again.
   document.addEventListener("gt:viewed-changed", function () {

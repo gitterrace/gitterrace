@@ -148,8 +148,32 @@ export function checks(env) {
     await each('two-tabs', async (p, srv, w, ctx) => {
       await seed(p);
       const q = await ctx.newPage({ viewport: { width: 1200, height: 900 } });
-      await Promise.all([reload(p), q.goto(`${srv.base}${KEY}`, { waitUntil: 'load' })]);
+      // Ordered, not left to timing: tab p reads the server's marks (none yet) and that answer is
+      // held back, tab q then migrates the local marks to the server, and only then does p get
+      // its stale answer. p must still end up showing the marks.
+      /** @type {(v?: unknown) => void} */
+      let release = () => {};
+      const gate = new Promise((res) => { release = res; });
+      /** @type {(v?: unknown) => void} */
+      let read = () => {};
+      const readDone = new Promise((res) => { read = res; });
+      let first = true;
+      await p.route(/\/_viewed$/, async (route) => {
+        if (!first) { await route.continue(); return; }
+        first = false;
+        const resp = await route.fetch();
+        read(true);
+        await gate;
+        await route.fulfill({ response: resp });
+      });
+      const reloading = p.reload({ waitUntil: 'load' });
+      await readDone;
+      await q.goto(`${srv.base}${KEY}`, { waitUntil: 'load' });
       await q.waitForSelector('section.file input.viewed', WAIT);
+      await count(q, 2);
+      release();
+      await reloading;
+      await p.unroute(/\/_viewed$/);
       await count(p, 2);
       await count(q, 2);
       say((await stored(p)) === null, `${w}: both tabs ended with the local copies gone`,
