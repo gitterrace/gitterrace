@@ -251,7 +251,10 @@ fn chrome_bare(env: &crate::app::Env, name: &str, href: &str) -> crate::views::C
     use gitterrace_config::Feature;
     let cfg = env.cfg();
     // The page has no repository, so its search queries the first one served.
-    let first = env.apps().into_iter().next().map(|a| a.base.clone());
+    let first_app = env.apps().into_iter().next();
+    let first = first_app.as_ref().map(|a| a.base.clone());
+    // The basket belongs to a repository: the page offers the first one's, as it does search.
+    let basket = first_app.as_ref().is_some_and(|a| crate::views::basket_on(a));
     crate::views::Chrome {
         name: name.to_owned(),
         rev: "HEAD".to_owned(),
@@ -271,6 +274,7 @@ fn chrome_bare(env: &crate::app::Env, name: &str, href: &str) -> crate::views::C
         },
         search_base: first,
         off: crate::features::scripted_off(),
+        basket,
         owner: crate::views::Owner::Server,
         ..crate::views::Chrome::from_cfg(&cfg)
     }

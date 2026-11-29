@@ -5,9 +5,12 @@
 // app.js loads this only where the server rendered the button.
 (function () {
   "use strict";
-  var el = window.gtNav.el, B = window.gtNav.B;
+  var el = window.gtNav.el;
   var ov = window.gtOverlay;
   var btn = document.getElementById("basketbtn");
+  // The repository the basket belongs to: the page's own, or on the server's settings page the
+  // one the button names (data-base).
+  var B = btn && btn.dataset.base != null ? btn.dataset.base : window.gtNav.B;
   // The server renders the button with a short accessible name, so it is named before this file
   // loads (axe can run first). It sits in no form, so it needs no type. The icon, the tooltip and
   // the full label (with the entry count) are set here.
