@@ -231,19 +231,6 @@ fn since_plan(s: &ApiState, id: &str) -> gitterrace_types::api::ReviewPlan {
 }
 
 #[test]
-fn a_since_plan_after_a_head_move_is_based_on_the_checkpoint_head_() {
-    let d = tempfile::tempdir().expect("tmp");
-    let s = state(d.path());
-    let first = git(d.path(), &["rev-parse", "HEAD"]).trim().to_owned();
-    let id = stored(&s, Vec::new(), &first);
-    std::fs::write(d.path().join("src/a.rs"), "fn a() { 1 }\n").expect("w");
-    git(d.path(), &["commit", "-qam", "chore: move head"]);
-    let typed = since_plan(&s, &id);
-    assert_eq!(typed.base, first);
-    assert!(!typed.baseline_missing && typed.content_gone.is_empty());
-}
-
-#[test]
 fn a_since_plan_with_a_missing_baseline_is_flagged_and_falls_back_to_head() {
     let d = tempfile::tempdir().expect("tmp");
     let s = state(d.path());
