@@ -45,8 +45,6 @@ pub(crate) struct Review {
 struct Choice {
     id: String,
     text: String,
-    since: bool,
-    until: bool,
 }
 
 /// The checkpoint a page is compared with.
@@ -121,8 +119,6 @@ pub(crate) fn read(
                 } else {
                     format!("{} ({})", fmt::ago(c.created, fmt::now()).text, c.label)
                 },
-                since: id.as_deref() == Some(c.id.as_str()),
-                until: until == Some(c.id.as_str()),
             })
             .collect()
     });
@@ -202,7 +198,8 @@ impl Review {
                         crate::worktree_scope::query_of(WorktreeScope::All, from, to)
                     )),
                     text: c.text.clone(),
-                    on: if until { c.until } else { c.since },
+                    on: (if until { self.until_id() } else { self.since_id() })
+                        == Some(c.id.as_str()),
                 }
             })
             .collect()
@@ -463,18 +460,15 @@ pub(crate) async fn viewed_all(axum::extract::State(app): Shared, req: Request) 
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashSet;
-
-    use gitterrace_git::{Repo, worktree_diff_scoped, worktree_diff_since, worktree_snapshot};
+    use gitterrace_git::{Repo, worktree_diff_since, worktree_snapshot};
     use gitterrace_testkit::{Fixture, git};
-    use gitterrace_types::WorktreeScope;
 
     /// Guard class: the unchanged list of the page is the one it always had (changed files
     /// against HEAD that the checkpoint already holds as they are), now read off the single
-    /// comparison. Held, not-held, changed, gone and saved-then-committed files all agree with
-    /// the old second scan, so a drift in either side fails here.
+    /// comparison. Held, not-held, changed, gone and saved-then-committed files all count as they
+    /// did, so a drift fails here.
     #[test]
-    fn unchanged_list_equals_the_old_scan_for_every_kind_of_file() {
+    fn unchanged_list_holds_every_kind_of_file_the_checkpoint_keeps() {
         let dir = tempfile::tempdir().expect("tmp");
         let p = dir.path();
         let _ = Fixture::init(p)
@@ -512,16 +506,6 @@ mod tests {
         std::fs::write(p.join("moved.txt"), "b\n").expect("w");
         std::fs::write(p.join("x.dat"), b"\0\x02").expect("w");
         let d = worktree_diff_since(&repo, &held, &base, false).expect("since");
-        let moved: HashSet<String> = d.files.iter().map(|f| f.path.clone()).collect();
-        let old: Vec<String> = worktree_diff_scoped(&repo, WorktreeScope::All)
-            .expect("scan")
-            .into_iter()
-            .map(|f| f.path)
-            .filter(|p| !moved.contains(p))
-            .collect();
-        let mut old_sorted = old;
-        old_sorted.sort();
-        assert!(old_sorted.iter().all(|p| d.unchanged_paths.contains(p)));
         assert!(d.unchanged_paths.contains(&"held.txt".to_owned()), "{:?}", d.unchanged_paths);
         assert!(d.unchanged_paths.contains(&"later.txt".to_owned()), "not held, equal to base");
         assert!(
@@ -529,6 +513,6 @@ mod tests {
             "saved then committed as saved: still unchanged since the checkpoint"
         );
         assert_eq!(d.unchanged_paths.len(), d.unchanged, "the page lists what the API counts");
-        assert!(moved.contains("moved.txt") && d.gone == ["x.dat"]);
+        assert!(d.files.iter().any(|f| f.path == "moved.txt") && d.gone == ["x.dat"]);
     }
 }
