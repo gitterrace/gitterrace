@@ -11,6 +11,7 @@ pub mod config;
 pub mod git;
 pub mod home;
 pub mod markup;
+pub mod repo_id;
 pub mod spawn;
 
 #[cfg(test)]
@@ -22,6 +23,7 @@ pub use git::{
     AnchorBasis, AnchorStatus, ChangeKind, LineKind, RefKind, TreeEntryKind, WorktreeScope,
 };
 pub use markup::{esc, esc_text};
+pub use repo_id::{LINK_SCHEME, REPO_ID_LEN, is_repo_id};
 
 // The codec macro names serde through this path, so a crate using it needs no serde of its own.
 #[doc(hidden)]

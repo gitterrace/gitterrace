@@ -1,12 +1,10 @@
 //! A repository's stable id: derived from its root commit, so it survives clones, renames and
 //! moves, unlike the folder name. Permalinks carry it to find the served repo again.
 
+use gitterrace_types::REPO_ID_LEN;
+
 use crate::error::git;
 use crate::{Repo, Result};
-
-/// Hex digits of the root commit kept in the id. 12 makes an accidental clash between two
-/// served repos negligible while keeping permalinks short.
-const ID_LEN: usize = 12;
 
 impl Repo {
     /// The repo id: the first 12 hex of the oldest parentless commit reachable from HEAD.
@@ -44,7 +42,7 @@ impl Repo {
                 best = Some(key);
             }
         }
-        Ok(best.map(|(_, id)| id.to_hex_with_len(ID_LEN).to_string()))
+        Ok(best.map(|(_, id)| id.to_hex_with_len(REPO_ID_LEN).to_string()))
     }
 
     /// Whether `sha` names a commit here and, when given, `path` is a file or directory in it.

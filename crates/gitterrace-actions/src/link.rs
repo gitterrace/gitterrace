@@ -5,16 +5,14 @@
 //! parser is strict: anything it does not expect is refused, never repaired.
 
 use gitterrace_git::percent_encode_path;
-use gitterrace_types::LinkStyle;
+use gitterrace_types::{LINK_SCHEME, LinkStyle, is_repo_id};
 
 use crate::payload::{Lines, permalink};
 
-const SCHEME: &str = "gitterrace://";
 /// Longest link accepted. A real one is an id, a sha and a path well under this; anything
 /// longer is not a link a person handed over.
 /// Not configurable: a parser bound on input from outside (a link someone pasted).
 const MAX_LEN: usize = 4096;
-const ID_LEN: usize = 12;
 const MIN_SHA: usize = 7;
 /// Not configurable: the length of a full sha, a format fact.
 const MAX_SHA: usize = 40;
@@ -61,7 +59,7 @@ impl Link {
         {
             return Err(LinkError::BadChar);
         }
-        let rest = if let Some(r) = input.strip_prefix(SCHEME) {
+        let rest = if let Some(r) = input.strip_prefix(LINK_SCHEME) {
             r
         } else if let Some(r) = input.strip_prefix("/go/") {
             r
@@ -87,7 +85,7 @@ impl Link {
         }
         let mut parts = main.splitn(3, '/');
         let id = parts.next().unwrap_or_default();
-        if id.len() != ID_LEN || !lower_hex(id) {
+        if !is_repo_id(id) {
             return Err(LinkError::Id);
         }
         let sha = parts.next().unwrap_or_default();
@@ -120,7 +118,7 @@ pub fn styled(
     lines: Option<Lines>,
 ) -> String {
     match (style, id) {
-        (LinkStyle::Gitterrace, Some(id)) => format!("{SCHEME}{id}{}", tail(sha, path, lines)),
+        (LinkStyle::Gitterrace, Some(id)) => format!("{LINK_SCHEME}{id}{}", tail(sha, path, lines)),
         _ => permalink(origin, id, name, sha, path, lines),
     }
 }

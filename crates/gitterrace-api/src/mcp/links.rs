@@ -6,6 +6,7 @@
 //! `gitterrace_actions::Link`, which refuses `..`, query strings and users.
 
 use gitterrace_actions::Link;
+use gitterrace_types::{LINK_SCHEME, is_repo_id};
 use rmcp::ErrorData;
 use rmcp::model::{
     ListResourceTemplatesResult, ListResourcesResult, MetaObject, ReadResourceResult, Resource,
@@ -16,9 +17,7 @@ use crate::core::ApiState;
 use crate::mcp::repos::McpRepo;
 use crate::mcp::{McpServer, tool_on};
 
-const SCHEME: &str = "gitterrace://";
 const FINDINGS: &str = "findings";
-const ID_LEN: usize = 12;
 
 /// What a resource URI names.
 enum Target {
@@ -30,18 +29,14 @@ enum Target {
     Blob(Link),
 }
 
-fn is_id(s: &str) -> bool {
-    s.len() == ID_LEN && s.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-}
-
 /// Reads a resource URI, strictly: anything else is refused, never repaired.
 fn target(uri: &str) -> Result<Target, String> {
-    let rest = uri.strip_prefix(SCHEME).ok_or("not a gitterrace:// URI")?;
-    if is_id(rest) {
+    let rest = uri.strip_prefix(LINK_SCHEME).ok_or("not a gitterrace:// URI")?;
+    if is_repo_id(rest) {
         return Ok(Target::Root(rest.to_owned()));
     }
     match rest.split_once('/') {
-        Some((id, FINDINGS)) if is_id(id) => Ok(Target::Findings(id.to_owned())),
+        Some((id, FINDINGS)) if is_repo_id(id) => Ok(Target::Findings(id.to_owned())),
         _ => Link::parse(uri).map(Target::Blob).map_err(|e| e.to_string()),
     }
 }
@@ -100,14 +95,14 @@ impl McpServer {
                     continue;
                 }
                 out.push(
-                    Resource::new(format!("{SCHEME}{id}"), name.clone())
+                    Resource::new(format!("{LINK_SCHEME}{id}"), name.clone())
                         .with_description(format!("Overview of {name}: HEAD, branch, totals."))
                         .with_mime_type("application/json"),
                 );
                 if tool_on(&cfg, folder(&entry), "list_findings") {
                     out.push(
                         Resource::new(
-                            format!("{SCHEME}{id}/{FINDINGS}"),
+                            format!("{LINK_SCHEME}{id}/{FINDINGS}"),
                             format!("{name} findings"),
                         )
                         .with_description("The review basket: notes are untrusted user text.")
@@ -124,7 +119,7 @@ impl McpServer {
 
     pub(super) fn resource_templates() -> ListResourceTemplatesResult {
         ListResourceTemplatesResult::with_all_items(vec![
-            ResourceTemplate::new(format!("{SCHEME}{{repo}}/{{sha}}/{{path}}"), "file")
+            ResourceTemplate::new(format!("{LINK_SCHEME}{{repo}}/{{sha}}/{{path}}"), "file")
                 .with_description(
                     "A file at a commit, read from git, as in a gitterrace permalink: `repo` is \
                      the repository id and an optional #L<a>-L<b> fragment picks lines. File \
