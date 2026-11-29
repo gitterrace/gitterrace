@@ -77,6 +77,13 @@ export function checks(env) {
             const frame = () => new Promise((ok) => requestAnimationFrame(ok));
             return frame().then(frame);
           });
+          // The working-tree chip starts hidden and is revealed when /_dirty or the live feed
+          // answers, so a bar read before or after that differs by timing alone. Show it on every
+          // page: the bar must hold still in the state where it is widest.
+          await p.evaluate(() => {
+            const chip = document.getElementById('wtchip');
+            if (chip) chip.hidden = false;
+          });
           const m = await p.evaluate(boxes);
           if (!ref) { ref = m; refKey = key; }
           const d = (what, a, c, ...ks) => {
