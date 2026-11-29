@@ -195,7 +195,8 @@ pub(crate) async fn page(
             .render()
             .unwrap_or_default(),
             tools: crate::scope_switch::render(
-                &crate::scope_switch::Page::Compare { base: &b2, head: &h2 },
+                &h2,
+                Some(b2.as_str()),
                 &crate::scope_switch::Scope::of(a),
             ),
             ..PageHead::new("Compare", tagline)

@@ -11,12 +11,6 @@ use crate::{
     seg::{Choice, Seg},
 };
 
-/// The page the switcher sits on.
-pub(crate) enum Page<'a> {
-    Commit { id: &'a str },
-    Compare { base: &'a str, head: &'a str },
-}
-
 /// What the server shows: the default branch to compare with (none when HEAD is detached) and
 /// whether this machine's working tree is served (never on a public server).
 pub(crate) struct Scope {
@@ -31,12 +25,9 @@ impl Scope {
     }
 }
 
-/// The entries that apply to `page`, in order. Fewer than two is no choice, so it is empty.
-pub(crate) fn choices(page: &Page, scope: &Scope) -> Vec<Choice> {
-    let (id, current_base) = match *page {
-        Page::Commit { id } => (id, None),
-        Page::Compare { base, head } => (head, Some(base)),
-    };
+/// The entries that apply to the page of commit `id`, or of the comparison with `current_base`
+/// when one is shown, in order. Fewer than two is no choice, so it is empty.
+pub(crate) fn choices(id: &str, current_base: Option<&str>, scope: &Scope) -> Vec<Choice> {
     let mut out = vec![Choice::new(
         "This commit",
         crate::fmt::href(&format!("/commit/{}", enc_seg(id))),
@@ -61,8 +52,8 @@ pub(crate) fn choices(page: &Page, scope: &Scope) -> Vec<Choice> {
 }
 
 /// The switcher's markup, or `""` when there is nothing to switch between.
-pub(crate) fn render(page: &Page, scope: &Scope) -> String {
-    let c = choices(page, scope);
+pub(crate) fn render(id: &str, base: Option<&str>, scope: &Scope) -> String {
+    let c = choices(id, base, scope);
     if c.is_empty() { String::new() } else { Seg::links("Scope", c).no_caption().to_string() }
 }
 
@@ -85,7 +76,7 @@ mod tests {
 
     #[test]
     fn a_commit_page_offers_its_commit_the_branch_and_the_working_tree() {
-        let c = with_features("", || choices(&Page::Commit { id: "abc" }, &all()));
+        let c = with_features("", || choices("abc", None, &all()));
         assert_eq!(
             targets(&c),
             [
@@ -98,43 +89,44 @@ mod tests {
 
     #[test]
     fn a_compare_page_marks_the_branch_entry_only_against_the_default_branch() {
-        let page = Page::Compare { base: "main", head: "feat" };
-        let on = with_features("", || choices(&page, &all()));
+        let page = ("feat", Some("main"));
+        let on = with_features("", || choices(page.0, page.1, &all()));
         assert_eq!(targets(&on)[0], ("This commit", "/commit/feat", false));
         assert!(on[1].on && !on[0].on && !on[2].on);
-        let page = Page::Compare { base: "v1", head: "feat" };
-        let off = with_features("", || choices(&page, &all()));
+        let page = ("feat", Some("v1"));
+        let off = with_features("", || choices(page.0, page.1, &all()));
         assert!(off.iter().all(|c| !c.on));
     }
 
     #[test]
     fn entries_that_do_not_apply_are_left_out() {
-        let page = Page::Commit { id: "abc" };
+        let page = ("abc", None);
         let none = Scope { default_branch: None, worktree: true };
-        let c = with_features("", || choices(&page, &none));
+        let c = with_features("", || choices(page.0, page.1, &none));
         let labels: Vec<&str> = c.iter().map(|c| c.label.as_str()).collect();
         assert_eq!(labels, ["This commit", "Working tree"]);
         let public = Scope { default_branch: Some("main".to_owned()), worktree: false };
-        let c = with_features("", || choices(&page, &public));
+        let c = with_features("", || choices(page.0, page.1, &public));
         assert!(c.iter().all(|c| c.label != "Working tree"));
-        let c = with_features("[features]\nworktree_enabled = false\n", || choices(&page, &all()));
+        let all_c = |f: &str| with_features(f, || choices(page.0, page.1, &all()));
+        let c = all_c("[features]\nworktree_enabled = false\n");
         assert!(c.iter().all(|c| c.label != "Working tree"), "{:?}", targets(&c));
-        let c = with_features("[features]\ncompare_enabled = false\n", || choices(&page, &all()));
+        let c = all_c("[features]\ncompare_enabled = false\n");
         assert!(c.iter().all(|c| !c.target.contains("/compare")), "{:?}", targets(&c));
     }
 
     #[test]
     fn a_lone_entry_is_no_switcher() {
         let alone = Scope { default_branch: None, worktree: false };
-        assert!(with_features("", || choices(&Page::Commit { id: "abc" }, &alone)).is_empty());
-        assert_eq!(with_features("", || render(&Page::Commit { id: "abc" }, &alone)), "");
-        let html = with_features("", || render(&Page::Commit { id: "abc" }, &all()));
+        assert!(with_features("", || choices("abc", None, &alone)).is_empty());
+        assert_eq!(with_features("", || render("abc", None, &alone)), "");
+        let html = with_features("", || render("abc", None, &all()));
         assert!(html.contains("aria-label=\"Scope\"") && html.contains("aria-current"), "{html}");
     }
 
     #[test]
     fn a_revision_with_odd_characters_is_encoded_in_every_href() {
-        let c = with_features("", || choices(&Page::Commit { id: "a/b c" }, &all()));
+        let c = with_features("", || choices("a/b c", None, &all()));
         assert!(c.iter().all(|c| !c.target.contains(' ')), "{:?}", targets(&c));
     }
 

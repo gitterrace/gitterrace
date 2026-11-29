@@ -468,10 +468,7 @@ pub(super) async fn commit(State(app): Shared, Path(id): Path<String>) -> Result
             }
             .pinned(),
             head: PageHead {
-                tools: crate::scope_switch::render(
-                    &crate::scope_switch::Page::Commit { id: &id },
-                    &crate::scope_switch::Scope::of(a),
-                ),
+                tools: crate::scope_switch::render(&id, None, &crate::scope_switch::Scope::of(a)),
                 ..PageHead::new(
                     d.summary.subject.clone(),
                     Tagline::of(&format!(
