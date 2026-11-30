@@ -13,6 +13,7 @@ import subprocess
 import sys
 import threading
 import time
+import types
 from pathlib import Path
 from typing import Any
 
@@ -355,6 +356,72 @@ def idle_cpu(server: Any, secs: int, with_events: bool) -> float:
     return 100 * (b - a) / (t2 - t)
 
 
+# How often an idle window beside foreign CPU over budget is measured again before it counts.
+IDLE_RETRIES = 2
+
+
+def idle_window(measure: Any, busy: Any) -> tuple[float, int]:
+    """(cpu percent, retries) of one idle window: `measure()` times it, `busy()` says whether
+    foreign CPU went over budget meanwhile. A busy window is measured again, at most
+    IDLE_RETRIES times, and the last one counts (the foreign check still reports it)."""
+    for n in range(IDLE_RETRIES + 1):
+        v = measure()
+        if not busy() or n == IDLE_RETRIES:
+            return v, n
+    raise AssertionError("unreachable")
+
+
+def busy_since(sampler: Any, phase: str, clear: bool = False) -> bool:
+    """Whether the sampler saw foreign CPU over budget in `phase`. With `clear` it forgets
+    that first, so a window measured again starts clean, and the kept window's foreign CPU is
+    what the report sees."""
+    if sampler is None:
+        return False
+    with sampler.lock:
+        if clear:
+            sampler.worst.pop(phase, None)
+        t, s, _ = sampler.worst.get(phase, (0.0, 0.0, ""))
+    return over_budget(t, s)
+
+
+IDLE_KEYS = ("cpu_pct", "cpu_pct_events_client")
+
+
+def idle_round(srv: Any, secs: int, phase: str, loads: Json, wait: bool, sampler: Any) -> Json:
+    """Both idle windows of one server start. A window beside foreign CPU over budget is
+    measured again (idle_window): one 60 s window beside a busy daemon read 0.97% for a
+    server that idles at 0.03%."""
+    quiet(phase, loads, wait, sampler)
+    out: Json = {}
+
+    def measure(events: bool) -> float:
+        busy_since(sampler, phase, clear=True)
+        return idle_cpu(srv, secs, events)
+
+    for k, events in zip(IDLE_KEYS, (False, True)):
+        out[k], retried = idle_window(
+            lambda e=events: measure(e), lambda: busy_since(sampler, phase)
+        )
+        if retried:
+            out[f"{k}_retries"] = retried
+    return out
+
+
+def idle_test() -> bool:
+    """A window beside a busy process is measured again and a clean one is kept, a machine
+    that stays busy still ends after IDLE_RETRIES, and a busy sampler phase reads busy once."""
+    reads, flags = iter([0.97, 0.03]), iter([True, False])
+    first = idle_window(lambda: next(reads), lambda: next(flags))
+    stuck = idle_window(lambda: 0.9, lambda: True)
+
+    S = types.SimpleNamespace(
+        lock=threading.Lock(), worst={"idle": (90.0, 42.0, "UsageTrackingAgent")}
+    )
+
+    once = [busy_since(S, "idle"), busy_since(S, "idle", True), busy_since(None, "idle")]
+    return first == (0.03, 1) and stuck == (0.9, IDLE_RETRIES) and once == [True, False, False]
+
+
 FOREIGN_FROM = 5
 
 
@@ -445,7 +512,7 @@ def self_test() -> int:
         cpu_secs = real
         _control_done = False
     ok = verdicts == [True, True, False]
-    ok &= foreign_test() and report_test()
+    ok &= foreign_test() and report_test() and idle_test()
     print("self-test", "ok" if ok else "FAILED")
     return 0 if ok else 1
 

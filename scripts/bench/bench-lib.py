@@ -318,6 +318,8 @@ class Server:
         # The index build runs in a child process, so the server's own footprint leaves it out.
         self.peak_child_footprint = 0.0
         self.phases: list[dict[str, Any]] = []
+        # The index child can live shorter than one poll below: its peak comes from a watcher.
+        watch = importlib.import_module("bench-mem-lib").Watch(self.pid)
         step = "start"
         while time.perf_counter() - self.t0 < timeout:
             if self.proc.poll() is not None:
@@ -328,8 +330,6 @@ class Server:
             fp = footprint_mb(self.pid) or 0.0
             self.peak_footprint = max(self.peak_footprint, fp)
             self.phase_fp[step] = max(self.phase_fp.get(step, 0.0), fp)
-            child = sum(footprint_mb(k) or 0.0 for k in child_pids(self.pid))
-            self.peak_child_footprint = max(self.peak_child_footprint, child)
             try:
                 if prefix is None:
                     prefix = site_prefix(self.port)
@@ -340,17 +340,33 @@ class Server:
                     raise RuntimeError(f"{prefix}/api/progress answered HTTP {r.status}")
                 body = json.loads(r.read())
                 c.close()
-                step = body.get("phase") or step
                 self.phases = body.get("phases", [])
+                # The server names no current step, only the finished ones: the newest of those
+                # is where a read lands, so the step table's own names key it.
+                step = body.get("phase") or (self.phases[-1]["name"] if self.phases else step)
                 now = time.perf_counter() - self.t0
                 if indexed is None and body.get("state") in INDEXED_STATES:
                     indexed = now
                 if body.get("ready"):
+                    watch.stop()
+                    self.peak_footprint = max(self.peak_footprint, watch.peak_server)
+                    self.peak_child_footprint = watch.peak_child
+                    for k, v in watch.phase_peaks(self.phases).items():
+                        self.phase_fp[k] = max(self.phase_fp.get(k, 0.0), v)
+                    self.peak_rss = peak
                     return indexed if indexed is not None else now, now, peak
             except (OSError, ValueError):
                 pass
             time.sleep(0.2)
         raise RuntimeError("index did not become ready in time")
+
+    def peaks(self) -> Json:
+        """The index peaks of the last wait_ready, as one cold round records them."""
+        return {
+            "peak_footprint_mb": self.peak_footprint,
+            "peak_child_footprint_mb": self.peak_child_footprint,
+            "peak_rss_mb": self.peak_rss,
+        }
 
     def stop(self):
         self.proc.terminate()
