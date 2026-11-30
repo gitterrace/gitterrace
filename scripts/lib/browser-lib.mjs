@@ -222,12 +222,18 @@ export async function synced(srv, dir) {
   const head = sh(dir, 'git', 'rev-parse', 'HEAD');
   const status = sh(dir, 'git', 'status', '--porcelain', '-uall');
   const changed = status.split('\n').filter(Boolean).length;
+  // A count alone passes before the rescan when an edit lands on a file that was already
+  // changed, so every tracked file's line counts have to match too.
+  const lines = new Map(sh(dir, 'git', 'diff', 'HEAD', '--numstat').split('\n').filter(Boolean)
+    .map((l) => l.split('\t')).filter(([a]) => a !== '-').map(([a, d, p]) => [p, `${a}/${d}`]));
   await poll(async () => {
     const repo = await (await fetch(`${srv.base}/api/v1/repo`)).json();
     if (repo.head !== head) return false;
     const wt = await (await fetch(`${srv.base}/api/v1/worktree`)).json();
-    return wt.files.length === changed;
-  }, `the server to show ${head.slice(0, 8)} and ${changed} changed file(s)`);
+    const seen = new Map(wt.files.map((f) => [f.path, `${f.additions}/${f.deletions}`]));
+    return wt.files.length === changed
+      && [...lines].every(([p, n]) => seen.get(p) === n);
+  }, `the server to show ${head.slice(0, 8)} and ${changed} changed file(s) as on disk`);
 }
 
 /**
