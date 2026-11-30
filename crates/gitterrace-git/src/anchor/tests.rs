@@ -154,3 +154,21 @@ fn the_diff_map_shifts_kept_lines_and_spans_replacements() {
     assert_eq!(map_range(&runs, 0, 2), Some((1, 4)));
     assert_eq!(map_range(&[((1, 3), (1, 1))], 1, 2), None);
 }
+
+/// Guard: every file and commit page asks for the basket's anchors, mostly with an empty basket
+/// or with findings on whole commits. Those need no working tree, and a scan of a large tree
+/// costs tens of milliseconds a page, so none is made. A query with a file still scans once.
+#[test]
+fn a_query_without_a_file_does_not_scan_the_working_tree() {
+    use crate::worktree::scans;
+    let (_d, repo, sha) = repo();
+    let before = scans::count();
+    assert_eq!(anchors_now(&repo, &[]).expect("anchors"), Vec::<Anchor>::new());
+    let commit = AnchorQuery { sha: sha.clone(), path: None, lines: None };
+    let got = anchors_now(&repo, &[commit]).expect("anchors");
+    assert_eq!(got[0].status, AnchorStatus::Untouched);
+    assert_eq!(scans::count(), before, "a basket without file findings scanned the tree");
+    let file = one(&repo, &sha, "a.txt", None);
+    assert_eq!(scans::count(), before + 1, "a file finding is checked against the tree once");
+    assert_eq!(got[0].worktree, file.worktree, "the skip must report the same basis");
+}

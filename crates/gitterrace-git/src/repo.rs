@@ -229,6 +229,11 @@ impl Repo {
         self.inner.git_dir()
     }
 
+    /// Whether a working tree is checked out, without listing it.
+    pub fn has_worktree(&self) -> bool {
+        self.inner.work_dir().is_some()
+    }
+
     /// The worktree folder, canonical; for a bare repository its git dir (or the folder
     /// holding a `.git` dir).
     pub fn root(&self) -> PathBuf {

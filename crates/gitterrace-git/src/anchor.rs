@@ -224,12 +224,24 @@ fn edited_span(old: &str, new: &str, range: (u32, u32)) -> Option<(u32, u32)> {
     map_range(&runs, range.0.checked_sub(1)?, range.1.checked_sub(1)?)
 }
 
-/// The anchors of `queries`, in the same order. The tree is listed and each blob read at most
-/// once for all of them.
+/// The anchors of `queries`, in the same order.
+///
+/// The tree is listed and each blob read at most once for all of them, and only when a query
+/// names a file: the worktree scan costs tens of milliseconds on a large tree, and every file
+/// and commit page asks, mostly with none.
 ///
 /// # Errors
 /// Only when HEAD or the working tree cannot be listed at all.
 pub fn anchors_now(repo: &Repo, queries: &[AnchorQuery]) -> Result<Vec<Anchor>> {
+    if queries.iter().all(|q| q.path.is_none()) {
+        let pinned = Anchor {
+            status: AnchorStatus::Untouched,
+            now_path: None,
+            now_lines: None,
+            worktree: !repo.is_committed_only() && repo.has_worktree(),
+        };
+        return Ok(vec![pinned; queries.len()]);
+    }
     let head = repo.resolve("HEAD").ok();
     let view = if repo.is_committed_only() { None } else { WorktreeView::open(repo).ok() };
     let mut r = Reader { repo, head, view, memo: HashMap::new(), renames: HashMap::new() };

@@ -5,6 +5,8 @@
 
 mod beneath;
 #[cfg(test)]
+mod counters;
+#[cfg(test)]
 mod limit_tests;
 mod pair;
 mod snapshot;
@@ -21,6 +23,10 @@ use gix::diff::blob::{Algorithm, Diff, InternedInput};
 
 use crate::error::git;
 use crate::worktree::beneath::{open_beneath, read_bounded};
+#[cfg(test)]
+use crate::worktree::counters::held;
+#[cfg(test)]
+pub(crate) use crate::worktree::counters::scans;
 use crate::{Blob, ChangeKind, FileDiff, Repo, Result, WorktreeScope};
 
 /// Changed files the view lists by default (`limits.worktree_files`): untracked trees can be
@@ -336,6 +342,8 @@ pub struct WorktreeView {
 impl WorktreeView {
     /// Lists the changed files. A bare repository has none.
     pub fn open(repo: &Repo) -> Result<Self> {
+        #[cfg(test)]
+        scans::bump();
         let r = open(repo)?;
         let changed = scoped_paths(&r, WorktreeScope::All, repo.worktree_files())?;
         let root = r.workdir().and_then(|w| w.canonicalize().ok());
@@ -486,32 +494,6 @@ impl Drop for Read {
         if let Self::Data(d) = self {
             held::sub(d.len());
         }
-    }
-}
-
-/// Test-only count of file bytes alive at once, and its peak.
-#[cfg(test)]
-mod held {
-    use std::cell::Cell;
-
-    thread_local! {
-        static NOW: Cell<usize> = const { Cell::new(0) };
-        static PEAK: Cell<usize> = const { Cell::new(0) };
-    }
-
-    pub(super) fn add(n: usize) {
-        let now = NOW.get() + n;
-        NOW.set(now);
-        PEAK.set(PEAK.get().max(now));
-    }
-
-    pub(super) fn sub(n: usize) {
-        NOW.set(NOW.get().saturating_sub(n));
-    }
-
-    /// Resets the peak and returns the one before.
-    pub(super) fn take_peak() -> usize {
-        PEAK.replace(NOW.get())
     }
 }
 
