@@ -21,8 +21,8 @@ and <style>, and the doc links them through <picture>.
 
 --check also guards publication: no result file, chart or doc may carry this machine's hostname
 or a "host" field, every result file is sorted and rounded, every corpus repo has a url and a
-why, a local repo has no sha (it is measured at HEAD), a fetched clone holds its pin, no doc
-has an inline <svg>, and the newest run comes from a clean build timed on a quiet machine.
+why and one fixed pin (a sha, or a release tag for this repository), a fetched clone holds its
+pin, no doc has an inline <svg>, and the newest run comes from a clean build on a quiet machine.
 """
 
 from __future__ import annotations
@@ -160,6 +160,7 @@ def self_test() -> None:
     bd.baseline_guard_test()
     bg.self_test()
     bl.phase_cpu_test()
+    importlib.import_module("bench-pin-lib").pin_test()
     bl.ready_recorded_test()
     export_test()
     gate_test()

@@ -1,5 +1,6 @@
-# Pinned corpus for `make bench`. A local repo has no sha: it is measured at HEAD. Every other
-# repo is fetched at exactly this sha, so a re-run measures the same history. Probe fields name
+# Pinned corpus for `make bench`. Every repo is measured at one fixed commit, so a re-run and two
+# binaries measure the same history: a fetched repo at its sha, this repository (local) as a
+# working checkout at a release tag, since a sha of its own may not sit in the tree. Probe fields name
 # the files and commit the page timings use.
 # A missing probe is discovered from the tree (largest file under the text limit, deepest
 # folder, HEAD). A blob or blame probe above that limit is the refusal page, so keep it under.
@@ -15,6 +16,8 @@ name = "control"
 why = "this repository, the floor."
 url = "https://github.com/gitterrace/gitterrace.git"
 local = "."
+# Moved only together with a baseline re-measured on the new tag.
+tag = "v0.2.2"
 class = "small"
 need_gb = 1
 search = "fn"

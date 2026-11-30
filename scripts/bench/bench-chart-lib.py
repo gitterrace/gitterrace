@@ -103,10 +103,8 @@ def corpus() -> list[tuple[str, str, str]]:
     for r in repos:
         if not r.get("url") or not r.get("why"):
             sys.exit(f"tests/bench/corpus.toml: repo {r.get('name')} needs a url and a why")
-        if r.get("local") and r.get("sha"):
-            sys.exit(
-                f"tests/bench/corpus.toml: {r['name']} is local, measured at HEAD: drop its sha"
-            )
+        if errs := importlib.import_module("bench-pin-lib").pin_errors(r):
+            sys.exit("tests/bench/corpus.toml: " + "; ".join(errs))
     return [(r["name"], re.sub(r"\.git$", "", r["url"]), r["why"]) for r in repos]
 
 

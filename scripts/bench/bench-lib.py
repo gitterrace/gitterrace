@@ -5,6 +5,7 @@ server under test, corpus clones and the page plan. Imported, not run."""
 from __future__ import annotations
 
 import http.client
+import importlib
 import json
 import os
 import re
@@ -106,7 +107,7 @@ def commit_of(text: str) -> str | None:
 
 def scrub_own(v: Any, own: set[str]) -> Any:
     """`v` with every sha (or 7+ hex prefix) of `own` replaced by `HEAD`. The control repo is
-    measured at its HEAD, which is what the run date names."""
+    named by its corpus tag, and a sha of its own may not be published."""
     if isinstance(v, dict):
         return {k: scrub_own(x, own) for k, x in v.items()}
     if isinstance(v, list):
@@ -360,14 +361,28 @@ class Server:
         self.log.close()
 
 
-def ensure_clone(repo: Json, base: Path, logdir: Path) -> Path:
-    """Bare, blobless clone of the pinned sha, then every blob of its history.
+def checkout_at_tag(repo: Json, base: Path) -> Path:
+    """A working checkout of this repository detached at the corpus tag: the worktree paths
+    stay measured, and the input is the same whichever commit is checked out here."""
+    sha = run(["git", "rev-parse", f"{repo['tag']}^{{commit}}"], cwd=ROOT).strip()
+    dest = Path(base) / f"{repo['name']}-checkout"
+    mark = dest / ".git" / "bench-ready"
+    if mark.exists() and mark.read_text().strip() == sha:
+        return dest
+    if not dest.exists():
+        run(["git", "clone", "-q", "--no-checkout", str(ROOT), str(dest)])
+    run(["git", "checkout", "-q", "--force", "--detach", sha], cwd=dest)
+    mark.write_text(sha + "\n")
+    return dest
 
-    A local repo is measured at its HEAD and has no pin: a sha there would only go stale."""
+
+def ensure_clone(repo: Json, base: Path, logdir: Path) -> Path:
+    """Bare, blobless clone of the pinned sha, then every blob of its history. This repository
+    is a working checkout at its tag instead."""
+    if errs := importlib.import_module("bench-pin-lib").pin_errors(repo):
+        sys.exit("tests/bench/corpus.toml: " + "; ".join(errs))
     if repo.get("local"):
-        if "sha" in repo:
-            sys.exit(f"{repo['name']} is local, measured at HEAD: drop its sha from the corpus")
-        return (ROOT / repo["local"]).resolve()
+        return checkout_at_tag(repo, base)
     sha, dest = repo["sha"], Path(base) / f"{repo['name']}.git"
     mark = dest / "bench-ready"
     if mark.exists() and mark.read_text().strip() == sha:

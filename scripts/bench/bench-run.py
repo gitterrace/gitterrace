@@ -62,8 +62,9 @@ def bench_repo(
     samples: int = 1,
 ) -> Json:
     name = repo["name"]
-    print(f"== {name} ({repo['class']}) @ {repo.get('sha', 'HEAD')[:10]}", flush=True)
-    rev = repo["sha"] if not repo.get("local") else "HEAD"
+    print(f"== {name} ({repo['class']}) @ {repo.get('sha', repo.get('tag', ''))[:10]}", flush=True)
+    # A checkout at its tag is measured at what it has checked out, which is the tag.
+    rev = repo.get("sha", "HEAD")
     probe = bl.discover(repo_dir, rev)
     probe.update({k: repo[k] for k in ("blob", "blame", "deep_tree", "commit") if k in repo})
     # The cache lives under the git dir: .git/gitterrace, or ./gitterrace in a bare clone.
@@ -114,9 +115,9 @@ def bench_phases(
     """The timed phases of bench_repo, each started through quiet() so the sampler follows."""
     bq.quiet("index", loads, wait, sampler)
     srv = bl.Server(binary, repo_dir, logdir)
-    # A local repo is measured at its HEAD, so report that, not the corpus pin.
+    # This repository is named by its tag: a sha of its own may not be published.
     res = {
-        "sha": probe["commit"] if repo.get("local") else repo["sha"],
+        "sha": repo.get("tag") or repo["sha"],
         "class": repo["class"],
         "probe": probe,
         "config": "empty config.toml, no actions.toml",

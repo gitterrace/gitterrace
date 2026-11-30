@@ -30,8 +30,9 @@ after it.
 
 ## Why these repositories
 
-Each is pinned to a sha in `tests/bench/corpus.toml`, so a re-run measures the
-same history.
+Each is pinned to one commit in `tests/bench/corpus.toml`, so a re-run and two
+binaries measure the same history. This repository is a working checkout at a
+release tag, never at a moving HEAD.
 
 <!-- BEGIN GENERATED: corpus -->
 - [**control**](https://github.com/gitterrace/gitterrace): this repository, the floor.

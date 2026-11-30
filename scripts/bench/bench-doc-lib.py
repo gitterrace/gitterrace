@@ -74,7 +74,8 @@ def commit_errors(run: Json) -> list[str]:
 
 
 def at(name: str, sha: str, when: str) -> str:
-    return f"the run of {when[:10]}" if name == OWN else f"`{sha[:10]}`"
+    # Runs before the tag pin measured this repository at a moving HEAD, named by the date.
+    return f"the run of {when[:10]}" if name == OWN and sha == "HEAD" else f"`{sha[:10]}`"
 
 
 def summary(name: str, r: Json, when: str) -> list[str]:
