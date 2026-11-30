@@ -16,7 +16,7 @@ mod wire;
 
 pub use core::{ApiState, Pages, PlanRequest, Rebuild, options_from, risk_terms};
 pub use endpoints::{ENDPOINTS, Endpoint, generator as schema_generator};
-pub use error::{ApiError, ERROR_CODES, RETRY_AFTER_SECS, SERVER_ERROR_MESSAGE};
+pub use error::{ApiError, ERROR_CODES, RETRY_AFTER_SECS, SERVER_ERROR_MESSAGE, TransientFault};
 pub use gitterrace_types::api::ParamDoc as Param;
 pub use http::{index_body, router};
 pub use insights::{

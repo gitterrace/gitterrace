@@ -53,7 +53,11 @@ pub(crate) const PUBLIC_PREFIXES: [&str; 3] = ["refs/heads/", "refs/tags/", "ref
 const MAX_REV_STEPS: usize = 1_000;
 
 pub struct Repo {
-    inner: gix::ThreadSafeRepository,
+    /// Swapped by [`Repo::reopen`] when the `.git` was made again under a running server.
+    inner: std::sync::RwLock<gix::ThreadSafeRepository>,
+    /// Where `inner` was found: the same folder after a reopen.
+    git_dir: PathBuf,
+    work_dir: Option<PathBuf>,
     blame_cache: Mutex<BlameCache>,
     /// Largest blob read as text by this handle, see [`Repo::with_limits`].
     text_limit: AtomicU64,
@@ -88,7 +92,9 @@ impl Repo {
         let inner = gix::ThreadSafeRepository::discover(path)
             .map_err(|e| crate::Error::NotARepo(e.to_string()))?;
         Ok(Self {
-            inner,
+            git_dir: inner.git_dir().to_path_buf(),
+            work_dir: inner.work_dir().map(Path::to_path_buf),
+            inner: std::sync::RwLock::new(inner),
             blame_cache: Mutex::new(BlameCache::with_limit(BLAME_CACHE_BYTES)),
             text_limit: AtomicU64::new(MAX_TEXT_BYTES),
             worktree_files: AtomicUsize::new(crate::worktree::WORKTREE_FILES),
@@ -224,20 +230,46 @@ impl Repo {
         self.text_limit.load(Ordering::Relaxed)
     }
 
+    /// Opens the repository at the same folder again and forgets what was read from the old
+    /// one: a `.git` deleted and made again under a running server holds other objects, and a
+    /// handle over the old one answers "object not found" for every new commit.
+    ///
+    /// A read in flight keeps going: `Repo::repo` hands out an owned thread-local handle, and
+    /// the lock is held only while one is made, never across a read. Such a read finishes over
+    /// the old store, at worst with an error the server already answers as settling.
+    pub fn reopen(&self) -> Result<()> {
+        let fresh = gix::ThreadSafeRepository::open(&self.git_dir)
+            .map_err(|e| crate::Error::NotARepo(e.to_string()))?;
+        match self.inner.write() {
+            Ok(mut g) => *g = fresh,
+            Err(poisoned) => *poisoned.into_inner() = fresh,
+        }
+        if let Ok(mut m) = self.refs_memo.lock() {
+            *m = None;
+        }
+        if let Ok(mut d) = self.divergence.lock() {
+            d.clear();
+        }
+        if let Ok(mut b) = self.blame_cache.lock() {
+            *b = BlameCache::with_limit(BLAME_CACHE_BYTES);
+        }
+        Ok(())
+    }
+
     /// Path of the `.git` directory, where gitterrace keeps its cache.
     pub fn git_dir(&self) -> &Path {
-        self.inner.git_dir()
+        &self.git_dir
     }
 
     /// Whether a working tree is checked out, without listing it.
-    pub fn has_worktree(&self) -> bool {
-        self.inner.work_dir().is_some()
+    pub const fn has_worktree(&self) -> bool {
+        self.work_dir.is_some()
     }
 
     /// The worktree folder, canonical; for a bare repository its git dir (or the folder
     /// holding a `.git` dir).
     pub fn root(&self) -> PathBuf {
-        let root = self.inner.work_dir().unwrap_or_else(|| self.inner.git_dir());
+        let root = self.work_dir.as_deref().unwrap_or(&self.git_dir);
         let root = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
         if root.file_name().is_some_and(|n| n == ".git") {
             root.parent().map(Path::to_path_buf).unwrap_or(root)
@@ -328,7 +360,10 @@ impl Repo {
     }
 
     pub(crate) fn repo(&self) -> gix::Repository {
-        let mut repo = self.inner.to_thread_local();
+        let mut repo = match self.inner.read() {
+            Ok(g) => g.to_thread_local(),
+            Err(poisoned) => poisoned.into_inner().to_thread_local(),
+        };
         repo.object_cache_size_if_unset(OBJECT_CACHE_BYTES);
         repo
     }

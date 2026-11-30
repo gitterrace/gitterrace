@@ -355,3 +355,48 @@ async fn nothing_writes_the_cache_once_ready_returns() {
     wait::pause(std::time::Duration::from_millis(300)).await;
     assert_eq!(before, listing(), "the cache changed after ready");
 }
+
+/// A `.git` made again while several clients poll the API: every answer is a 200 or a 503
+/// with `Retry-After`, never a 500. The re-init and the server's own rebuild remove cache files
+/// and objects a read still walks, and those failures are a state that settles, not a fault.
+/// Red without the settle layer: a round or two in, one poller met a 500 `index` or `git`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_repository_made_again_under_polling_clients_never_answers_500() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+    for round in 0..8 {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let (repo, router, prefix) = built(tmp.path()).await;
+        let (s, _) = get(&router, &format!("{prefix}/stats")).await;
+        assert_eq!(s, 200, "insights answer before the reset");
+        let git = repo.join(".git");
+        let stop = Arc::new(AtomicBool::new(false));
+        let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let mut polls = Vec::new();
+        for _ in 0..4 {
+            let (r, p, stop, seen) = (router.clone(), prefix.clone(), stop.clone(), seen.clone());
+            polls.push(tokio::spawn(async move {
+                while !stop.load(Ordering::Relaxed) {
+                    let u = format!("{p}/api/v1/repo");
+                    let (st, retry) = api(&r, &u).await;
+                    if st >= 500 && !(st == 503 && retry.is_some()) {
+                        seen.lock().expect("seen").push(format!("{u} -> {st}"));
+                    }
+                }
+            }));
+        }
+        wait::until_blocking("drop .git", || {
+            std::fs::remove_dir_all(&git).is_ok() || !git.exists()
+        });
+        let again = Fixture::init(&repo).write("again.txt", "x\n").commit("feat: start over");
+        assert_eq!(again.path(), repo, "the same folder, a new history");
+        let (took, _) = until_api_answers(&router, &prefix, rebuilt_within()).await;
+        stop.store(true, Ordering::Relaxed);
+        for p in polls {
+            p.await.expect("poller");
+        }
+        let seen = seen.lock().expect("seen");
+        assert!(seen.is_empty(), "round {round}:\n{}", seen.join("\n"));
+        assert!(took.is_some(), "round {round}: the API answers 200 again");
+    }
+}

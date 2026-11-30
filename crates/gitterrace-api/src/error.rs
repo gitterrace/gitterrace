@@ -71,7 +71,17 @@ pub const RETRY_AFTER_SECS: &str = "2";
 /// paths), so it goes to the server log only.
 pub const SERVER_ERROR_MESSAGE: &str = "internal error, the server log has the details";
 
+/// Marks a 5xx answer whose cause is a failed read of the repository or the cache, not the
+/// server's own logic: one that can pass once the repository and cache settle.
+#[derive(Debug, Clone, Copy)]
+pub struct TransientFault;
+
 impl ApiError {
+    /// A read of git or the cache that failed underneath, see [`TransientFault`].
+    pub const fn transient(&self) -> bool {
+        matches!(self, Self::Git(gitterrace_git::Error::Git(_)) | Self::Index(_) | Self::Task(_))
+    }
+
     pub const fn status(&self) -> StatusCode {
         match self {
             Self::BadRequest(_) => StatusCode::BAD_REQUEST,
@@ -126,6 +136,12 @@ impl IntoResponse for ApiError {
         };
         let body = ErrorBody { error: ErrorDetail { code: self.code(), message } };
         let mut res = (status, Json(body)).into_response();
+        // A read of the repository or the cache that failed underneath (a `.git` made again
+        // under the server, a cache file the rebuild just removed) may pass: the server decides
+        // whether it is still settling, see `gitterrace_web`'s settle layer.
+        if self.transient() {
+            res.extensions_mut().insert(TransientFault);
+        }
         // A 503 is a cache that cannot answer yet: a client retries instead of giving up.
         if status == StatusCode::SERVICE_UNAVAILABLE {
             res.headers_mut().insert(

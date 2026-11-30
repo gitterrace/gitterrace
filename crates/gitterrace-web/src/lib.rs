@@ -78,6 +78,7 @@ mod seg;
 mod settings;
 mod settings_actions;
 mod settings_page;
+mod settle;
 mod shortcuts;
 pub mod sitemap;
 mod worktree_scope;
@@ -207,7 +208,8 @@ fn repo_router(
     app.set_api(api.clone());
     let pages = routes::router(Arc::clone(&app))
         .nest("/api/v1", gitterrace_api::router(api))
-        .route_layer(axum::middleware::from_fn_with_state(Arc::clone(&app), features::repo_gate));
+        .route_layer(axum::middleware::from_fn_with_state(Arc::clone(&app), features::repo_gate))
+        .route_layer(axum::middleware::from_fn_with_state(Arc::clone(&app), settle::settle));
     let pages = if env.public() {
         pages.route_layer(axum::middleware::from_fn(public::only_public))
     } else {

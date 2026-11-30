@@ -224,6 +224,15 @@ impl ApiState {
         }
     }
 
+    /// Opens the repository again and drops everything read from the old one: the server
+    /// calls it after a read failed underneath, see `gitterrace_web`'s settle layer.
+    pub fn reopen(&self) {
+        if let Err(e) = self.repo.reopen() {
+            tracing::warn!("reopening the repository for the API: {e}");
+        }
+        self.release_records();
+    }
+
     /// Drops the shared source, the head memo and the full-id set, so an idle server keeps none.
     pub fn release_records(&self) {
         if let Ok(mut g) = self.cache.lock() {

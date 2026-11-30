@@ -344,6 +344,8 @@ pub(crate) struct App {
     warming: std::sync::atomic::AtomicUsize,
     /// Idle releases that freed something, served in `/api/progress` for tests to wait on.
     releases: AtomicU64,
+    /// Read faults in a row, see `settle.rs`.
+    pub(crate) settle: crate::settle::Settle,
     /// Ranges read from git for a compare, so a test can tell a memo hit from a read.
     pub(crate) git_ranges: AtomicU64,
     memo: Mutex<crate::bounded::Bounded<(Instant, Arc<memo::Packed>)>>,
@@ -410,6 +412,7 @@ impl App {
             records_used: Mutex::new(Instant::now()),
             warming: std::sync::atomic::AtomicUsize::new(0),
             releases: AtomicU64::new(0),
+            settle: crate::settle::Settle::default(),
             git_ranges: AtomicU64::new(0),
             memo: Mutex::new(crate::bounded::Bounded::new(cfg.cache_bytes(Cache::Pages))),
             rendering: Mutex::new(std::collections::HashMap::new()),

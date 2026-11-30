@@ -49,7 +49,13 @@ impl IntoResponse for Error {
         if status == StatusCode::NOT_FOUND {
             return not_found(&shown);
         }
-        (status, page(status, &shown)).into_response()
+        let mut res = (status, page(status, &shown)).into_response();
+        // Git, the cache or a worker that failed underneath: the settle layer decides.
+        if matches!(self, Self::Git(gitterrace_git::Error::Git(_)) | Self::Index(_) | Self::Join(_))
+        {
+            res.extensions_mut().insert(gitterrace_api::TransientFault);
+        }
+        res
     }
 }
 
