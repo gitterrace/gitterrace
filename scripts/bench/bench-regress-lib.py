@@ -324,6 +324,29 @@ def self_test() -> None:
         fail("--against the same baseline did not refuse")
     if go(synth("2026-01-10", "0.2.0"), base, against="nope")[2] is not True:
         fail("--against an unknown run passed")
+
+    # Peak memory is the median of the cold rounds: one draw of 24 against one of 50 from the
+    # same spread is not a regression, a +26 MB shift of the median still is.
+    def peak(*rounds: float) -> Json:
+        idx: Json = {}
+        bc.median_peaks(idx, [{"peak_footprint_mb": x} for x in rounds])
+        run = synth("2026-01-10", "0.2.0")
+        run["repos"]["r"]["budget"]["rss_mb"] = {"value": idx["peak_footprint_mb"]}
+        return run
+
+    v022, cand = peak(24, 34, 30), peak(50, 30, 28)
+    single = [synth("2026-01-01", "0.1.0"), synth("2026-01-10", "0.2.0")]
+    for run, first in zip(single, (24.0, 50.0)):
+        run["repos"]["r"]["budget"]["rss_mb"] = {"value": first}
+    if not regress(single)[2]:
+        fail("the single-draw rule no longer refuses 24 against 50 (the red case moved)")
+    v022["when"], v022["machine"]["gitterrace"] = "2026-01-01", "gitterrace v0.1.0-abcdef0"
+    rows, _, refused = go(cand, v022)
+    if refused or verdicts(rows)[("r", "rss_mb")] != "same":
+        fail(f"two draws of one spread with equal medians were refused: {table(rows)}")
+    rows, _, refused = go(peak(56, 60, 58), v022)
+    if not refused or verdicts(rows)[("r", "rss_mb")] != "regressed":
+        fail("a +26 MB shift of the peak median was not refused")
     for cls in NOISE:
         if band(cls, 0.0, 0.0) <= 0:
             fail(f"{cls} has no floor")

@@ -176,14 +176,22 @@ def bench_phases(
     # fresh server. The warm and idle numbers above already are medians or windows.
     plan = bl.pages(probe, repo.get("search", "fn"))
     index, ready = [res["index"]["secs"]], [res["index"]["ready_secs"]]
+    peaks = [{f: res["index"][f] for f in bc.PEAK_FIELDS}]
     cold = {k: [p["cold"]["total_ms"]] for k, p in res["pages"].items()}
     for i in range(2, samples + 1):
         shutil.rmtree(cache, ignore_errors=True)
         bq.quiet(f"index#{i}", loads, wait, sampler)
         srv = bl.Server(binary, repo_dir, logdir)
         try:
-            secs, to_ready, _ = srv.wait_ready()
+            secs, to_ready, rss = srv.wait_ready()
             index.append(secs)
+            peaks.append(
+                {
+                    "peak_footprint_mb": srv.peak_footprint,
+                    "peak_child_footprint_mb": srv.peak_child_footprint,
+                    "peak_rss_mb": rss,
+                }
+            )
             ready.append(to_ready)
             bq.quiet(f"pages#{i}", loads, wait, sampler)
             prefix = bl.site_prefix(srv.port)
@@ -196,6 +204,7 @@ def bench_phases(
             srv.stop()
         print(f"  cold round {i}: index {secs:.1f} s", flush=True)
     res["index"]["samples"] = index
+    bc.median_peaks(res["index"], peaks)
     res["index"]["secs"] = statistics.median(index)
     res["index"]["ready_samples"] = ready
     res["index"]["ready_secs"] = statistics.median(ready)

@@ -169,6 +169,21 @@ def peak_memory(r: Json) -> None:
         b["status"] = "pass" if b["value"] <= b["limit"] else "over"
 
 
+# The index peaks, each one sample per server start: a short index ends between two reads of
+# the sampler, so one start reads anywhere in a wide range. Each is the median of its rounds.
+PEAK_FIELDS = ("peak_footprint_mb", "peak_child_footprint_mb", "peak_rss_mb")
+
+
+def median_peaks(index: Json, rounds: list[Json]) -> None:
+    """Sets each PEAK_FIELDS value of `index` to the median of its cold rounds (each a dict of
+    the same fields, the first round included) and keeps the rounds beside it as <field>s."""
+    for f in PEAK_FIELDS:
+        xs = [r[f] for r in rounds if r.get(f) is not None]
+        if xs:
+            index[f] = statistics.median(xs)
+            index[f.removesuffix("_mb") + "_samples"] = xs
+
+
 def dumps(run: Json) -> str:
     """Sorted keys, corpus order for the repos map, one line per metric (objects four levels
     down stay on one line), so a run is a few hundred lines and still diffs per metric."""
