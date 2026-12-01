@@ -7,6 +7,185 @@ All notable changes are listed here. The format follows
 <!-- BEGIN GENERATED: unreleased -->
 <!-- END GENERATED: unreleased -->
 
+## [0.2.3] - 2026-12-01
+
+### Added
+
+- release: list gitterrace in the MCP registry with one bundle per target
+- site: serve markdown twins, llms.txt, JSON-LD and a dated sitemap
+- lint: fail commits that hand-edit a GENERATED block in commits-check
+- release: refuse a push while hosted CI on main is red or running
+- web: show dropped checkpoints and skipped copies after taking one
+- release: let the fix for a red main push with a logged run-id override
+- web: switch a diff between this commit, the default branch and the working
+  tree
+- web: open diffs in full and count what folds in the bar
+- web: mark the lines of open basket findings in the file view
+- api: diff two checkpoints and pick a base by age
+- api: resolve a gitterrace permalink over MCP and offer gitterrace:// resources
+- site: break the landing pitch over a step and turn through real views
+- site: put the views in the window bar and the hand-off on one row
+- site: crop the reel to one thing a view, balance the hero and size the phone
+- site: crop the reel to one thing a view, balance the hero and size the phone
+- release: refuse a release whose benchmarks regress beyond the noise band
+- web: show agent session trailers on the commit page
+- config: render changed-behavior trailers in the changelog
+- api: add the work_state tool and the continue_work prompt
+- review: group the review plan into chapters with risk signals
+- test: fail a browser case on an unexpected same-origin 4xx or 5xx
+- web: sticky file rail beside commit and working tree diffs
+- web: mark findings in blame and diff and follow edited lines
+- verify: classify browser cases into behavior and pixel tiers
+- web: open the review basket from the settings page
+
+### Changed
+
+- Keep one checkpoint label limit and drop repeated key checks
+- actions: give selection kinds one shared string codec
+- types: share one worktree scope enum across git, api and web
+- scripts: read workflow jobs and make recipes from one lib
+- bench: one bench cache path, one bench-lib import, drop a dead helper
+- web: scan marked rows once and drop the DiffAt enum
+- web: derive the picker's current checkpoint and drop the old-scan oracle
+- web: pass the scope switcher a commit and base, not a page enum
+- api: one cache-writable guard and one anchor to API shape
+- actions: drop the unused Display and FromStr on Kind
+- index: drop the checkpoint_add wrapper and the test-only checkpoint_files
+- web: one DOM row cap and chapters computed once in the review panel
+- web: drop the coupling section's min_support key, which no page link sets
+- types: one repo id rule and link scheme for git, actions and api
+- index: derive Default for KnowledgeRisk and RiskPerson
+- index: one whole-history test for the owner passes, and plain chapter drafts
+- index: one keep_best for the coupling cuts
+- index: checkpoints strip copies through bare, and two tests that repeat a
+  class test go
+- index: one little-endian u32 and u64 reader for the segment, checkpoint and
+  findings files
+- index: share the write lock and the refuse wording across the user files
+
+### Fixed
+
+- demo: mask home paths from old history before the leak check
+- bench: keep speed-check logs in a private temp directory
+- lint: pin pyright to python 3.11 so tomllib resolves on any python3
+- lint: run the docs, python, changelog and ast-grep gates in commits-check
+- launch: keep the ticket out of the opener argument when the handoff fails
+- cache: refuse hard-linked files before appending private data
+- index: keep review basket entries when a saved frame is damaged
+- api: refuse a review note over the byte limit instead of cutting it
+- web: count the review note in bytes and block a note over the limit
+- index: refuse checkpoint frames the reader cannot read
+- git: bound and report the commits walked since a checkpoint
+- api: carry checkpoint baseline state into review plans
+- web: read viewed marks through the page's own route
+- web: apply viewed saves in the order the reader made them
+- site: show one large screenshot on the landing page
+- ci: install the aarch64 libc headers for the reproducible build
+- bench: refuse a collapsed memory sample as a comparison baseline
+- git: refuse hard-linked append targets on Windows
+- index: bound checksum work when recovering a damaged review basket
+- open: say owner access was not established when the launch handoff fails
+- web: list every file the checkpoint comparison counts unchanged
+- api: carry history_unreadable into review plans
+- web: keep a newer viewed unmark from a late migration across tabs
+- index: report checkpoints dropped for headers and copies skipped at restore
+- git: bound the tree walk of a checkpoint comparison
+- web: report dropped checkpoints and skipped copies after mark all viewed
+- bench: give the idle CPU control three tries on a shared runner
+- index: refuse to rewrite a viewed file that does not decode
+- actions: refuse a leading dash from repo and root placeholders
+- web: hold the warming guard over the related-root walk
+- web: settle a lowered slot cap as busy slots return
+- api: take API job slots through the shared Slots type
+- index: keep a last frame with a bumped length through a basket rewrite
+- web: keep raw-file memory reservations until canceled reads finish
+- web: keep the Send to draft when copying fails
+- actions: name a renamed repo by its served key in every source line
+- release: name every failed run in the red CI override
+- lint: keep commits-check alive on a commit that adds a binary file
+- web: keep the review panel to its riskiest fifty files
+- browser: bind repo-switch on a free port and fail one case, not the run
+- web: space the Hot badge from the file name and make the truncation red cases
+  bite
+- web: mark each lazy script as run so checks stop racing its load
+- test: wait for the lazy find script before the diff find case presses f
+- browser: measure diff head pins from the sticky diff toolbar
+- browser: lone-rows reads an author link beside a date as facts
+- web: keep a crumb on the line of the slash before it
+- web: let the page head row wrap so its actions never pass the window
+- web: graph labels split a long unbroken name at the gutter edge, not clip it
+- web: give buttons their measured half-pixel top pad back
+- browser: inset-balance waits for the Send popup to finish fading in
+- web: underline links in running text and muted blocks
+- web: give the blame author link a 24px target
+- test: stop each server and wait for its exit before a case removes its folders
+- test: plant the text-spacing override through the CSSOM, not a style tag
+- test: look for the commit actions trigger in the ids row where the page puts
+  it
+- test: wait for the other tab's mark to be drawn before the unmark click
+- bench: gate timed phases on foreign CPU, not only load average
+- test: wait for the lazy outline script before the filter help case closes it
+- test: name the nodes behind a diff find layout shift
+- web: reserve fixed boxes for the viewed toggle and the find status
+- test: reach each button by Tab from the stop before it, not by Shift+Tab
+- web: keep a diff file anchor in place while the files above it load
+- web: let the find field shrink so the narrow diff toolbar keeps its
+  placeholder
+- web: keep a clicked rail row current until the reader scrolls
+- graph: break tip labels at slashes and underscores, never inside a word
+- web: fit the blame gutter column with its 24px author target
+- web: stop the font swap from moving the page and guard it in the diff find
+  case
+- bench: keep --preflight to the indexer check on a busy machine
+- web: render the basket button with its accessible name
+- web: give every font role a stand-in that matches the web font on Linux too
+- web: size the filter help by its bar so a classic scrollbar cannot push it off
+  the edge
+- web: measure the site bar case against the body box so a classic scrollbar is
+  not off center
+- site: preload the body face so the bar does not change width between pages
+- web: center label ink in small controls when the stand-in face is shown
+- web: fit the page head and its outline menu in a narrow column
+- browser: a stand-in face with no local font counts as unresolved, not a throw
+- browser: a rejection in one browser still runs the others
+- web: a card asked on a cold index starts the build and the case sees the cold
+  index
+- web: center select text under both font roundings
+- bench: set the per-process quiet budget just above a working desk's idle floor
+- verify: wait for the checkpoint script before clicking its buttons
+- web: let the bold title stand-in use the regular serif
+- web: hold the phone header at two lines on every page
+- verify: load the checkpoint page only after the server holds the edit
+- verify: wait for the basket script before using its button and keys
+- web: a viewed tab re-reads the server marks when another tab migrates
+- verify: measure the phone bar with the working-tree chip shown
+- web: keep the working-tree chip out of the phone bar's flow
+- web: give the body face whole-pixel ascent and descent
+- browser: wait for a section under the reader before the live-read check
+  samples it
+- web: put the file rail folder on its own line
+- web: keep component links in muted blocks from underlining at rest
+- bench: count xtask as inert for a bench record
+- export: give the README doc tabs a real href in a static copy
+- web: give Add to review its own key in the action menu
+- web: keep the phone bar's height whatever arrives late or settles late
+- web: keep the repo prefix on code search links
+- web: settle a repository made again under a running server
+
+### Performance
+
+- web: select a review basket batch without reloading the basket
+- web: derive unchanged checkpoint files from the one comparison
+- git: skip the working tree scan when no finding names a file
+
+### Changed behavior
+
+- A first visit that misses the web fonts keeps a matched stand-in for that page
+- a bookmarked /insights/coupling?min_support=N now ignores the key and uses the
+  default of 3
+- an actions.toml action with key = "r" now fails to load, because r is reserved
+  for Add to review; give that action another key
+
 ## [0.2.2] - 2026-11-26
 
 ### Added
