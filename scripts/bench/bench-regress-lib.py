@@ -135,6 +135,12 @@ def compare(old: Json, new: Json) -> list[Json]:
                 row.update(verdict="unmeasured", refuse=False, old=o[0], new=n[0])
                 rows.append(row)
                 continue
+            # Idle CPU from a plain /events window against a scan-counted one proves nothing
+            # either way: bench the baseline release again with this harness.
+            if m == "idle_cpu_pct" and not bc.comparable(m, old["repos"][name], new["repos"][name]):
+                row.update(verdict="unmeasured", refuse=True, old=o[0], new=n[0])
+                rows.append(row)
+                continue
             allowed = band(cls, o[0], max(o[1], n[1]))
             delta = n[0] - o[0]
             verdict = "regressed" if delta > allowed else "improved" if -delta > allowed else "same"
@@ -350,3 +356,17 @@ def self_test() -> None:
     for cls in NOISE:
         if band(cls, 0.0, 0.0) <= 0:
             fail(f"{cls} has no floor")
+    # Idle CPU from a plain /events window is a different measure from a scan-counted one:
+    # the pair is unmeasured and refuses, so the baseline is benched again, never passed.
+    plain, counted = synth("2026-01-01", "0.1.0"), synth("2026-01-10", "0.2.0")
+    for run in (plain, counted):
+        run["repos"]["r"]["budget"]["idle_cpu_pct"] = {"value": 0.5}
+        run["repos"]["r"]["idle"] = {"cpu_pct": 0.03}
+    counted["repos"]["r"]["idle"][bc.SCAN_FIELD] = [[150.0, 151.0]]
+    rows, _, refused = go(counted, plain)
+    if not refused or verdicts(rows)[("r", "idle_cpu_pct")] != "unmeasured":
+        fail("a scan-counted idle CPU was compared with a plain one")
+    plain["repos"]["r"]["idle"][bc.SCAN_FIELD] = [[150.0]]
+    rows, _, refused = go(counted, plain)
+    if refused or verdicts(rows)[("r", "idle_cpu_pct")] != "same":
+        fail(f"two scan-counted runs were not compared: {table(rows)}")

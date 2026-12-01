@@ -46,7 +46,8 @@ bc = importlib.import_module("bench-chart-lib")
 
 Json = dict[str, Any]
 # 5: load.foreign records the max foreign CPU per timed phase, run.noise_allowed any waiver.
-HARNESS = 5
+# 6: the /events window is traced and counts each working tree scan at the cheapest one's cost.
+HARNESS = 6
 DEFAULT_COMMITS = 500  # `export --commits` default (cli.rs)
 
 
@@ -174,7 +175,7 @@ def bench_phases(
     # fresh server. The warm and idle numbers above already are medians or windows.
     plan = bl.pages(probe, repo.get("search", "fn"))
     index, ready = [res["index"]["secs"]], [res["index"]["ready_secs"]]
-    idles = [{k: res["idle"][k] for k in bq.IDLE_KEYS}]
+    idles = [{k: res["idle"][k] for k in (*bq.IDLE_KEYS, *bq.EVENTS_EXTRA)}]
     peaks = [{f: res["index"][f] for f in bc.PEAK_FIELDS}]
     cold = {k: [p["cold"]["total_ms"]] for k, p in res["pages"].items()}
     for i in range(2, samples + 1):
@@ -201,6 +202,9 @@ def bench_phases(
     for k in bq.IDLE_KEYS:
         xs = [r[k] for r in idles]
         res["idle"][k], res["idle"][k.removeprefix("cpu_") + "_samples"] = statistics.median(xs), xs
+    res["idle"]["events_raw_samples"] = [r["events_raw_pct"] for r in idles]
+    res["idle"]["events_raw_pct"] = statistics.median(res["idle"]["events_raw_samples"])
+    res["idle"]["events_scan_ms"] = [r["events_scan_ms"] for r in idles]
     bc.median_peaks(res["index"], peaks)
     res["index"]["secs"] = statistics.median(index)
     res["index"]["ready_samples"] = ready

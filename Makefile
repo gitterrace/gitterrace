@@ -202,6 +202,7 @@ bench-guard:
 	python3 scripts/bench/bench-report.py --self-test
 	python3 scripts/bench/bench-quiet-lib.py
 	python3 scripts/bench/bench-mem-lib.py
+	python3 scripts/bench/bench-scan-lib.py
 	python3 scripts/bench/speed-check.py --self-test
 
 ##@ Slow checks, not in check

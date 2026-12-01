@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 bl = importlib.import_module("bench-lib")
+bs = importlib.import_module("bench-scan-lib")
 
 Json = dict[str, Any]
 # A module global, not bl.cpu_secs: the self-test swaps it for a probe.
@@ -333,6 +334,16 @@ def require_control() -> None:
 
 def idle_cpu(server: Any, secs: int, with_events: bool) -> float:
     require_control()
+    with listening(server, with_events):
+        a, t = cpu_secs(server.pid), time.perf_counter()
+        time.sleep(secs)
+        b, t2 = cpu_secs(server.pid), time.perf_counter()
+    return 100 * (b - a) / (t2 - t)
+
+
+@contextlib.contextmanager
+def listening(server: Any, with_events: bool = True) -> Any:
+    """One /events client held open for the block, so the server runs its live watcher."""
     stop = threading.Event()
     if with_events:
 
@@ -349,11 +360,19 @@ def idle_cpu(server: Any, secs: int, with_events: bool) -> float:
 
         threading.Thread(target=hold, daemon=True).start()
         time.sleep(1)
-    a, t = cpu_secs(server.pid), time.perf_counter()
-    time.sleep(secs)
-    b, t2 = cpu_secs(server.pid), time.perf_counter()
-    stop.set()
-    return 100 * (b - a) / (t2 - t)
+    try:
+        yield
+    finally:
+        stop.set()
+
+
+def events_window(server: Any, secs: int) -> Json:
+    """The /events window, traced so its working tree scans are counted at their own cost
+    (bench-scan-lib): EVENTS_WINDOWS plain windows long, so it holds enough scans."""
+    require_control()
+    with listening(server):
+        tr = bs.trace(server.pid, secs * bs.EVENTS_WINDOWS)
+    return bs.window(tr)
 
 
 # How often an idle window beside foreign CPU over budget is measured again before it counts.
@@ -385,18 +404,25 @@ def busy_since(sampler: Any, phase: str, clear: bool = False) -> bool:
 
 
 IDLE_KEYS = ("cpu_pct", "cpu_pct_events_client")
+# What the /events window records beside its gated reading, see idle_round.
+EVENTS_EXTRA = ("events_raw_pct", "events_scan_ms")
 
 
 def idle_round(srv: Any, secs: int, phase: str, loads: Json, wait: bool, sampler: Any) -> Json:
     """Both idle windows of one server start. A window beside foreign CPU over budget is
     measured again (idle_window): one 60 s window beside a busy daemon read 0.97% for a
-    server that idles at 0.03%."""
+    server that idles at 0.03%. The /events window also records its reading as taken
+    (`events_raw_pct`) and the CPU of each scan it held (`events_scan_ms`)."""
     quiet(phase, loads, wait, sampler)
     out: Json = {}
+    seen: Json = {}
 
     def measure(events: bool) -> float:
         busy_since(sampler, phase, clear=True)
-        return idle_cpu(srv, secs, events)
+        if not events:
+            return idle_cpu(srv, secs, False)
+        seen.update(events_window(srv, secs))
+        return float(seen["pct"])
 
     for k, events in zip(IDLE_KEYS, (False, True)):
         out[k], retried = idle_window(
@@ -404,6 +430,7 @@ def idle_round(srv: Any, secs: int, phase: str, loads: Json, wait: bool, sampler
         )
         if retried:
             out[f"{k}_retries"] = retried
+    out["events_raw_pct"], out["events_scan_ms"] = seen["raw_pct"], seen["scan_ms"]
     return out
 
 

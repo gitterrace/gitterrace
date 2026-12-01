@@ -21,7 +21,12 @@ after it.
    `/search` for a common identifier, `/refs`, and every `/stats` page. Every
    page must answer 200, with an empty config directory.
 3. **Idle.** CPU percent over a window with no client, and again with one
-   `/events` client open, which is the cost of the live watcher.
+   `/events` client open, which is the cost of the live watcher. That window is
+   four times as long and traced every 10 ms. Each working tree scan in it
+   counts at the cost of the cheapest one, because the same scan costs up to
+   twice as much on the slower cores of an Apple Silicon laptop, and two scans
+   per window would let the scheduler decide the gate. The reading as taken and
+   each scan's CPU are kept beside it.
 4. **Memory.** RSS after the index is ready and after every page, then the dirty
    footprint (`footprint` on macOS, `Private_Dirty` on Linux) after the idle
    release, and that of a just-started server.
@@ -130,6 +135,9 @@ step of the gate, and nothing but the push waits on it.
   each value.
 - A metric the older harness did not record is reported as unmeasured and does
   not refuse. One the newest run lost refuses. Improvements are reported too.
+- Idle CPU from a scan-counted `/events` window is never compared with a plain
+  one. Such a pair is unmeasured and refuses, so the baseline release is
+  benched again with the same harness.
 
 ### Insights pages on a large history
 

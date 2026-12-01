@@ -60,6 +60,9 @@ SOURCES = {
 # A run recorded the index child's footprint when index.<this> is present. Peak memory of a run
 # without it is a different measure and is never compared with one that has it.
 CHILD_FIELD = "peak_child_footprint_mb"
+# A run counted each /events window's working tree scans at their own cost when idle.<this> is
+# present (bench-scan-lib). Its idle CPU is never compared with a plain window's.
+SCAN_FIELD = "events_scan_ms"
 SHORT = {
     "page_warm_ms": "warm page",
     "page_cold_ms": "cold page",
@@ -232,6 +235,8 @@ DIRECTION = {
 
 def comparable(key: str, old: Json, new: Json) -> bool:
     """Whether a repo's metric in two runs is the same measure."""
+    if key == "idle_cpu_pct":
+        return (SCAN_FIELD in old.get("idle", {})) == (SCAN_FIELD in new.get("idle", {}))
     if key != "rss_mb":
         return True
     return (CHILD_FIELD in old["index"]) == (CHILD_FIELD in new["index"])
