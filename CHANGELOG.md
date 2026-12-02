@@ -174,6 +174,7 @@ All notable changes are listed here. The format follows
 - lint: compare the release section with make changelog, not raw git-cliff
 - release: skip the identity self-test for a binary that is not a Mach-O
 - bench: read a child that exits mid-poll as gone, not a crash
+- deps: move pin-project-lite off the yanked 0.2.17
 
 ### Performance
 
