@@ -16,7 +16,9 @@
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { eachBrowser, serve, sh, commitAll, ready } from '../../lib/browser-lib.mjs';
+import {
+  eachBrowser, serve, sh, commitAll, ready, clickSaving,
+} from '../../lib/browser-lib.mjs';
 
 const BOX = '.difftools input[type=search]';
 
@@ -185,7 +187,8 @@ export function checks(env) {
 
   async function hideViewed(p, w) {
     const all = await p.$$eval('section.file', (s) => s.length);
-    await p.locator('section.file input.viewed').first().check();
+    await clickSaving(p, p.locator('section.file input.viewed').first(), /\/_viewed$/,
+      { check: true });
     await p.locator('.dt-hide-box').check();
     const shown = await p.$$eval('section.file',
       (s) => s.filter((x) => x.getBoundingClientRect().height > 0).length);

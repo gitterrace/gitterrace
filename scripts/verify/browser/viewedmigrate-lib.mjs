@@ -14,7 +14,7 @@
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { serve, sh, commitAll } from '../../lib/browser-lib.mjs';
+import { serve, sh, commitAll, clickSaving } from '../../lib/browser-lib.mjs';
 
 function makeRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'gt-viewedmig-'));
@@ -212,8 +212,8 @@ export function checks(env) {
       await arrived;
       // The reader ticks a.txt and unticks it again while the migration is still in flight.
       const box = 'section.file[data-path="a.txt"] input.viewed';
-      await p.click(box);
-      await p.click(box);
+      await p.click(box); // plain-click: the three saves are counted below
+      await p.click(box); // plain-click: the three saves are counted below
       release();
       // The migration and both clicks have been answered: three saves, in whatever order.
       await settled;
@@ -258,10 +258,7 @@ export function checks(env) {
       await q.goto(`${srv.base}${KEY}`, { waitUntil: 'load' });
       const box = 'section.file[data-path="a.txt"] input.viewed';
       await q.waitForSelector(`${box}:checked`, WAIT);
-      const saved = q.waitForResponse(
-        (x) => x.request().method() === 'POST' && /\/_viewed$/.test(x.url()), WAIT);
-      await q.click(box);
-      await saved;
+      await clickSaving(q, box, /\/_viewed$/);
       say(!(await q.isChecked(box)), `${w}: tab q unmarked a.txt`, `${w}: tab q left a.txt ticked`);
       release();
       await answered;

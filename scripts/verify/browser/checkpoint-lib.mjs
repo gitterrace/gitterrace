@@ -15,7 +15,9 @@
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { serve, sh, commitAll, poll, ready, synced } from '../../lib/browser-lib.mjs';
+import {
+  serve, sh, commitAll, poll, ready, synced, clickSaving,
+} from '../../lib/browser-lib.mjs';
 
 function makeRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'gt-checkpoint-'));
@@ -32,6 +34,8 @@ export function checks(env) {
   const { r, browsers, bin, cfg, context } = env;
   const say = (ok, good, bad) => (ok ? r.ok(good) : r.fail(bad));
   const WAIT = { timeout: 15000 };
+  const VIEWED = /\/_viewed$/;
+  const CHECKPOINT = /\/_checkpoint$/;
   const paths = (p) => p.$$eval('section.file[data-path]',
     (s) => s.map((x) => /** @type {HTMLElement} */ (x).dataset.path));
   /** The paths of the files whose Viewed box is ticked, sorted. Runs in the page. */
@@ -64,7 +68,8 @@ export function checks(env) {
             `${w}: a Since checkpoint tab with no checkpoint`);
           // Viewed first, so the mark has to outlive the checkpoint and a reload.
           await p.waitForSelector('section.file input.viewed', WAIT);
-          await p.locator('section.file[data-path="a.txt"] input.viewed').check();
+          await clickSaving(p, 'section.file[data-path="a.txt"] input.viewed', VIEWED,
+            { check: true });
           await p.reload({ waitUntil: 'load' });
           await p.waitForSelector('section.file input.viewed', WAIT);
           say(await settled(p, ['a.txt']), `${w}: a viewed mark survives a reload`,
@@ -75,7 +80,7 @@ export function checks(env) {
           say(await settled(tab2, ['a.txt']), `${w}: a second tab shows the same mark`,
             `${w}: second tab marks: ${await marked(tab2)}`);
           await tab2.close();
-          await p.click('[data-checkpoint]');
+          await clickSaving(p, '[data-checkpoint]', CHECKPOINT);
           await p.waitForSelector('.cpnote:text("Checkpoint saved")', WAIT);
           const link = p.locator('.tabs a:text-is("Since checkpoint")');
           say((await link.count()) === 1, `${w}: the Since checkpoint tab appears`,
@@ -106,14 +111,13 @@ export function checks(env) {
           // before that ran is lost, and the marks then never change.
           await ready(p, 'checkpoints', 15000);
           await ready(p, 'diffs-viewed', 15000);
-          const saved = p.waitForResponse((x) => x.request().method() === 'POST'
-            && /\/_viewed\/all$/.test(x.url()), WAIT);
-          await p.click('[data-mark-all]');
-          const save = await saved.then((x) => x.status(), () => 'no response');
+          const save = await clickSaving(p, '[data-mark-all]', /\/_viewed\/all$/)
+            .then((x) => x.status(), (e) => e.message);
           say(await settled(p, ['a.txt', 'b.txt', 'c.txt']),
             `${w}: Mark all viewed marks every file`,
             `${w}: marks after Mark all: ${await marked(p)} (save ${save}, note: ` +
-            `${await p.$eval('.cpnote', (e) => e.textContent).catch(() => 'gone')})`);
+            `${await p.$eval('.cpnote', (e) => e.textContent).catch(() => 'gone')}, files: ` +
+            `${await p.$$eval('section.file[data-path]', (s) => s.length)})`);
           // No owner cookie: the write is refused and nothing is saved.
           const plain = await fetch(`${srv.base}/_checkpoint`, {
             method: 'POST',
@@ -146,10 +150,10 @@ export function checks(env) {
           await p.goto(`${srv.base}/worktree`, { waitUntil: 'load' });
           await p.waitForSelector('[data-checkpoint]', WAIT);
           await ready(p, 'checkpoints', 15000);
-          await p.click('[data-checkpoint]');
+          await clickSaving(p, '[data-checkpoint]', CHECKPOINT);
           await p.waitForSelector('.cpnote:text("Checkpoint saved")', WAIT);
           writeFileSync(join(dir, 'c.txt'), 'one\ntwo\nbetween\n');
-          await p.click('[data-checkpoint]');
+          await clickSaving(p, '[data-checkpoint]', CHECKPOINT);
           // poll, not waitForFunction with an async predicate: in webkit that returned before
           // the second checkpoint existed, and the edit below went into it.
           await poll(() => p.evaluate(async () => {

@@ -47,7 +47,7 @@ export function checks(env) {
             ?.getAttribute('data-f') === 'f2', null,
         { timeout: 5000 }).then(() => true, () => false);
         say(cur, `${where}: a click marks the file current`, `${where}: no current row`);
-        await p.click('#f2 input.viewed');
+        await p.click('#f2 input.viewed'); // plain-click: a commit page keeps marks in storage
         const seen = await p.waitForFunction(() =>
           document.querySelector('[data-rail] li[data-f="f2"]')?.hasAttribute('data-seen'),
         null, { timeout: 5000 }).then(() => true, () => false);
