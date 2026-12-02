@@ -163,17 +163,20 @@ def child_pids(pid: int) -> list[int]:
 
 def footprint_mb(pid: int) -> float | None:
     """Dirty memory the kernel charges the process: `footprint` on macOS, Private_Dirty from
-    smaps_rollup on Linux. Clean mapped pages (pack files, the index) are not counted."""
+    smaps_rollup on Linux. Clean mapped pages are not counted. None once the process is gone."""
     rollup = Path(f"/proc/{pid}/smaps_rollup")
     if rollup.exists():
-        kb = sum(
-            int(line.split()[1])
-            for line in rollup.read_text().splitlines()
-            if line.startswith("Private_Dirty:")
-        )
-        # Private_Dirty holds the dirty anonymous pages too; RssAnon adds the clean ones
-        # (zero pages touched only by reads). The larger never counts a page twice.
-        return max(kb, rss_anon_kb(pid)) / 1024
+        try:
+            kb = sum(
+                int(line.split()[1])
+                for line in rollup.read_text().splitlines()
+                if line.startswith("Private_Dirty:")
+            )
+            # Private_Dirty holds the dirty anonymous pages too; RssAnon adds the clean ones
+            # (zero pages touched only by reads). The larger never counts a page twice.
+            return max(kb, rss_anon_kb(pid)) / 1024
+        except OSError:
+            return None
     if not shutil.which("footprint"):
         return None
     out = subprocess.run(["footprint", str(pid)], capture_output=True, text=True).stdout

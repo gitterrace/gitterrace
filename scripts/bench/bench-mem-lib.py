@@ -146,6 +146,34 @@ def self_test() -> None:
     got = [phase_at(x, steps) for x in (0.05, 0.5, 9)]
     if got != ["a", "b", "b"] or phase_at(1, []) != "unknown":
         fail(f"phase_at read {got}")
+    # A child read between two polls can be gone: its footprint is None, never a raise that
+    # kills the watcher (Linux reads /proc/<pid>/smaps_rollup, which vanishes with it).
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait()
+    for read in (footprint, bl.footprint_mb):
+        try:
+            if read(gone.pid) is not None:
+                fail(f"{read.__name__} of a gone process read a value")
+        except OSError as e:
+            fail(f"{read.__name__} of a gone process raised {e!r}")
+    real = vars(bl)["Path"]
+    try:
+        # The race itself: the file is there when checked and gone when read.
+        class Vanishing(type(real())):
+            def exists(self, *a: object, **k: object) -> bool:
+                return True
+
+            def read_text(self, *a: object, **k: object) -> str:
+                raise ProcessLookupError(3, "No such process", str(self))
+
+        vars(bl)["Path"] = Vanishing
+        try:
+            if bl.footprint_mb(gone.pid) is not None:
+                fail("a process gone between exists() and the read returned a value")
+        except OSError as e:
+            fail(f"a process gone between exists() and the read raised {e!r}")
+    finally:
+        vars(bl)["Path"] = real
 
 
 if __name__ == "__main__":
