@@ -171,6 +171,7 @@ All notable changes are listed here. The format follows
 - web: keep the phone bar's height whatever arrives late or settles late
 - web: keep the repo prefix on code search links
 - web: settle a repository made again under a running server
+- lint: compare the release section with make changelog, not raw git-cliff
 
 ### Performance
 
