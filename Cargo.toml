@@ -18,7 +18,7 @@ gitterrace-config = { path = "crates/gitterrace-config", version = "0.2.3" }
 gitterrace-actions = { path = "crates/gitterrace-actions", version = "0.2.3" }
 gitterrace-testkit = { path = "crates/gitterrace-testkit" }
 gitterrace-types = { path = "crates/gitterrace-types", version = "0.2.3" }
-gix = { version = "0.90", default-features = false, features = ["max-performance", "sha1", "blob-diff", "blame", "revision", "index", "mailmap", "status"] }
+gix = { version = "0.91", default-features = false, features = ["max-performance", "sha1", "blob-diff", "blame", "revision", "index", "mailmap", "status"] }
 axum = "0.8"
 # The accept loop: an HTTP/1.1 header-read deadline axum::serve does not expose.
 hyper = { version = "1", features = ["server", "http1"] }
@@ -33,7 +33,7 @@ libc = "0.2"
 # Already built for gix-index, so it adds no crate to the tree.
 rustix = { version = "1.1", default-features = false, features = ["std", "fs"] }
 # OS file events (FSEvents, inotify, ReadDirectoryChangesW): its unsafe stays inside it.
-notify = { version = "8.2", default-features = false, features = ["macos_fsevent"] }
+notify = { version = "9.0", default-features = false, features = ["macos_fsevent"] }
 # Safe link-count read from an opened handle on Windows. Already in the tree through walkdir.
 winapi-util = "0.1"
 anyhow = "1"
