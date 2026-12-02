@@ -203,6 +203,7 @@ bench-guard:
 	python3 scripts/bench/bench-quiet-lib.py
 	python3 scripts/bench/bench-mem-lib.py
 	python3 scripts/bench/bench-scan-lib.py
+	python3 scripts/verify/release-identity-check.py --self-test $(CARGO_OUT)/debug/git-terrace
 	python3 scripts/bench/speed-check.py --self-test
 
 ##@ Slow checks, not in check
@@ -281,8 +282,8 @@ bench-report:
 	python3 scripts/bench/bench-report.py
 
 ##@ Site and release
-.PHONY: docs-gen domains changelog reach release-gate site deploy demo demo-deploy site-preview \
-	app-icon site-render site-shots shipped
+.PHONY: docs-gen domains changelog reach release-gate release-identity site deploy demo \
+	demo-deploy site-preview app-icon site-render site-shots shipped
 
 ## docs-gen: Regenerate every generated file (docs, README blocks) and build the site
 docs-gen:
@@ -300,6 +301,15 @@ domains:
 ## release-gate: Gate, tag and push a release (VERSION=x.y.z, RETAG=1 to re-tag)
 release-gate:
 	bash scripts/release/gate-run.sh $(or $(VERSION),$(error VERSION=x.y.z is required))
+
+# The binary a release published is the code its bench measured: the code, constants and
+# data of both compared, the link's UUID and the signature left out (a Mach-O is never
+# byte-identical across two machines). Run after the release workflow, before the deploy.
+## release-identity: Compare the benched binary with the published one (BENCHED=, RELEASED=)
+release-identity:
+	python3 scripts/verify/release-identity-check.py \
+		$(or $(BENCHED),$(error BENCHED=<benched binary> is required)) \
+		$(or $(RELEASED),$(error RELEASED=<published binary> is required))
 
 # Writes the section from the commits since the last tag, in place of the generated Unreleased
 # section. The date is the version-bump commit's committer date in UTC (the kit's release-date.sh,
