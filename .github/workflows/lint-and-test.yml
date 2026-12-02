@@ -41,6 +41,7 @@ jobs:
         env:
           BASE: ${{ github.base_ref }}
         run: git show "origin/${BASE}:schwarzwald/config/lint.toml" >schwarzwald/config/lint.toml
+      - uses: ./.github/actions/disk-room
       # The toolchain is pinned once, in rust-toolchain.toml: a floating `stable`
       # turns every new clippy lint into a red build nobody caused.
       # make check cross-checks Windows (clippy-cross); Linux is this runner's host.
@@ -153,6 +154,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/disk-room
       - uses: ./.github/actions/rust
         with:
           cache: cargo-browser
@@ -188,6 +190,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/disk-room
       - uses: ./.github/actions/rust
         with:
           cache: cargo-memory
@@ -208,6 +211,7 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
+      - uses: ./.github/actions/disk-room
       - uses: ./.github/actions/rust
         with:
           components: clippy, rustfmt
@@ -229,6 +233,7 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
+      - uses: ./.github/actions/disk-room
       - uses: ./.github/actions/rust
         with:
           components: clippy, rustfmt

@@ -171,6 +171,8 @@ lines:
 	python3 scripts/lint/lazy-ready-check.py --self-test && python3 scripts/lint/lazy-ready-check.py
 	python3 scripts/lint/browser-click-check.py --self-test
 	python3 scripts/lint/browser-click-check.py
+	python3 scripts/verify/disk-room-check.py --self-test
+	python3 scripts/verify/disk-room-check.py --workflows
 	python3 scripts/lint/browser-gate-check.py --self-test
 	python3 scripts/lint/browser-gate-check.py
 

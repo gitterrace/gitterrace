@@ -32,6 +32,7 @@ jobs:
           # The history lints refuse a shallow clone and the changelog check reads the tags.
           fetch-depth: 0
           fetch-tags: true
+      - uses: ./.github/actions/disk-room
       # As on CI's Linux job: make check cross-checks Windows (clippy-cross).
       - uses: ./.github/actions/rust
         with:
@@ -53,6 +54,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/disk-room
       - uses: ./.github/actions/rust
       - run: make test-memory
 

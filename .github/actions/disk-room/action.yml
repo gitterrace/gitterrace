@@ -1,0 +1,25 @@
+# Room on the runner's disk before a job that runs make, the gate whose disk floor
+# (schwarzwald/config/lint.toml [disk]) refuses below floor_gib free. A hosted runner starts near
+# that floor, so the preinstalled toolchains no job here uses are removed first, and
+# scripts/verify/disk-room-check.py then asks for the floor plus a margin. Every job that runs
+# make uses this (disk-room-check.py --workflows fails one that does not).
+name: Disk room
+description: Clear unused preinstalled toolchains and prove the gate has room above its disk floor
+runs:
+  using: composite
+  steps:
+    - name: Clear unused toolchains
+      shell: bash
+      run: |
+        df -h / "${RUNNER_TEMP:-/tmp}"
+        if [ "$RUNNER_OS" = Linux ] && [ -z "${ACT:-}" ]; then
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL
+        fi
+        if [ "$RUNNER_OS" = macOS ] && [ -n "${ANDROID_HOME:-}" ]; then
+          rm -rf "$ANDROID_HOME"
+        fi
+        df -h / "${RUNNER_TEMP:-/tmp}"
+    - name: Room above the disk floor
+      shell: bash
+      run: python3 scripts/verify/disk-room-check.py
