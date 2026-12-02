@@ -172,6 +172,7 @@ All notable changes are listed here. The format follows
 - web: keep the repo prefix on code search links
 - web: settle a repository made again under a running server
 - lint: compare the release section with make changelog, not raw git-cliff
+- release: skip the identity self-test for a binary that is not a Mach-O
 
 ### Performance
 

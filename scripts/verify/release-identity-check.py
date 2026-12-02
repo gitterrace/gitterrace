@@ -71,11 +71,20 @@ def load_commands(data: bytes) -> list[bytes]:
 
 
 def fixups(path: Path) -> str:
-    """dyld's view of the binds and rebases, which the code relies on and __LINKEDIT encodes."""
+    """dyld's view of the binds and rebases, which the code relies on and __LINKEDIT encodes.
+    Empty without dyld_info (not macOS): the sections and load commands still decide."""
+    if not shutil.which("dyld_info"):
+        return ""
     r = subprocess.run(
         ["dyld_info", "-fixups", str(path)], capture_output=True, text=True, check=False
     )
     return r.stdout.split("\n", 1)[1] if r.returncode == 0 else ""
+
+
+def is_macho(path: Path) -> bool:
+    with path.open("rb") as f:
+        head = f.read(4)
+    return len(head) == 4 and struct.unpack("<I", head)[0] == MAGIC
 
 
 def differences(a: Path, b: Path) -> list[str]:
@@ -95,13 +104,16 @@ def differences(a: Path, b: Path) -> list[str]:
     return diffs
 
 
-def self_test(binary: Path) -> None:
+def self_test(binary: Path) -> bool:
     """A binary is the same code as itself with its UUID and signature changed, and a binary
-    with one byte of code flipped is not."""
+    with one byte of code flipped is not. False (skipped) for a binary that is not a Mach-O:
+    the guard's own build on a Linux runner."""
 
     def fail(msg: str) -> None:
         sys.exit(f"release-identity self-test failed: {msg}")
 
+    if not is_macho(binary):
+        return False
     with tempfile.TemporaryDirectory() as d:
         base = Path(d, "a")
         shutil.copyfile(binary, base)
@@ -115,7 +127,10 @@ def self_test(binary: Path) -> None:
                 data[off + 8 : off + 24] = bytes(range(16))
             off += size
         same.write_bytes(bytes(data))
-        subprocess.run(["codesign", "-f", "-s", "-", str(same)], capture_output=True, check=False)
+        if shutil.which("codesign"):
+            subprocess.run(
+                ["codesign", "-f", "-s", "-", str(same)], capture_output=True, check=False
+            )
         if got := differences(base, same):
             fail(f"a new UUID and signature read as other code: {got}")
         flipped = Path(d, "c")
@@ -127,16 +142,22 @@ def self_test(binary: Path) -> None:
         got = differences(base, flipped)
         if not any("__TEXT,__text" in g for g in got):
             fail(f"one flipped byte of code read as the same code: {got}")
+    return True
 
 
 def main() -> int:
     if sys.argv[1:2] == ["--self-test"]:
-        self_test(Path(sys.argv[2]))
-        print("release-identity self-test: ok")
+        if self_test(Path(sys.argv[2])):
+            print("release-identity self-test: ok")
+        else:
+            print(f"release-identity self-test: {sys.argv[2]} is not a Mach-O, skipped")
         return 0
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     a, b = Path(sys.argv[1]), Path(sys.argv[2])
+    for p in (a, b):
+        if not is_macho(p):
+            sys.exit(f"release-identity: {p} is not a 64-bit Mach-O")
     if diffs := differences(a, b):
         print("\n".join(f"release-identity: {d}" for d in diffs))
         return 1
