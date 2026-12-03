@@ -16,9 +16,8 @@
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import {
-  eachBrowser, serve, sh, commitAll, ready, clickSaving,
-} from '../../lib/browser-lib.mjs';
+import { eachBrowser, serve, sh, commitAll, ready } from '../../lib/browser-lib.mjs';
+import { clickSaving } from '../../lib/click-lib.mjs';
 
 const BOX = '.difftools input[type=search]';
 

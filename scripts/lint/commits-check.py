@@ -95,7 +95,13 @@ GATES: list[Gate] = [
     (
         "browser-click",
         [PY, "scripts/lint/browser-click-check.py"],
-        ("scripts/verify/", "scripts/lint/browser-click-check.py", "crates/gitterrace-web/static/"),
+        (
+            "scripts/verify/",
+            "scripts/lint/browser-click-check.py",
+            "scripts/lib/click-lib.mjs",
+            "crates/gitterrace-web/static/",
+            "crates/gitterrace-web/src/",
+        ),
     ),
     (
         "disk-room",

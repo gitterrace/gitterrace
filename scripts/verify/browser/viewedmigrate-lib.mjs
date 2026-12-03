@@ -14,7 +14,8 @@
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { serve, sh, commitAll, clickSaving } from '../../lib/browser-lib.mjs';
+import { serve, sh, commitAll } from '../../lib/browser-lib.mjs';
+import { clickSaving } from '../../lib/click-lib.mjs';
 
 function makeRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'gt-viewedmig-'));

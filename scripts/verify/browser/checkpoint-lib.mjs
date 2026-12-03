@@ -15,9 +15,8 @@
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import {
-  serve, sh, commitAll, poll, ready, synced, clickSaving,
-} from '../../lib/browser-lib.mjs';
+import { serve, sh, commitAll, poll, ready, synced } from '../../lib/browser-lib.mjs';
+import { clickSaving, clickOpening } from '../../lib/click-lib.mjs';
 
 function makeRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'gt-checkpoint-'));
@@ -36,6 +35,7 @@ export function checks(env) {
   const WAIT = { timeout: 15000 };
   const VIEWED = /\/_viewed$/;
   const CHECKPOINT = /\/_checkpoint$/;
+  const SINCE_TAB = '.tabs a:text-is("Since checkpoint")';
   const paths = (p) => p.$$eval('section.file[data-path]',
     (s) => s.map((x) => /** @type {HTMLElement} */ (x).dataset.path));
   /** The paths of the files whose Viewed box is ticked, sorted. Runs in the page. */
@@ -90,8 +90,7 @@ export function checks(env) {
           // the rescan is swapped by a live refresh later, and a click in that swap is lost.
           await synced(srv, dir);
           await p.goto(`${srv.base}/worktree`, { waitUntil: 'load' });
-          await p.locator('.tabs a:text-is("Since checkpoint")').click();
-          await p.waitForSelector('[data-cp-since]', WAIT);
+          await clickOpening(p, SINCE_TAB, '[data-cp-since]');
           const shown = await paths(p);
           say(shown.join() === 'c.txt', `${w}: the tab shows only the file edited since`,
             `${w}: tab shows ${shown}`);
@@ -163,8 +162,7 @@ export function checks(env) {
           }), 'the second checkpoint');
           writeFileSync(join(dir, 'b.txt'), 'one\ntwo\nafter\n');
           await p.goto(`${srv.base}/worktree`, { waitUntil: 'load' });
-          await p.locator('.tabs a:text-is("Since checkpoint")').click();
-          await p.waitForSelector('[data-cp-pick]', WAIT);
+          await clickOpening(p, SINCE_TAB, '[data-cp-pick]');
           const links = (sel) => p.$$eval(`${sel} a`, (a) => a.map((x) => x.getAttribute('href')));
           const since = await links('[data-cp-since-pick]');
           const root = `${new URL(srv.base).pathname.replace(/\/$/, '')}/worktree?since=`;

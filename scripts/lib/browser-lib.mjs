@@ -267,43 +267,6 @@ export const domQuiet = (p, n = 30) => inFront(p, (k) => new Promise((ok) => {
 }), n);
 
 /**
- * Clicks `target` (a selector or a locator) and waits for the POST to a URL matching `url` that
- * the click sends. A live refresh swaps <main> under a click that starts in it: the press lands
- * on the old node and the release on the new one, so no click event fires and nothing is sent.
- * Every click whose effect is a write goes through here (scripts/lint/browser-click-check.py),
- * so a swap re-clicks the fresh node instead of failing the case, and a click with no swap that
- * sends nothing still fails. A box is only toggled by a click that fired, so a re-click never
- * undoes a sent one. With `{ check: true }` a box already ticked is left alone and nothing is
- * awaited, as locator.check() does. Returns the response, or null for that no-op.
- */
-export async function clickSaving(p, target, url, { timeout = 15000, check = false } = {}) {
-  const el = typeof target === 'string' ? p.locator(target) : target;
-  if (check && await el.isChecked()) return null;
-  await p.evaluate(() => {
-    const w = /** @type {any} */ (window);
-    if (w.__gtSwaps === undefined) {
-      w.__gtSwaps = 0;
-      document.addEventListener('gt:live-refreshed', () => { w.__gtSwaps++; });
-    }
-  });
-  const swaps = () => p.evaluate(() => /** @type {any} */ (window).__gtSwaps);
-  for (let tries = 0; ; tries++) {
-    await domQuiet(p);
-    const before = await swaps();
-    const sent = p.waitForResponse((x) => x.request().method() === 'POST' && url.test(x.url()),
-      { timeout });
-    await el.click();
-    const res = await sent.catch(() => null);
-    if (res) return res;
-    const swapped = (await swaps()) !== before;
-    if (!swapped || tries === 3) {
-      throw new Error(`a click on ${el} sent no POST ${url}` +
-        (swapped ? ` (${tries + 1} tries, each lost to a live refresh)` : ' and no refresh ran'));
-    }
-  }
-}
-
-/**
  * Waits until the page's scroll position is the same on `n` reads in a row. Polls from here, so
  * it also works on a page with scripts off, where no animation frame callback runs.
  */
