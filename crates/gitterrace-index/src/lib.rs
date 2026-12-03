@@ -46,7 +46,7 @@ pub use warm_state::StateFile;
 
 /// Every file the cache keeps in `.git/gitterrace/`, with what it holds. The architecture page is
 /// rendered from this, and a test fails when the folder holds a file not listed here.
-pub const CACHE_FILES: [(&str, &str); 9] = [
+pub const CACHE_FILES: [(&str, &str); 10] = [
     (
         store::VERSION_FILE,
         "The cache format, `v` and the number. A mismatch deletes the cache and rebuilds it. The \
@@ -81,6 +81,11 @@ pub const CACHE_FILES: [(&str, &str); 9] = [
         checkpoints::FILE,
         "Snapshots of uncommitted work, append-only and checksummed. Capped by \
         `review.checkpoint_mb`, oldest dropped. Not rebuildable.",
+    ),
+    (
+        checkpoints::DAMAGED,
+        "Unreadable bytes after the last whole checkpoint, moved aside byte for byte. \
+        Not rebuildable.",
     ),
     (
         viewed::FILE,

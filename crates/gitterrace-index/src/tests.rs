@@ -260,6 +260,11 @@ fn cache_folder_holds_the_documented_files() -> io::Result<()> {
     crate::store::claim(idx.dir(), std::path::Path::new("/repos/a/.git"))?;
     idx.save_state(crate::StateFile::Chain, 1, b"x")?;
     idx.checkpoint_add_report(&gitterrace_git::Snapshot::default(), "abc", false, "", 1 << 20, 1)?;
+    // Damage after the checkpoint: the next one moves it aside to checkpoints.damaged.
+    let mut log = std::fs::OpenOptions::new().append(true).open(idx.dir().join("checkpoints"))?;
+    std::io::Write::write_all(&mut log, &[0xAB; 24])?;
+    drop(log);
+    idx.checkpoint_add_report(&gitterrace_git::Snapshot::default(), "def", false, "", 1 << 20, 2)?;
     idx.viewed_set(&[("a".to_owned(), "h".to_owned())], true, 1)?;
     let one = crate::StoredFinding {
         id: String::new(),

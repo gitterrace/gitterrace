@@ -177,6 +177,7 @@ All notable changes are listed here. The format follows
 - deps: move pin-project-lite off the yanked 0.2.17
 - web: keep the Find in diff field inside its label
 - deps: move calamine to 0.39 and catch any preview parser's panic
+- index: keep every checkpoint before a damaged tail and move the damage aside
 
 ### Performance
 

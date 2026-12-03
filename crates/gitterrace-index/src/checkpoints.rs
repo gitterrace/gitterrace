@@ -22,6 +22,13 @@ use crate::{Index, cache};
 pub use self::report::AddReport;
 
 pub(crate) const FILE: &str = "checkpoints";
+/// The bytes after the last whole frame when they are damage, not a torn tail: moved here
+/// byte for byte before the log is rewritten without them, so no write drops what this build
+/// cannot read. A user file, kept through a cache reset like the log.
+pub(crate) const DAMAGED: &str = "checkpoints.damaged";
+/// Most damaged bytes moved aside in one go. A longer tail is no crash's leftover but a planted
+/// or foreign file: the write refuses and reads none of it. Not configurable for that reason.
+const MAX_DAMAGED: u64 = 64 << 20;
 
 const MAGIC: &[u8; 4] = b"GTC1";
 const FIXED: u64 = 20;
@@ -439,12 +446,7 @@ impl Index {
             Some(mut f) => {
                 let found = scan(&mut f)?;
                 if found.damaged {
-                    // A rewrite would drop what this build cannot read. That is the user's
-                    // call, not ours.
-                    return Err(crate::store::refuse_unreadable(
-                        FILE,
-                        "the checkpoints file holds data this build cannot read",
-                    ));
+                    self.quarantine_tail(&mut f, found.valid, found.frames.is_empty())?;
                 }
                 (Some((f, found.frames)), found.valid)
             }
@@ -485,6 +487,45 @@ impl Index {
         let (bytes, dropped) = trimmed(f, all, (meta, blobs), cap_bytes, budgets.headers)?;
         cache::write_atomic(self.dir(), FILE, &bytes)?;
         Ok(AddReport { id, is_new: true, dropped, copies_omitted })
+    }
+
+    /// Moves the damaged bytes after the last whole frame at `valid` to [`DAMAGED`], so the
+    /// write that follows rewrites the log from its whole frames and drops nothing. Refuses,
+    /// leaving both files as they are, when no frame before the damage reads (the log is not
+    /// ours to rewrite), when the tail is past `MAX_DAMAGED`, or when `DAMAGED` already holds
+    /// other bytes. The same bytes there are a move a crash cut short, and the write goes on.
+    fn quarantine_tail(
+        &self,
+        f: &mut std::fs::File,
+        valid: u64,
+        none_read: bool,
+    ) -> io::Result<()> {
+        let refuse = |why: &str| {
+            crate::store::refuse_unreadable(
+                FILE,
+                format_args!("the checkpoints file holds data this build cannot read ({why})"),
+            )
+        };
+        if none_read {
+            return Err(refuse("no checkpoint before it reads"));
+        }
+        let len = f.metadata()?.len().saturating_sub(valid);
+        if len > MAX_DAMAGED {
+            return Err(refuse("too much to move aside"));
+        }
+        f.seek(SeekFrom::Start(valid))?;
+        let mut tail = vec![0; usize::try_from(len).map_err(io::Error::other)?];
+        f.read_exact(&mut tail)?;
+        match cache::read(self.dir(), DAMAGED)? {
+            Some(kept) if kept == tail => {}
+            Some(_) => return Err(refuse("checkpoints.damaged already holds other bytes")),
+            None => cache::write_atomic(self.dir(), DAMAGED, &tail)?,
+        }
+        crate::warn(format_args!(
+            "{FILE}: {len} damaged bytes after the last whole checkpoint moved to {DAMAGED}, \
+             every checkpoint before them kept"
+        ));
+        Ok(())
     }
 
     /// The checkpoints, newest first. A missing or empty log lists nothing.

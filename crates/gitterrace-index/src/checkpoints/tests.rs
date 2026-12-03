@@ -189,16 +189,84 @@ fn a_log_with_too_many_frames_lists_only_the_cap() -> io::Result<()> {
     Ok(())
 }
 
+/// A damaged first frame: no checkpoint before the damage reads, so the log is not ours to
+/// rewrite. The write refuses and both files stay as they were.
 #[test]
-fn a_write_refuses_a_log_it_cannot_read_and_leaves_it_alone() -> io::Result<()> {
+fn a_damaged_first_frame_still_refuses_and_leaves_the_log_alone() -> io::Result<()> {
     let (_t, idx) = open()?;
-    let mut bytes = frame(Vec::new(), &[])?;
-    bytes.extend_from_slice(&fixed_claiming(u64::MAX));
+    let bytes = fixed_claiming(u64::MAX);
     let path = planted(&idx, &bytes)?;
     let err = add(&idx, &[snap("a", "1\n")], "h", false, "", 1 << 20, 2).unwrap_err();
     assert_eq!(err.kind(), io::ErrorKind::InvalidData);
     assert_eq!(std::fs::read(&path)?, bytes, "the user's bytes are not rewritten");
-    assert_eq!(idx.checkpoint_list()?.items.len(), 1, "the readable frame still lists");
+    assert!(!idx.dir().join(super::DAMAGED).exists(), "nothing moved aside");
+    Ok(())
+}
+
+/// Damage after good frames: every whole checkpoint before it is kept through an add, a list
+/// and a restore, and the damaged bytes move aside byte for byte, not dropped.
+#[test]
+fn a_damaged_tail_after_good_frames_moves_aside_and_every_checkpoint_stays() -> io::Result<()> {
+    let (_t, idx) = open()?;
+    let (one, _) = add(&idx, &[snap("a", "first\n")], "h", false, "one", 1 << 20, 1)?;
+    let (two, _) = add(&idx, &[snap("b", "second\n")], "h", false, "two", 1 << 20, 2)?;
+    let path = idx.dir().join(FILE);
+    let good = std::fs::read(&path)?;
+    // A header that fails its checksum: damage, not a write cut short.
+    let mut tail = fixed_claiming(0);
+    tail[8] ^= 0xFF;
+    tail.extend_from_slice(b"rest of a frame this build cannot read");
+    std::fs::write(&path, [good.as_slice(), &tail].concat())?;
+    let (three, new) = add(&idx, &[snap("c", "third\n")], "h", false, "three", 1 << 20, 3)?;
+    assert!(new);
+    let kept = std::fs::read(idx.dir().join(super::DAMAGED))?;
+    assert_eq!(kept, tail, "the damaged bytes are kept byte for byte");
+    let ids: Vec<String> = idx.checkpoint_list()?.items.into_iter().map(|i| i.id).collect();
+    assert_eq!(ids, [three.clone(), two.clone(), one.clone()]);
+    for (id, path, text) in
+        [(&one, "a", "first\n"), (&two, "b", "second\n"), (&three, "c", "third\n")]
+    {
+        let files = files_of(&idx, id)?.expect("listed checkpoint restores");
+        assert_eq!(files[0].path, path);
+        assert_eq!(files[0].text.as_deref(), Some(text.as_bytes()), "{id}");
+    }
+    Ok(())
+}
+
+/// A move a crash cut short left the same bytes aside: the next write goes on. Other bytes
+/// there are another damage's, and the write refuses rather than overwrite them.
+#[test]
+fn a_second_damage_never_overwrites_the_bytes_already_moved_aside() -> io::Result<()> {
+    let (_t, idx) = open()?;
+    add(&idx, &[snap("a", "first\n")], "h", false, "", 1 << 20, 1)?;
+    let path = idx.dir().join(FILE);
+    let good = std::fs::read(&path)?;
+    let aside = idx.dir().join(super::DAMAGED);
+    std::fs::write(&path, [good.as_slice(), &[0xAB; 24]].concat())?;
+    std::fs::write(&aside, [0xAB; 24])?;
+    add(&idx, &[snap("b", "2\n")], "h", false, "", 1 << 20, 2)?;
+    let now = std::fs::read(&path)?;
+    std::fs::write(&path, [now.as_slice(), &[0xCD; 24]].concat())?;
+    let err = add(&idx, &[snap("c", "3\n")], "h", false, "", 1 << 20, 3).unwrap_err();
+    assert_eq!(err.kind(), io::ErrorKind::InvalidData);
+    assert_eq!(std::fs::read(&aside)?, [0xAB; 24], "the first damage is kept");
+    assert_eq!(idx.checkpoint_list()?.items.len(), 2, "the readable frames still list");
+    Ok(())
+}
+
+/// A frame cut short by a crash is a torn tail, not damage: the next write drops it without
+/// moving anything aside.
+#[test]
+fn a_torn_tail_is_dropped_without_moving_anything_aside() -> io::Result<()> {
+    let (_t, idx) = open()?;
+    add(&idx, &[snap("a", "first\n")], "h", false, "", 1 << 20, 1)?;
+    let path = idx.dir().join(FILE);
+    let good = std::fs::read(&path)?;
+    let torn = &fixed_claiming(1 << 10)[..];
+    std::fs::write(&path, [good.as_slice(), torn].concat())?;
+    add(&idx, &[snap("b", "2\n")], "h", false, "", 1 << 20, 2)?;
+    assert!(!idx.dir().join(super::DAMAGED).exists());
+    assert_eq!(idx.checkpoint_list()?.items.len(), 2);
     Ok(())
 }
 

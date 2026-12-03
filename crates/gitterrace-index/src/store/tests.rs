@@ -460,7 +460,9 @@ fn a_wipe_spares_checkpoints_viewed_and_findings() -> io::Result<()> {
     fs::write(dir.join("seg-1-0.gts"), "stray")?;
     super::wipe(&dir)?;
     let mut want: Vec<String> =
-        ["checkpoints", "findings", "lock", "viewed", "VERSION"].map(String::from).to_vec();
+        ["checkpoints", "checkpoints.damaged", "findings", "lock", "viewed", "VERSION"]
+            .map(String::from)
+            .to_vec();
     want.sort();
     assert_eq!(names(&dir)?, want);
     for (i, name) in super::USER_FILES.iter().enumerate() {

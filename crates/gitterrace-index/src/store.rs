@@ -35,8 +35,12 @@ pub(crate) const OWNER_FILE: &str = "owner";
 /// A reset of any kind (a format change, an unreadable manifest, a hash collision, a rebuild)
 /// spares them: only the index is disposable. Listed by name here and in `CACHE_FILES`; a test
 /// checks both lists agree.
-pub const USER_FILES: [&str; 3] =
-    [crate::checkpoints::FILE, crate::viewed::FILE, crate::findings::FILE];
+pub const USER_FILES: [&str; 4] = [
+    crate::checkpoints::FILE,
+    crate::checkpoints::DAMAGED,
+    crate::viewed::FILE,
+    crate::findings::FILE,
+];
 
 /// Fails when `dir` exists but this process cannot write it: the lock file opens for append.
 pub(crate) fn writable(dir: &Path) -> io::Result<()> {
