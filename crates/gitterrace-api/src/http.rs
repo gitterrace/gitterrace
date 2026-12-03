@@ -88,11 +88,11 @@ async fn etag(
     req: Request<axum::body::Body>,
     next: Next,
 ) -> Response {
-    // The working tree, checkpoints and marks change with no ref moving: a tag would answer 304
-    // to a stale copy.
+    // The working tree, checkpoints, marks and findings change with no ref moving: a tag would
+    // answer 304 to a stale copy. An endpoint that reads any of them belongs here.
     if matches!(
         req.uri().path(),
-        "/worktree" | "/checkpoints" | "/viewed" | "/findings" | "/review_plan"
+        "/worktree" | "/checkpoints" | "/viewed" | "/findings" | "/review_plan" | "/work_state"
     ) {
         return next.run(req).await;
     }
@@ -370,4 +370,94 @@ pub(crate) async fn insight(
 ) -> Reply<InsightResponse> {
     let InsightQuery { rev, params } = q;
     blocking(&s, move |s| s.insight(&name, rev.as_deref(), &params)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::body::Body;
+    use axum::http::{HeaderValue, Request, StatusCode, header};
+    use gitterrace_types::api::NewFinding;
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    use crate::tests::fixture;
+    use crate::{ApiState, ENDPOINTS, router};
+
+    /// The status, the tag and the body of one request, sent with `tag` as `If-None-Match`.
+    async fn fetch(
+        state: &ApiState,
+        uri: &str,
+        tag: Option<&HeaderValue>,
+    ) -> (StatusCode, Option<HeaderValue>, Vec<u8>) {
+        let mut req = Request::get(uri);
+        if let Some(t) = tag {
+            req = req.header(header::IF_NONE_MATCH, t.clone());
+        }
+        let res = router(state.clone())
+            .oneshot(req.body(Body::empty()).expect("req"))
+            .await
+            .expect("res");
+        let (status, tag) = (res.status(), res.headers().get(header::ETAG).cloned());
+        let body = res.into_body().collect().await.expect("body").to_bytes().to_vec();
+        (status, tag, body)
+    }
+
+    /// Guard class: a 304 is only ever answered for a body that did not change. Every
+    /// registered endpoint is read, then this machine's state changes with no ref moving (an
+    /// edited file, a checkpoint, a finding, a viewed mark), and wherever the old tag still
+    /// gets 304 the body must read as before.
+    #[tokio::test]
+    async fn no_endpoint_answers_304_after_local_state_changed_its_body() {
+        let (d, s) = fixture();
+        let uris: Vec<String> = ENDPOINTS
+            .iter()
+            .map(|e| {
+                let path = e.path.replace("{id}", "HEAD").replace("{name}", "totals");
+                let query: Vec<String> = e
+                    .params
+                    .iter()
+                    .filter(|p| p.required)
+                    .map(|p| {
+                        format!("{}={}", p.name, if p.name == "base" { "HEAD" } else { "a.txt" })
+                    })
+                    .collect();
+                if query.is_empty() { path } else { format!("{path}?{}", query.join("&")) }
+            })
+            .collect();
+        let mut before = Vec::new();
+        for uri in &uris {
+            before.push(fetch(&s, uri, None).await);
+        }
+
+        std::fs::write(d.path().join("a.txt"), "edited\n").expect("write");
+        s.checkpoint_create("start", false).expect("checkpoint");
+        let new = NewFinding {
+            kind: "file".into(),
+            lines: None,
+            note: "check a".into(),
+            path: Some("a.txt".into()),
+            query: None,
+            rev: "HEAD".into(),
+            sha: None,
+        };
+        s.finding_add(&new).expect("finding");
+        s.viewed_set(&[("a.txt".to_owned(), "patch".to_owned())], true).expect("viewed");
+
+        let (mut kept, mut changed) = (0, Vec::new());
+        for (uri, (_, tag, old)) in uris.iter().zip(&before) {
+            let (_, _, fresh) = fetch(&s, uri, None).await;
+            if fresh != *old {
+                changed.push(uri.as_str());
+            }
+            let (status, _, _) = fetch(&s, uri, tag.as_ref()).await;
+            if status == StatusCode::NOT_MODIFIED {
+                kept += 1;
+                assert!(fresh == *old, "{uri} answers 304 to a body that changed");
+            }
+        }
+        assert!(kept > 0, "no endpoint answered 304, so nothing was checked");
+        for uri in ["/worktree", "/checkpoints", "/findings", "/viewed", "/work_state"] {
+            assert!(changed.contains(&uri), "{uri} did not change: {changed:?}");
+        }
+    }
 }
