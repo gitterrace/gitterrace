@@ -87,6 +87,9 @@ pub(crate) struct Env {
     /// MiB of raw file bytes in memory at once, `limits.raw_concurrent_mb`: a `/raw` request
     /// holds its share until the body is sent.
     pub(crate) raw_budget: Slots,
+    /// Woken after each reload that changed a setting, once every cap is resized: a request
+    /// waiting on a value it read from the settings reads it again.
+    pub(crate) reloaded: Arc<Notify>,
     /// The worker budget of the index builds, from the machine's load.
     sched: Arc<sched::Scheduler>,
 }
@@ -149,6 +152,7 @@ impl Env {
             home_streams: Slots::new(live_streams),
             related: crate::related::Peers::default(),
             raw_budget: Slots::new(raw),
+            reloaded: Arc::default(),
             sched: sched::Scheduler::system(),
         }
     }
@@ -293,6 +297,7 @@ impl Env {
         self.jobs.resize(job_slots(&new));
         self.home_streams.resize(new.server.live_streams);
         self.raw_budget.resize(raw_slots(&new));
+        self.reloaded.notify_waiters();
         for app in self.apps() {
             app.reconfigure(&new);
         }

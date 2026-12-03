@@ -1,9 +1,89 @@
 //! Each `[limits]` and `[server]` knob that the web layer reads changes what a page shows.
 
+use std::{sync::Arc, time::Duration};
+
+use axum::{body::Body, http::Request, response::Response};
 use gitterrace_config::Config;
 use gitterrace_testkit::{Fixture, page as get};
+use tower::ServiceExt;
 
+use crate::app::App;
 use crate::wiring_tests::{repo, router, with};
+
+/// A raw request sent while the whole raw budget is held, and what a reload to `raw_mb` and
+/// `budget` makes of it once the budget is free again: the response with its body unread, so
+/// its share is still held.
+async fn raw_request_waiting_across_a_reload(
+    a: &Arc<App>,
+    uri: &'static str,
+    raw_mb: u64,
+    budget: u64,
+) -> Response {
+    let all = u32::try_from(a.cfg().limits.raw_concurrent_mb).expect("budget");
+    let held = a.env.raw_budget.take_many(all).await.expect("the whole budget");
+    let r = crate::routes::router(Arc::clone(a));
+    let req = Request::get(uri).body(Body::empty()).expect("req");
+    let call = tokio::spawn(async move { r.oneshot(req).await.expect("response") });
+    gitterrace_testkit::wait::pause(Duration::from_millis(100)).await;
+    assert!(!call.is_finished(), "{uri}: waits for its share");
+    a.env.apply(with(|c| {
+        c.limits.raw_mb = raw_mb;
+        c.limits.raw_concurrent_mb = budget;
+    }));
+    drop(held);
+    let res = tokio::time::timeout(Duration::from_secs(5), call)
+        .await
+        .unwrap_or_else(|_| panic!("{uri}: still waiting for a share the new budget never holds"))
+        .expect("task");
+    assert_eq!(res.status(), 200, "{uri}");
+    res
+}
+
+/// Guard class: a request waiting on a cap sized from the settings is served under the settings
+/// in force when it is granted. A budget cut below the share a waiting raw request asked for
+/// must not leave it waiting forever.
+#[tokio::test]
+async fn a_raw_request_waiting_for_its_share_survives_a_budget_cut() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let p = repo(dir.path(), "r");
+    std::fs::write(p.join("w.txt"), "w".repeat(4096)).expect("write");
+    for uri in ["/raw/HEAD/mid.txt", "/worktree/raw/w.txt"] {
+        let a = crate::wiring_tests::app(
+            &p,
+            with(|c| {
+                c.limits.raw_mb = 4;
+                c.limits.raw_concurrent_mb = 4;
+            }),
+        );
+        let res = raw_request_waiting_across_a_reload(&a, uri, 1, 2).await;
+        assert_eq!(a.env.raw_budget.available_permits(), 1, "{uri}: one of the two MiB is held");
+        drop(res);
+        assert_eq!(a.env.raw_budget.available_permits(), 2, "{uri}: the cut budget is whole");
+    }
+}
+
+/// Guard class: the share a raw read holds and the cap on what it reads come from one reading
+/// of the settings. A request that asked for 1 MiB and is granted after `raw_mb` rose to 4
+/// reads up to 4 MiB, so it holds 4.
+#[tokio::test]
+async fn a_raw_read_holds_the_share_of_the_limit_it_reads_under() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let p = repo(dir.path(), "r");
+    std::fs::write(p.join("w.txt"), "w".repeat(4096)).expect("write");
+    for uri in ["/raw/HEAD/mid.txt", "/worktree/raw/w.txt"] {
+        let a = crate::wiring_tests::app(
+            &p,
+            with(|c| {
+                c.limits.raw_mb = 1;
+                c.limits.raw_concurrent_mb = 8;
+            }),
+        );
+        let res = raw_request_waiting_across_a_reload(&a, uri, 4, 8).await;
+        assert_eq!(a.env.raw_budget.available_permits(), 4, "{uri}: 4 of 8 MiB are held");
+        drop(res);
+        assert_eq!(a.env.raw_budget.available_permits(), 8, "{uri}: every share comes back");
+    }
+}
 
 #[tokio::test]
 async fn limits_search_file_lines_caps_lines_per_file() {

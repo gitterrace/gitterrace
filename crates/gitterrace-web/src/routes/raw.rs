@@ -1,5 +1,7 @@
 //! The `/raw` route: blob bytes with an `ETag`, refused above `limits.raw_mb`.
 
+use std::sync::Arc;
+
 use axum::{
     body::Body,
     extract::{Path, State},
@@ -41,8 +43,7 @@ pub(super) async fn raw(
     Path((rev, path)): Path<(String, String)>,
 ) -> Result<Response> {
     let name = path.trim_matches('/').to_owned();
-    let limit = app.cfg().limits.raw_mb;
-    let permit = raw_permit(&app).await?;
+    let (permit, limit) = raw_share(&app).await?;
     // Moved into the read and handed back with its result: a request dropped mid-read (client
     // gone, timeout) frees the share only once the read has exited and its bytes are freed.
     let loaded = blocking(&app, move |a| {
@@ -90,15 +91,30 @@ pub(super) async fn raw(
 /// held until the body is sent: gix inflates whole objects and a working tree file is read
 /// whole, so the budget bounds the bytes in memory, not the bytes on the wire. `/raw` and
 /// `/worktree/raw` both take it here.
-async fn raw_permit(app: &crate::app::App) -> Result<Slot> {
-    let (limit, budget) = (app.cfg().limits.raw_mb, app.cfg().limits.raw_concurrent_mb);
-    Ok(app
-        .env
-        .raw_budget
+///
+/// Returns the share with the `limits.raw_mb` it was sized for. The read is capped by that
+/// value and no other, so a reload can never let a read hold more bytes than its share. A
+/// reload while the request waits sizes the share again: a share sized for the old settings
+/// may be more than the new budget ever holds, and its request would wait forever.
+async fn raw_share(app: &crate::app::App) -> Result<(Slot, u64)> {
+    loop {
+        // Listening starts before the settings are read, so no reload falls between the two.
+        let reloaded = app.env.reloaded.notified();
+        let cfg = app.cfg();
+        let (limit, budget) = (cfg.limits.raw_mb, cfg.limits.raw_concurrent_mb);
         // Never more than the whole budget, so a budget below raw_mb serves one at a time.
-        .take_many(u32::try_from(limit.min(budget)).unwrap_or(1))
-        .await
-        .map_err(|_| std::io::Error::other("raw budget closed"))?)
+        let share = u32::try_from(limit.min(budget)).unwrap_or(1);
+        tokio::select! {
+            slot = app.env.raw_budget.take_many(share) => {
+                let slot = slot.map_err(|_| std::io::Error::other("raw budget closed"))?;
+                // Granted across a reload: the share is sized for other settings than these.
+                if Arc::ptr_eq(&cfg, &app.cfg()) {
+                    return Ok((slot, limit));
+                }
+            }
+            () = reloaded => {}
+        }
+    }
 }
 
 /// A body of `bytes` that keeps `permit` until the bytes are handed on, or the client leaves.
@@ -163,8 +179,8 @@ fn media_response(path: &str, bytes: impl Into<Body>, tag: Option<&str>) -> Resp
 /// as not found; a public server never routes here (`public.rs`).
 pub(crate) async fn worktree_raw(State(app): Shared, Path(path): Path<String>) -> Result<Response> {
     let name = path.trim_matches('/').to_owned();
-    let permit = raw_permit(&app).await?;
-    let limit = app.cfg().limits.raw_mb << 20;
+    let (permit, limit_mb) = raw_share(&app).await?;
+    let limit = limit_mb << 20;
     // The share rides in the read, as in `raw`.
     let read = blocking(&app, move |a| {
         Ok((gitterrace_git::worktree_bytes(&a.repo, &name, limit)?, permit))
