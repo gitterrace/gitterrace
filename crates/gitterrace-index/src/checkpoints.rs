@@ -8,6 +8,7 @@
 //! Not rebuildable: this is the user's data. It lives beside the index and, like it, is only ever
 //! written through `cache`, so it cannot leave `.git/gitterrace/`.
 
+mod cap;
 mod report;
 
 use std::io::{self, Read, Seek, SeekFrom};
@@ -15,6 +16,7 @@ use std::io::{self, Read, Seek, SeekFrom};
 use gitterrace_git::{SnapFile, Snapshot, content_id};
 use serde::{Deserialize, Serialize};
 
+use self::cap::{fit, trimmed};
 use self::report::{Budgets, is_zero};
 use crate::seg::bounds::{u32_at, u64_at};
 use crate::{Index, cache};
@@ -275,18 +277,6 @@ fn held(meta: &Meta) -> u64 {
     meta.files.iter().filter_map(|f| f.copy.as_ref()).fold(0, |n, c| n.saturating_add(c.len))
 }
 
-/// How many of the oldest frames, with headers of `sizes` bytes, go so the rest are within
-/// `MAX_HEADERS`. The newest never goes.
-fn oldest_to_drop(sizes: &[u64], budget: u64) -> usize {
-    let mut headers: u64 = sizes.iter().sum();
-    let mut drop = 0;
-    while headers > budget && drop + 1 < sizes.len() {
-        headers -= sizes[drop];
-        drop += 1;
-    }
-    drop
-}
-
 fn hdr_of(frame: &[u8]) -> u64 {
     u64::from(u32_at(frame, 4))
 }
@@ -345,70 +335,6 @@ fn build(
         dropped: 0,
     };
     Ok((meta, blobs))
-}
-
-/// Drops copies, oldest checkpoint first, until `frames` hold at most `cap` bytes, and whole
-/// checkpoints past `MAX_CHECKPOINTS`. Returns the frames as bytes in order. A dropped copy
-/// keeps its path and hash, so a later diff still says the file changed.
-fn trimmed(
-    f: &mut std::fs::File,
-    mut frames: Vec<Frame>,
-    newest: (Meta, Vec<u8>),
-    cap: u64,
-    budget: u64,
-) -> io::Result<(Vec<u8>, usize)> {
-    let excess = (frames.len() + 1).saturating_sub(MAX_CHECKPOINTS);
-    frames.drain(..excess);
-    let carried = frames.last().map_or(0, |x| x.meta.dropped);
-    let mut total = held(&newest.0) + frames.iter().map(|x| held(&x.meta)).sum::<u64>();
-    let mut stripped = vec![false; frames.len()];
-    for (i, fr) in frames.iter().enumerate() {
-        if total <= cap {
-            break;
-        }
-        total -= held(&fr.meta);
-        stripped[i] = true;
-    }
-    let mut encoded = Vec::with_capacity(frames.len() + 1);
-    for (fr, strip) in frames.iter().zip(&stripped) {
-        if *strip {
-            let (m, none) = bare(fr.meta.clone());
-            encoded.push(encode(&m, &none)?);
-        } else {
-            let (m, blobs) = repack(f, fr)?;
-            encoded.push(encode(&m, &blobs)?);
-        }
-    }
-    let mut fitted = if total > cap { bare(newest.0) } else { newest };
-    // The oldest checkpoints go whole until the headers read back. The newest stays and
-    // records how many went, so the loss is listed. Its header grows with that count.
-    let sizes: Vec<u64> = encoded.iter().map(|b| hdr_of(b)).collect();
-    let mut drop = 0;
-    let last = loop {
-        fitted.0.dropped = carried.saturating_add(u32::try_from(drop).unwrap_or(u32::MAX));
-        let last = encode(&fitted.0, &fitted.1)?;
-        let mut all = sizes.clone();
-        all.push(hdr_of(&last));
-        let need = oldest_to_drop(&all, budget);
-        if need <= drop {
-            break last;
-        }
-        drop = need;
-    };
-    encoded.push(last);
-    Ok((encoded.drain(drop..).flatten().collect(), drop))
-}
-
-/// `frame` without its copies: every path and hash stays.
-fn bare(mut meta: Meta) -> (Meta, Vec<u8>) {
-    meta.files.iter_mut().for_each(|x| x.copy = None);
-    (meta, Vec::new())
-}
-
-/// The frame as bytes, without its copies when they pass `cap`.
-fn fit(frame: (Meta, Vec<u8>), cap: u64) -> io::Result<Vec<u8>> {
-    let (meta, blobs) = if held(&frame.0) > cap { bare(frame.0) } else { frame };
-    encode(&meta, &blobs)
 }
 
 impl Index {

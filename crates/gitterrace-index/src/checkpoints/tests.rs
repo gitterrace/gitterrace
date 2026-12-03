@@ -460,10 +460,14 @@ fn an_incompressible_copy_at_the_size_limit_reads_back() -> io::Result<()> {
 #[test]
 fn the_cumulative_header_bound_is_met_exactly_at_the_limit() {
     let half = super::MAX_HEADERS / 2;
-    assert_eq!(super::oldest_to_drop(&[half, half], super::MAX_HEADERS), 0);
-    assert_eq!(super::oldest_to_drop(&[half, half + 1], super::MAX_HEADERS), 1);
-    assert_eq!(super::oldest_to_drop(&[1, half, half], super::MAX_HEADERS), 1);
-    assert_eq!(super::oldest_to_drop(&[super::MAX_HEADERS + 1], super::MAX_HEADERS), 0, "newest");
+    assert_eq!(super::cap::oldest_to_drop(&[half, half], super::MAX_HEADERS), 0);
+    assert_eq!(super::cap::oldest_to_drop(&[half, half + 1], super::MAX_HEADERS), 1);
+    assert_eq!(super::cap::oldest_to_drop(&[1, half, half], super::MAX_HEADERS), 1);
+    assert_eq!(
+        super::cap::oldest_to_drop(&[super::MAX_HEADERS + 1], super::MAX_HEADERS),
+        0,
+        "newest"
+    );
 }
 
 /// A meta whose header is exactly `n` bytes: one path pads it.

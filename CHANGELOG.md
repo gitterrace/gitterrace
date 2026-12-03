@@ -62,6 +62,7 @@ All notable changes are listed here. The format follows
 - index: one little-endian u32 and u64 reader for the segment, checkpoint and
   findings files
 - index: share the write lock and the refuse wording across the user files
+- index: move the checkpoint cap and trim into their own module
 
 ### Fixed
 
