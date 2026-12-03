@@ -181,6 +181,7 @@ All notable changes are listed here. The format follows
 - index: keep every checkpoint before a damaged tail and move the damage aside
 - web: keep the viewed-mark queue from waiting on itself
 - index: report the copies a checkpoint left out when saving the same state
+- api: resolve MCP permalinks and resources per clone of one repository
 
 ### Performance
 
@@ -195,6 +196,8 @@ All notable changes are listed here. The format follows
   default of 3
 - an actions.toml action with key = "r" now fails to load, because r is reserved
   for Add to review; give that action another key
+- a bare gitterrace://<id> overview URI is now refused when several clones share
+  that id; name the clone in the URI
 
 ## [0.2.2] - 2026-11-26
 

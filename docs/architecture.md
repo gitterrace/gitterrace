@@ -58,7 +58,9 @@ keys lives in `gitterrace_config::naming`.
   the `gitterrace://` resources parse with the strict `Link` of
   `gitterrace-actions`, look the repository id up in the scope fixed at
   start and read through `blob`, so the caps and the refusals of `read_file`
-  apply. Payload v1 is unchanged.
+  apply. Clones in scope share an id: a link reads from the first one holding
+  its commit, and an overview or basket resource names its clone (`#<name>`)
+  instead of answering from whichever comes first. Payload v1 is unchanged.
 - **Browsing never waits on the cache.** Only insights pages show "Indexing
   history" while the index builds. The overview shows no progress.
 - **The index builds in a child process.** The server starts its own executable

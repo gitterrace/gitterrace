@@ -93,6 +93,14 @@ resource, `gitterrace://<repo-id>/<sha>/<path>`, for a client that attaches
 context. `resources/list` holds one overview and one findings entry per
 repository in scope.
 
+Clones of one repository share its id. A link is read from the first clone
+in scope that holds its commit (pass `repo` to pick one yourself), so a
+commit that exists in one clone only still resolves. The overview and the
+basket differ per clone, so with several in scope each is listed with its
+name, `gitterrace://<repo-id>#<name>` and
+`gitterrace://<repo-id>/findings#<name>`, and the URI without a name is
+refused.
+
 ## Continue unfinished work
 
 `work_state` (HTTP twin `GET /api/v1/work_state`) answers "where did I stop"

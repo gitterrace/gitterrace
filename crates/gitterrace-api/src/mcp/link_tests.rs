@@ -132,3 +132,87 @@ async fn a_public_server_lists_no_basket_resource_and_refuses_to_read_one() {
     let basket = format!("gitterrace://{id}/findings");
     assert!(s.resource_read(&basket).await.is_err(), "the basket is local only");
 }
+
+/// `alpha` and `copy`, a clone of it with one commit of its own: one repository id, two heads.
+/// Returns the id and that commit.
+fn cloned() -> (tempfile::TempDir, McpServer, String, String) {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let a = fixture(dir.path(), "alpha", "feat: alpha one");
+    git(dir.path(), &["clone", "-q", "alpha", "copy"]);
+    let c = dir.path().join("copy");
+    std::fs::write(c.join("b.txt"), "only here\n").expect("write");
+    git(&c, &["add", "."]);
+    git(&c, &["commit", "-q", "-m", "feat: only in the copy"]);
+    let open = |p: &std::path::Path| gitterrace_git::Repo::discover(p).expect("repo");
+    let id = open(&a).id().expect("id");
+    assert_eq!(open(&c).id().as_deref(), Some(id.as_str()), "clones share the id");
+    let sha = open(&c).resolve("HEAD").expect("head");
+    let cfg: Config = parse("").expect("parse").config;
+    let list = vec![entry("alpha", a), entry("copy", c)];
+    (dir, McpServer::over("test scope", list).with_config(&cfg), id, sha)
+}
+
+fn resource_text(got: &rmcp::model::ReadResourceResult) -> &str {
+    let rmcp::model::ResourceContents::TextResourceContents { text, .. } = &got.contents[0] else {
+        panic!("a text resource");
+    };
+    text
+}
+
+#[tokio::test]
+async fn a_commit_only_a_later_clone_holds_is_read_from_that_clone() {
+    let (_d, s, id, sha) = cloned();
+    let link = format!("gitterrace://{id}/{sha}/b.txt");
+    let res = resolve(&s, &link, None, None).await;
+    assert_ne!(res.is_error, Some(true), "{}", text(&res));
+    let v: serde_json::Value = serde_json::from_str(&text(&res)).expect("json");
+    assert_eq!(v["text"], "only here");
+    assert_eq!(v["commit"], sha.as_str());
+    let got = s.resource_read(&link).await.expect("read");
+    assert_eq!(resource_text(&got), "only here");
+    // Naming the clone without the commit is the caller's choice: it answers for itself.
+    let res = resolve(&s, &link, Some("alpha"), None).await;
+    assert_eq!(res.is_error, Some(true), "{}", text(&res));
+}
+
+#[tokio::test]
+async fn clones_of_one_repository_list_and_read_their_own_overview_and_basket() {
+    let (_d, s, id, sha) = cloned();
+    let mut uris: Vec<String> =
+        s.resource_list().await.resources.iter().map(|r| r.uri.clone()).collect();
+    uris.sort();
+    let want = [
+        format!("gitterrace://{id}#alpha"),
+        format!("gitterrace://{id}#copy"),
+        format!("gitterrace://{id}/findings#alpha"),
+        format!("gitterrace://{id}/findings#copy"),
+    ];
+    assert_eq!(uris, want, "one URI per clone, none listed twice");
+    let head = |got: &rmcp::model::ReadResourceResult| {
+        let v: serde_json::Value = serde_json::from_str(resource_text(got)).expect("json");
+        v["head"].as_str().expect("head").to_owned()
+    };
+    let copy = s.resource_read(&want[1]).await.expect("copy");
+    assert_eq!(head(&copy), sha);
+    let alpha = s.resource_read(&want[0]).await.expect("alpha");
+    assert_ne!(head(&alpha), sha, "alpha answers with its own head");
+    for uri in &want[2..] {
+        s.resource_read(uri).await.expect("basket");
+    }
+    // Without a name neither clone is guessed, and a name outside the table is refused.
+    let bare = s.resource_read(&format!("gitterrace://{id}")).await.expect_err("ambiguous");
+    assert!(bare.message.contains("alpha, copy"), "{}", bare.message);
+    assert!(s.resource_read(&format!("gitterrace://{id}/findings")).await.is_err());
+    assert!(s.resource_read(&format!("gitterrace://{id}#gamma")).await.is_err());
+}
+
+#[tokio::test]
+async fn a_clone_named_in_a_uri_must_carry_the_id() {
+    let (_d, s, link, beta) = linked("");
+    let alpha = &link["gitterrace://".len()..][..12];
+    // One clone per id: the plain URI still reads, and so does the named one.
+    assert!(s.resource_read(&format!("gitterrace://{alpha}")).await.is_ok());
+    assert!(s.resource_read(&format!("gitterrace://{alpha}#alpha")).await.is_ok());
+    let crossed = s.resource_read(&format!("gitterrace://{beta}#alpha")).await.expect_err("no");
+    assert!(crossed.message.contains("not alpha"), "{}", crossed.message);
+}
