@@ -45,17 +45,25 @@
   // The marks the server holds, then, once, the ones this browser kept for the same address: a
   // local mark whose content tag still matches the file is sent up and the local copy dropped.
   var reads = 0;
-  function load() {
+  // The server's marks into `served`. Never queues anything itself, so it can run as a task of
+  // the write queue: a task that queued more work would wait on its own chain for ever.
+  function fetchServed() {
     // Only the newest read counts: an older one that lands late holds marks from before a save.
     var mine = ++reads;
     return fetch(B + "/_viewed", { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then(function (j) {
-        if (mine !== reads) return null;
+        if (mine !== reads) return false;
         served = {};
         j.viewed.forEach(function (v) { served[v.path] = v.patch; });
-        return migrate();
-      })
+        return true;
+      });
+  }
+  // `read` is fetchServed, or a queued run of it: the migration is queued after the read
+  // settles, outside whatever task ran the read.
+  function load(read) {
+    return (read || fetchServed)()
+      .then(function (fresh) { return fresh ? migrate() : null; })
       .catch(function () { served = served || {}; note("Viewed marks could not be read."); });
   }
   function migrate() {
@@ -189,7 +197,7 @@
   window.addEventListener("storage", function (e) {
     // Also while the first read is still in flight: load() makes that older answer void.
     if (e.key !== KEY || !server()) return;
-    void enqueue(function () { return load(); }).then(decorate);
+    void load(function () { return enqueue(fetchServed); }).then(decorate);
   });
   document.addEventListener("gt:live-refreshed", start);
   // The Checkpoint bar's Mark all viewed wrote marks: read them again.

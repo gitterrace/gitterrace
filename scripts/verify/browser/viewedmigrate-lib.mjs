@@ -278,9 +278,40 @@ export function checks(env) {
     });
   }
 
+  /** Another tab rewrote this address's local marks while some are still to move: the read the
+   * storage event queues must not queue the move behind itself, or the queue waits on its own
+   * chain and no later click is ever saved. */
+  async function viewedMigrateQueueSelf() {
+    await each('queue-self', async (p, srv, w, ctx) => {
+      await seed(p);
+      // Held, so the first migration is still to come when the storage event lands.
+      await p.route('**/_viewed/all', (route) => route.abort());
+      await p.reload({ waitUntil: 'load' });
+      await p.waitForSelector('section.file input.viewed', WAIT);
+      await p.unroute('**/_viewed/all');
+      // Any page of the origin shares the storage: the overview runs no migration of its own.
+      const q = await ctx.newPage({ viewport: { width: 1200, height: 900 } });
+      await q.goto(`${srv.base}/`, { waitUntil: 'load' });
+      // The storage event reaches p: the marks to move are written again, the same marks.
+      await q.evaluate(() => {
+        const k = Object.keys(localStorage).find((x) => x.startsWith('gt-viewed:'));
+        if (k) {
+          const v = JSON.parse(localStorage.getItem(k));
+          localStorage.setItem(k, JSON.stringify(v, null, 1));
+        }
+      });
+      await q.close();
+      const box = 'section.file[data-path="b.txt"] input.viewed';
+      const saved = await clickSaving(p, box, /\/_viewed(\/all)?$/, { timeout: 8000 })
+        .then(() => true, () => false);
+      say(saved, `${w}: a click after a queued read is still saved`,
+        `${w}: the write queue waits on itself, the click is never sent`);
+    });
+  }
+
   return {
     viewedMigrateOtherTabUnmark, viewedMigrateLaterClickWins, viewedMigrateRejected,
     viewedMigrateSaved, viewedMigrateKept,
-    viewedMigrateTwoTabs,
+    viewedMigrateTwoTabs, viewedMigrateQueueSelf,
   };
 }

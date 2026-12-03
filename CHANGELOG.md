@@ -178,6 +178,7 @@ All notable changes are listed here. The format follows
 - web: keep the Find in diff field inside its label
 - deps: move calamine to 0.39 and catch any preview parser's panic
 - index: keep every checkpoint before a damaged tail and move the damage aside
+- web: keep the viewed-mark queue from waiting on itself
 
 ### Performance
 
