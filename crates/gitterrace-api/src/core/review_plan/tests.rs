@@ -52,29 +52,9 @@ fn terms_follow_the_formula_for_each_rule() {
 }
 
 fn row(path: &str, risk: u32, lines: u32) -> gitterrace_types::api::PlanFile {
-    let t = PlanTerms { churn: risk, ..PlanTerms::default() };
-    gitterrace_types::api::PlanFile {
-        additions: lines,
-        binary: false,
-        bus_factor_one: false,
-        deletions: 0,
-        generated: false,
-        has_test_sibling: false,
-        hotspot: None,
-        is_test: false,
-        kind: gitterrace_types::ChangeKind::Modified,
-        link: None,
-        lockfile: false,
-        old_path: None,
-        owners: Vec::new(),
-        path: path.to_owned(),
-        permalink: None,
-        risk: t.sum(),
-        signals: Vec::new(),
-        size_lines: lines,
-        sole_owner: false,
-        terms: t,
-    }
+    let terms = PlanTerms { churn: risk, ..PlanTerms::default() };
+    let base = super::chapters::tests::file(path, terms.sum());
+    gitterrace_types::api::PlanFile { additions: lines, size_lines: lines, terms, ..base }
 }
 
 /// Risk, then the bigger change, then the path: whatever the input order, the same output.

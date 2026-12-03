@@ -136,12 +136,13 @@ pub(super) fn chapters(files: &[PlanFile], skipped: &[PlanSkipped]) -> Vec<PlanC
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use gitterrace_types::api::{PlanTerms, SkipReason};
 
     use super::*;
 
-    fn file(path: &str, risk: u32) -> PlanFile {
+    /// A one-line modified source file with this risk: the fixture of the plan tests too.
+    pub(in crate::core::review_plan) fn file(path: &str, risk: u32) -> PlanFile {
         PlanFile {
             additions: 1,
             binary: false,
