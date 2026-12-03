@@ -93,21 +93,30 @@ pub(crate) fn wants_bytes(path: &str) -> bool {
     self::archive::kind(path).is_some() || self::sheet::is_sheet(path) || self::font::is_font(path)
 }
 
+/// Runs a third-party parser on bytes from the repository, which may be crafted: a panic in
+/// it reads as no preview, so the page shows the file's facts instead of failing. Every
+/// preview below goes through here, so the next parser advisory is a missing preview, not a
+/// lost request.
+pub(crate) fn guarded<T>(parse: impl FnOnce() -> Option<T>) -> Option<T> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(parse)).ok().flatten()
+}
+
 /// An archive's entry list. Past `limits.preview_mb` `bytes` is empty and nothing lists.
 pub(crate) fn archive_html(path: &str, bytes: &[u8]) -> Option<String> {
     use self::archive;
-    archive::list(archive::kind(path)?, bytes, archive::ENTRY_CAP).map(|l| archive::html(path, &l))
+    let kind = archive::kind(path)?;
+    guarded(|| archive::list(kind, bytes, archive::ENTRY_CAP)).map(|l| archive::html(path, &l))
 }
 
 /// A CSV or TSV under the row cap, or a workbook's first sheet, as a table. A CSV keeps its
 /// source a switch away.
 pub(crate) fn table_html(path: &str, text: Option<&str>, bytes: &[u8]) -> Option<String> {
     use self::{sheet, table};
-    let t = match (text, table::delimiter(path)) {
+    let t = guarded(|| match (text, table::delimiter(path)) {
         (Some(t), Some(d)) => table::parse(t, d, table::ROW_CAP),
         _ if sheet::is_sheet(path) => sheet::table(bytes),
         _ => None,
-    }?;
+    })?;
     Some(table::html(path, &t))
 }
 
@@ -152,5 +161,12 @@ mod tests {
     fn a_short_head_matches_nothing_and_never_panics() {
         assert_eq!(describe("x", b""), "Binary file");
         assert_eq!(describe("x", b"SQL"), "Binary file");
+    }
+
+    #[test]
+    fn a_parser_that_panics_reads_as_no_preview() {
+        let got: Option<u8> = guarded(|| panic!("crafted input"));
+        assert_eq!(got, None);
+        assert_eq!(guarded(|| Some(3)), Some(3));
     }
 }

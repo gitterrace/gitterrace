@@ -52,12 +52,12 @@ pub(crate) fn is_font(path: &str) -> bool {
 }
 
 /// The facts and sample of a font, `None` when it does not read. A panic in a parser on a
-/// crafted file is caught here, so one bad blob cannot take its request down.
+/// crafted file reads as no preview (`filetype::guarded`).
 pub(crate) fn html(path: &str, bytes: &[u8], raw_href: &str) -> Option<String> {
     if !is_font(path) {
         return None;
     }
-    let info = std::panic::catch_unwind(|| read(bytes)).ok().flatten()?;
+    let info = crate::filetype::guarded(|| read(bytes))?;
     FontMarkup {
         glyphs: crate::fmt::count(info.glyphs, "glyph", "glyphs"),
         f: &info,

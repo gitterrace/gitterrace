@@ -102,6 +102,20 @@ fn garbage_reads_nothing_and_never_panics() {
     assert!(table(b"").is_none());
 }
 
+/// Every prefix of a valid workbook is what a truncated or crafted upload looks like: the
+/// preview of each reads or shows none, without a panic and within the row cap.
+#[test]
+fn every_truncation_of_a_workbook_previews_or_not_without_a_panic() {
+    for (name, b) in [("t.xlsx", xlsx(4)), ("t.ods", ods(&row(4, 3, true)))] {
+        for n in 0..=b.len() {
+            let cut = &b[..n];
+            let read = std::panic::catch_unwind(|| first_sheet(cut, 1 << 20, 5));
+            let read = read.unwrap_or_else(|_| panic!("{name} cut at {n} panics the parser"));
+            assert!(read.is_none_or(|t| t.rows.len() <= 5), "{name} cut at {n}");
+        }
+    }
+}
+
 /// The blob page shows a committed xlsx as a table, every cell escaped.
 #[tokio::test]
 async fn an_xlsx_blob_renders_its_first_sheet() {
