@@ -191,6 +191,7 @@ All notable changes are listed here. The format follows
 - api: say when the work_state checkpoint comparison is incomplete
 - api: never answer 304 for /work_state
 - export: keep README images in a multi-repository copy
+- web: draw the overview sparkline's latest dot round
 
 ### Performance
 

@@ -238,9 +238,10 @@ pub(crate) fn path_filter(a: &App, head: &str) -> gitterrace_index::PathFilter {
 }
 
 /// A polyline over the bucket counts, scaled to the busiest bucket, over a baseline, with a dot
-/// on the latest bucket. One unit per bucket across, so CSS stretches it to the column's width;
-/// the strokes keep their width (`vector-effect`) and the dot stays round (a zero-length
-/// path with round caps).
+/// on the latest bucket. One unit per bucket across, so CSS stretches the line to the column's
+/// width; the strokes keep their width (`vector-effect`). The dot is a second SVG that is not
+/// stretched (`meet`, pinned right): a round cap or circle inside the stretched one turns into a
+/// wide ellipse past the line's end.
 fn line(counts: &[u32]) -> String {
     let max = f64::from(counts.iter().copied().max().unwrap_or(0).max(1));
     let y = |n: u32| (f64::from(n) / max).mul_add(-(SPARK_H - 6.0), SPARK_H - 3.0);
@@ -253,7 +254,9 @@ fn line(counts: &[u32]) -> String {
     format!(
         "<svg class=\"spark s1\" viewBox=\"0 0 {last} {SPARK_H}\" preserveAspectRatio=\"none\" \
          aria-hidden=\"true\"><path class=\"base\" d=\"M0 {b}H{last}\"/><polyline \
-         points=\"{}\"/><path class=\"dot\" d=\"M{last} {:.1}h0\"/></svg>",
+         points=\"{}\"/></svg><svg class=\"spark sparkdot s1\" viewBox=\"0 0 {SPARK_H} {SPARK_H}\" \
+         preserveAspectRatio=\"xMaxYMid meet\" aria-hidden=\"true\"><circle class=\"dot\" \
+         cx=\"{SPARK_H}\" cy=\"{:.1}\" r=\"2.5\"/></svg>",
         pts.join(" "),
         y(counts.last().copied().unwrap_or(0)),
         b = SPARK_H - 0.5,

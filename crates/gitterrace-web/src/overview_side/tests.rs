@@ -154,6 +154,13 @@ fn the_sparkline_spans_its_column_with_a_baseline_and_a_latest_dot() {
     assert!(!s.contains("width="), "CSS sizes it to the column: {s}");
     assert!(s.contains("preserveAspectRatio=\"none\""), "{s}");
     assert!(s.contains("class=\"base\"") && s.contains("class=\"dot\""), "{s}");
+    // Class: a mark that must stay round never sits in the stretched SVG, where
+    // `preserveAspectRatio="none"` would draw it as a wide ellipse.
+    for svg in s.split("<svg").skip(1) {
+        let stretched = svg.contains("preserveAspectRatio=\"none\"");
+        let round = svg.contains("<circle") || svg.contains("class=\"dot\"");
+        assert!(!(stretched && round), "a round mark in the stretched SVG: {s}");
+    }
 }
 
 /// The sidebar's sparkline reads the index, the repository list's reads git: over one
