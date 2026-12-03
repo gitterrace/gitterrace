@@ -175,6 +175,7 @@ All notable changes are listed here. The format follows
 - release: skip the identity self-test for a binary that is not a Mach-O
 - bench: read a child that exits mid-poll as gone, not a crash
 - deps: move pin-project-lite off the yanked 0.2.17
+- web: keep the Find in diff field inside its label
 
 ### Performance
 

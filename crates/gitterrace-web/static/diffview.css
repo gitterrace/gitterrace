@@ -53,7 +53,7 @@ body[data-diff-wrap] div.diff .ch{width:auto}
 .difftools .vh{position:absolute}
 .dt-viewed,.dt-find{display:flex;align-items:center;gap:var(--space-2)}
 .dt-find{flex:1 1 20rem;min-width:0}
-.dt-q{flex:1 1 10rem;min-width:0;max-width:32rem;display:flex}.dt-q input{flex:1}
+.dt-q{flex:1 1 10rem;min-width:0;max-width:32rem;display:flex}.dt-q input{flex:1;min-width:0}
 .dt-viewed .viewed-count{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .dt-bar{width:6rem;height:4px;appearance:none;border:0;border-radius:var(--radius);
   background:var(--line);accent-color:var(--accent);overflow:hidden}
