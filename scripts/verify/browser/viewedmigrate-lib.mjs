@@ -15,7 +15,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { serve, sh, commitAll } from '../../lib/browser-lib.mjs';
-import { clickSaving } from '../../lib/click-lib.mjs';
+import { clickSaving, keepErrors, liveState } from '../../lib/click-lib.mjs';
 
 function makeRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'gt-viewedmig-'));
@@ -83,9 +83,14 @@ export function checks(env) {
       [{ 'a.txt': h['a.txt'], 'b.txt': h['b.txt'], ...extra }]);
     return h;
   }
+  // A timeout here names its cause: the sections, whether diffs-viewed.js ran, the live swaps
+  // and the page's errors (it failed once on firefox in CI and never locally).
   const reload = async (p) => {
+    keepErrors(p);
     await p.reload({ waitUntil: 'load' });
-    await p.waitForSelector('section.file input.viewed', WAIT);
+    await p.waitForSelector('section.file input.viewed', WAIT).catch(async (e) => {
+      throw new Error(`${e.message.split('\n')[0]} after a reload, page ${await liveState(p)}`);
+    });
   };
 
   async function viewedMigrateRejected() {

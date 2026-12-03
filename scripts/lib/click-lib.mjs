@@ -65,3 +65,35 @@ export async function clickSaving(p, target, url, { timeout = 15000, check = fal
  */
 export const clickOpening = (p, target, selector, timeout = 15000) => clickThrough(p, target,
   (q, t) => q.waitForSelector(selector, { timeout: t }), `opened ${selector}`, timeout);
+
+/** Console errors and page errors per page, kept from the first liveState call on. */
+const ERRORS = new WeakMap();
+
+/**
+ * Starts keeping `p`'s console errors and uncaught page errors, for liveState to report.
+ * Call it before the step whose failure needs them, once per page.
+ */
+export function keepErrors(p) {
+  if (ERRORS.has(p)) return;
+  const seen = [];
+  ERRORS.set(p, seen);
+  p.on('console', (m) => { if (m.type() === 'error') seen.push(`console: ${m.text()}`); });
+  p.on('pageerror', (e) => seen.push(`pageerror: ${e.message}`));
+}
+
+/**
+ * What a wait on the live page needs in its failure message, so a timeout names its cause: the
+ * diff sections, whether diffs-viewed.js ran (data-diffs-viewed-ready), how many live refreshes
+ * swapped the page (counted from the first click helper or keepErrors on it) and the errors kept.
+ */
+export async function liveState(p) {
+  const page = await p.evaluate(() => ({
+    sections: document.querySelectorAll('section.file[data-path]').length,
+    boxes: document.querySelectorAll('section.file input.viewed').length,
+    viewedReady: document.documentElement.dataset.diffsViewedReady ?? 'unset',
+    url: location.pathname + location.search,
+  })).catch((e) => ({ unreadable: String(e) }));
+  const swaps = SWAPS.get(p)?.n ?? 'not counted';
+  const errors = ERRORS.get(p) ?? [];
+  return JSON.stringify({ ...page, swaps, errors: errors.slice(-5) });
+}
