@@ -63,6 +63,7 @@ All notable changes are listed here. The format follows
   findings files
 - index: share the write lock and the refuse wording across the user files
 - index: move the checkpoint cap and trim into their own module
+- git: fold the capped rename walk back into tree_changes
 
 ### Fixed
 
