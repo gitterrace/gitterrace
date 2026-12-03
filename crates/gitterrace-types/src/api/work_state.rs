@@ -28,13 +28,27 @@ pub struct WorkTree {
     pub files_total: usize,
 }
 
-/// What differs from a checkpoint.
+/// What differs from a checkpoint. `baseline_missing`, `content_gone`, `files_omitted` and
+/// `history_unreadable` each say the comparison is not the whole truth.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct WorkSince {
+    /// The checkpoint's commit is not in this repository (reset, gc, another clone), so the
+    /// files it did not list were compared with the current HEAD and changes the commits in
+    /// between made may be missed.
+    pub baseline_missing: bool,
     pub checkpoint: String,
+    /// Files whose checkpoint copy is gone (binary, too large, dropped): compared with HEAD
+    /// instead, so their counts are not against the checkpoint.
+    pub content_gone: Vec<String>,
     /// At most 200 files. `files_total` counts every one that differs.
     pub files: Vec<WorkFile>,
+    /// The scan of the working tree stopped at `limits.worktree_files`, or the checkpoint's
+    /// did: files that differ may be missing and `files_total` may be short.
+    pub files_omitted: bool,
     pub files_total: usize,
+    /// The commits between the checkpoint and HEAD could not be read (a missing or unreadable
+    /// tree), so files only they changed may be missing.
+    pub history_unreadable: bool,
 }
 
 /// One finding of the review basket, without its code.

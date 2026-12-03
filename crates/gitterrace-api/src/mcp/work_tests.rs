@@ -1,3 +1,5 @@
+use gitterrace_testkit::{Fixture, git};
+
 use super::McpServer;
 use super::tests::{call, server, text};
 use crate::ApiState;
@@ -84,4 +86,70 @@ async fn work_state_is_refused_on_a_public_server() {
     let res = public.work_state(rmcp::handler::server::wrapper::Parameters(args)).await.expect("r");
     assert_eq!(res.is_error, Some(true), "{}", text(&res));
     assert!(!text(&res).contains("secret"));
+}
+
+/// Guard class: what the comparison with a checkpoint knows it could not compare reaches the
+/// `work_state` answer, as it reaches `worktree_diff` and `review_plan`. A complete comparison
+/// raises none of the four.
+#[tokio::test]
+async fn work_state_says_when_the_checkpoint_comparison_is_incomplete() {
+    use gitterrace_git::SnapFile;
+    use rmcp::handler::server::wrapper::Parameters;
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let p = dir.path();
+    let _ = Fixture::init(p).write("a.txt", "one\n").write("b.txt", "b\n").commit("feat: first");
+    let head = git(p, &["rev-parse", "HEAD"]).trim().to_owned();
+    let state = ApiState::open(p).expect("open");
+    state.refresh_index().expect("index");
+    let s = McpServer::new(state.clone());
+    let add = |files: Vec<SnapFile>, head: &str, files_omitted: bool| {
+        let snap = gitterrace_git::Snapshot { files, files_omitted };
+        state.index.checkpoint_add_report(&snap, head, false, "", 1 << 20, 1).expect("add").id
+    };
+    let since = |id: String| {
+        let args = serde_json::from_value(serde_json::json!({ "since": id })).expect("args");
+        s.work_state(Parameters(args))
+    };
+    std::fs::write(p.join("a.txt"), "one\ntwo\n").expect("write");
+    std::fs::write(p.join("b.txt"), "b9\n").expect("write");
+
+    let whole = call(since(add(Vec::new(), &head, false)).await);
+    let paths: Vec<&str> = whole["since"]["files"]
+        .as_array()
+        .expect("files")
+        .iter()
+        .filter_map(|f| f["path"].as_str())
+        .collect();
+    assert_eq!(paths, ["a.txt", "b.txt"]);
+    for flag in ["baseline_missing", "files_omitted", "history_unreadable"] {
+        assert_eq!(whole["since"][flag], false, "{flag}");
+    }
+    assert_eq!(whole["since"]["content_gone"], serde_json::json!([]));
+
+    let lost = call(since(add(Vec::new(), &"ab".repeat(20), false)).await);
+    assert_eq!(lost["since"]["baseline_missing"], true);
+
+    let copy = |path: &str, was: &[u8], text: Option<Vec<u8>>| SnapFile {
+        path: path.to_owned(),
+        hash: gitterrace_git::content_id(was),
+        text,
+    };
+    let gone = call(since(add(vec![copy("b.txt", b"b8\n", None)], &head, false)).await);
+    assert_eq!(gone["since"]["content_gone"], serde_json::json!(["b.txt"]));
+    assert_eq!(gone["since"]["baseline_missing"], false);
+
+    let kept = copy("a.txt", b"one\n", Some(b"one\n".to_vec()));
+    let cut = call(since(add(vec![kept], &head, true)).await);
+    assert_eq!(cut["since"]["files_omitted"], true);
+
+    let prompt = crate::mcp::prompts::continue_text(&crate::mcp::prompts::ContinueArgs {
+        repo: None,
+        since: None,
+    });
+    let answered = whole["since"].as_object().expect("since");
+    for field in ["baseline_missing", "content_gone", "files_omitted", "history_unreadable"] {
+        assert!(answered.contains_key(field), "the answer holds `{field}`");
+        assert!(prompt.contains(&format!("`{field}`")), "the prompt names `{field}`");
+    }
 }

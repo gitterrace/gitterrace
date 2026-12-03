@@ -1,7 +1,7 @@
 //! Where the work stands, composed from reads that exist: the uncommitted files, what changed
 //! since a checkpoint, the review basket and the newest commits. Lists only, no diff text.
 
-use gitterrace_git::FileDiff;
+use gitterrace_git::{FileDiff, SinceDiff};
 use gitterrace_types::api::{
     FindingLines, WorkCommit, WorkFile, WorkFinding, WorkSince, WorkState, WorkTree,
 };
@@ -132,11 +132,28 @@ impl ApiState {
             },
         };
         let list = self.worktree_summary(Some(&id))?;
-        let checkpoint = list.since.map_or(id, |(resolved, _, _)| resolved);
+        let (checkpoint, found) = list
+            .since
+            .map_or_else(|| (id, SinceDiff::default()), |(resolved, _, found)| (resolved, found));
+        // Every field is named: a fact the comparison learns to report later does not compile
+        // here until it is answered or left out on purpose.
+        let SinceDiff {
+            baseline_missing,
+            files: _,
+            files_omitted,
+            gone,
+            history_unreadable,
+            unchanged: _,
+            unchanged_paths: _,
+        } = found;
         Ok(Some(WorkSince {
+            baseline_missing,
             checkpoint,
+            content_gone: gone,
             files: work_files(&list.files),
+            files_omitted,
             files_total: list.files.len(),
+            history_unreadable,
         }))
     }
 }

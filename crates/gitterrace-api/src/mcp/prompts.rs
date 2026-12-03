@@ -131,7 +131,9 @@ pub(super) fn continue_text(a: &ContinueArgs) -> String {
          1. Call `work_state`{repo}{since}. `worktree` lists the uncommitted files with their \
          line counts, and `files_omitted` true means the scan stopped at \
          `limits.worktree_files` so the list is incomplete: say so. `since` lists the files that \
-         differ from the checkpoint. `recent` is the newest commits.\n\
+         differ from the checkpoint, and when its `baseline_missing`, `history_unreadable` or \
+         `files_omitted` is true, or `content_gone` names files, that comparison is incomplete: \
+         say so. `recent` is the newest commits.\n\
          2. Read the changes of the files that matter with `worktree_diff`, `read_file` and, for \
          a commit in `recent`, `show_commit`. `review_plan` orders the uncommitted files by \
          risk.\n\

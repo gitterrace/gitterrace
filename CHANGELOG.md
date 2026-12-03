@@ -188,6 +188,7 @@ All notable changes are listed here. The format follows
 - web: name the branch the scope switch compares with
 - web: size a waiting raw request's share from the settings in force
 - web: call the checked out branch current, not default
+- api: say when the work_state checkpoint comparison is incomplete
 
 ### Performance
 
