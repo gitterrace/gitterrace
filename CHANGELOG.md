@@ -182,6 +182,7 @@ All notable changes are listed here. The format follows
 - web: keep the viewed-mark queue from waiting on itself
 - index: report the copies a checkpoint left out when saving the same state
 - api: resolve MCP permalinks and resources per clone of one repository
+- release: read a hosted run with no runner yet as pending
 
 ### Performance
 

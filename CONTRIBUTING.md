@@ -163,8 +163,11 @@ the record names one commit.
 Both `make act-check` and the hook also ask the host (`gh run list`) for the hosted
 CI result of the remote's current main. A failed job (named in the message) or a
 run still in progress refuses the push, so a hosted-only job such as the
-reproducible build cannot stay red unnoticed. Without `gh` or a network they
-only warn. The harness sets `TEST_ALLOW_PENDING_CI=1` to pass a running run.
+reproducible build cannot stay red unnoticed. A run whose only jobs that are not
+green were cancelled before a step started (the host had no runner for them) has
+no verdict either: the push waits for its re-run, it is neither a failure nor a
+pass. Without `gh` or a network they only warn. The harness sets
+`TEST_ALLOW_PENDING_CI=1` to pass a run without a verdict.
 The push that fixes a red main sets `TEST_ALLOW_RED_CI=<run id>`,
 comma-separated when the commit has more than one failed run (its push and a
 manual full run): it passes only when the failed runs are exactly the ones named

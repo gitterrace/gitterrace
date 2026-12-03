@@ -15,8 +15,10 @@ A push is refused when it would make CI read a changelog its tag does not match:
    jobs through act) or `make release-gate` (hosted CI). Main stays green only if what lands
    on it ran CI first.
 5. main pushed while the hosted CI run of the remote's current main (`gh run list`) failed
-   (the job is named) or is still running. No gh or no network only warns, so offline work is
-   never blocked. TEST_ALLOW_PENDING_CI=1 lets the harness pass a running run.
+   (the job is named) or has no verdict yet: it is still running, or every job of it that is
+   not green was cancelled before a step started (GitHub gave it no runner), which a re-run
+   settles. No gh or no network only warns, so offline work is never blocked.
+   TEST_ALLOW_PENDING_CI=1 lets the harness pass a run without a verdict.
    TEST_ALLOW_RED_CI=<run id>[,<run id>...] lets the fix for a red main through: it passes only
    when the failed runs are exactly the ones named (a stale or partial list matches nothing),
    prints a loud line naming each run and its failed jobs, and leaves every other rule running
@@ -42,6 +44,8 @@ from pathlib import Path
 ZERO = re.compile(r"^0+$")
 HEAD = re.compile(r"^## \[(\d[^\]]*)\]", re.M)
 MAIN = "refs/heads/main"
+# Conclusions that are a pass, for a run and for a job.
+GREEN = ("success", "skipped", "neutral")
 
 
 def git(repo: Path, *args: str) -> tuple[int, str]:
@@ -88,6 +92,32 @@ def record_dir(repo: Path, name: str = "release-gate") -> Path:
     return (repo / common / name).resolve()
 
 
+def never_started(repo: Path, run_id: object) -> bool:
+    """Whether every job of the run that is not green was cancelled before any step started.
+
+    A run's conclusion is `failure` as soon as one job is not green, also when GitHub cancelled
+    that job for lack of a runner. Such a job tested nothing, so the run has no verdict. Anything
+    unreadable (no job list, a job without a step list) keeps the run's own conclusion.
+    """
+    p = subprocess.run(
+        ["gh", "run", "view", str(run_id), "--json", "jobs"],
+        cwd=repo, capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    try:
+        jobs = json.loads(p.stdout)["jobs"] if p.returncode == 0 else None
+    except (ValueError, KeyError, TypeError):
+        jobs = None
+    if not isinstance(jobs, list) or not all(isinstance(j, dict) for j in jobs):
+        return False
+    rest = [j for j in jobs if j.get("conclusion") not in GREEN]
+    return bool(rest) and all(
+        j.get("status") == "completed"
+        and j.get("conclusion") == "cancelled"
+        and j.get("steps") == []
+        for j in rest
+    )
+
+
 def hosted_ci(repo: Path, remote: str) -> tuple[list[str], list[str]]:
     """(refusals, warnings) from the hosted CI runs of the remote's current main commit."""
     sha = peel(repo, f"refs/remotes/{remote}/main")
@@ -106,19 +136,31 @@ def hosted_ci(repo: Path, remote: str) -> tuple[list[str], list[str]]:
         runs = None
     if not isinstance(runs, list):
         return [], ["gh could not reach GitHub, hosted CI result not checked"]
-    bad, pending = [], []
+    bad, pending, unstarted = [], [], []
     failed: dict[str, list[str]] = {}
+    allow = {a.strip() for a in os.environ.get("TEST_ALLOW_RED_CI", "").split(",") if a.strip()}
     for r in runs:
         name = r.get("name") or "?"
-        if r.get("status") != "completed":
+        # Terminal means completed with a conclusion. Every other state (queued, waiting,
+        # requested, pending, in_progress, a job no runner picked up, a state the host adds
+        # later) is not a verdict yet, so it reads pending, never red.
+        if r.get("status") != "completed" or not r.get("conclusion"):
             pending.append(name)
-        elif r.get("conclusion") not in ("success", "skipped", "neutral"):
+        elif r.get("conclusion") in GREEN:
+            continue
+        # A run the override names stays red, so the override keeps matching it.
+        elif (
+            "databaseId" in r
+            and str(r["databaseId"]) not in allow
+            and never_started(repo, r["databaseId"])
+        ):
+            unstarted.append(f"{name} ({r['databaseId']})")
+        else:
             failed.setdefault(str(r.get("databaseId", "?")), []).append(name)
             bad.append(f"hosted CI job {name} {r.get('conclusion')} on {remote}/main {sha[:12]}")
     # A commit often has more than one run (its push and a manual full run), so the override
     # names each failed run it passes, comma-separated: every one must be named, and a named
     # id with no failed run behind it refuses too, so a stale list cannot pass a new failure.
-    allow = {a.strip() for a in os.environ.get("TEST_ALLOW_RED_CI", "").split(",") if a.strip()}
     if failed and set(failed) == allow:
         jobs = ", ".join(f"{i}: {', '.join(failed[i])}" for i in sorted(failed))
         print(
@@ -135,6 +177,11 @@ def hosted_ci(repo: Path, remote: str) -> tuple[list[str], list[str]]:
         bad.append(
             f"hosted CI still running on {remote}/main {sha[:12]} ({', '.join(pending)}),"
             " wait for it"
+        )
+    if unstarted and not os.environ.get("TEST_ALLOW_PENDING_CI"):
+        bad.append(
+            f"hosted CI has no verdict on {remote}/main {sha[:12]}: {', '.join(unstarted)} was"
+            " cancelled before a step started (no runner), re-run it: gh run rerun <id> --failed"
         )
     if not runs:
         return bad, [f"no hosted CI run found for {remote}/main {sha[:12]}"]
@@ -228,11 +275,16 @@ def hosted_self_test() -> list[str]:
             want_warn: str,
             pending_ok: bool = False,
             red_id: str = "",
+            jobs: str = "not json",
         ):
             if out is None:
                 stub.unlink(missing_ok=True)
             else:
-                stub.write_text(f"#!/bin/sh\ncat <<'J'\n{out}\nJ\n")
+                # `gh run view` answers the job list, every other call the run list.
+                stub.write_text(
+                    f"#!/bin/sh\nif [ \"$2\" = view ]; then cat <<'J'\n{jobs}\nJ\n"
+                    f"else cat <<'J'\n{out}\nJ\nfi\n"
+                )
                 stub.chmod(0o755)
             if pending_ok:
                 os.environ["TEST_ALLOW_PENDING_CI"] = "1"
@@ -255,7 +307,45 @@ def hosted_self_test() -> list[str]:
         case("red run names the job", f"[{ok},{red}]", "reproducible-build", "")
         case("green run passes", f"[{ok}]", "", "")
         case("pending run refuses", f"[{run}]", "still running", "")
+        for state in ("queued", "waiting", "requested", "pending", "in_progress", "brand_new", ""):
+            st = f'{{"name":"ci","conclusion":null,"status":"{state}"}}'
+            case(f"non-terminal state {state!r} reads pending", f"[{ok},{st}]", "still running", "")
+        nocon = '{"name":"ci","conclusion":"","status":"completed"}'
+        case("completed with no conclusion reads pending", f"[{nocon}]", "still running", "")
+        case(
+            "no-runner job passes with the harness override", f"[{nocon}]", "", "", pending_ok=True
+        )
         case("pending run with the harness override", f"[{run}]", "", "", pending_ok=True)
+
+        def job(name: str, conclusion: str, steps: str | None = "[]") -> str:
+            listed = "" if steps is None else f',"steps":{steps}'
+            return f'{{"name":"{name}","status":"completed","conclusion":"{conclusion}"{listed}}}'
+
+        def jobs_of(*js: str) -> str:
+            return f'{{"jobs":[{",".join(js)}]}}'
+
+        step = '[{"name":"Set up job","status":"completed","conclusion":"success"}]'
+        green = job("lint", "success", step)
+        lost = jobs_of(green, job("mac", "cancelled"), job("after", "skipped"))
+        case("a job cancelled before a step reads pending", f"[{red}]", "no verdict", "", jobs=lost)
+        case("a no-runner run is never a pass", f"[{ok},{red}]", "re-run it", "", jobs=lost)
+        case("a no-runner run with the harness override", f"[{red}]", "", "", True, jobs=lost)
+        case("a named no-runner run stays overridable", f"[{red}]", "", "", red_id="77", jobs=lost)
+        for name, js in (
+            ("a cancel after steps ran", jobs_of(green, job("mac", "cancelled", step))),
+            (
+                "a failed job beside a no-runner one",
+                jobs_of(job("mac", "cancelled"), job("t", "failure", step)),
+            ),
+            ("a failed job with no steps", jobs_of(job("t", "failure"))),
+            ("a cancelled job without a step list", jobs_of(job("mac", "cancelled", None))),
+            ("a run with only green jobs listed", jobs_of(green)),
+            ("an empty job list", jobs_of()),
+            ("a job list that is no list", '{"jobs":{}}'),
+        ):
+            case(f"{name} stays red", f"[{red}]", "reproducible-build failure", "", jobs=js)
+            if "no verdict" in " ".join(hosted_ci(repo, "origin")[0]):
+                fails.append(f"hosted {name}: read as pending")
         case("red run with the matching id passes", f"[{ok},{red}]", "", "", red_id="77")
         case(
             "red run with a wrong id is refused", f"[{ok},{red}]", "does not match", "", red_id="78"
