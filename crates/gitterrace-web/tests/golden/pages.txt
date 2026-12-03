@@ -1,4 +1,3 @@
-# fix(web): keep the repo prefix on code search links
 3d6331935b06992963d36c2eaffb6666 3d6331935b06992963d36c2eaffb6666 [browse] /api/files/HEAD
 5926060c7e0029dde61fa7387dbc2baf 5926060c7e0029dde61fa7387dbc2baf [browse] /api/refs
 23c430ac3994dd2b45eca6064d2d9222 cf12449b60f30958467e675644402c38 [browse] /blame/HEAD/missing.rs
@@ -11,12 +10,12 @@ fc627d3a518b43c62cfc7fef30a037cf fc627d3a518b43c62cfc7fef30a037cf [browse] /blob
 aa29ab79fab5e55443b9cafe52836f0f aa29ab79fab5e55443b9cafe52836f0f [browse] /blob/HEAD/vendor/x.c
 e6d86ffc7fae9030f722475a7bb0f593 e6d86ffc7fae9030f722475a7bb0f593 [browse] /blob/HEAD~1/src/lib.rs
 b550887faf3b54cc4f33a97e6cf6ba29 0abfb17d3ed9f0aaa7f8c0e37c612fc1 [browse] /commit/0000000
-d309316ecc68ddecfbc5ef2f813f8c02 8adade981e02ac505741040dcf042242 [browse] /commit/HEAD
-a258baecdd8346262795583a7eeeb7a5 6d398933eb8ec3aef130dd2f34531d37 [browse] /commit/HEAD~1
-f19a8753bef040afe163a0b3792a668f f19a8753bef040afe163a0b3792a668f [browse] /compare
-429bfc7c53817a1a6046911624654dc1 429bfc7c53817a1a6046911624654dc1 [browse] /compare?base=HEAD&head=HEAD
-e2aa982d9b2e8b54f17c8b771a635a87 1be7d046b6821575a5d225640758b721 [browse] /compare?base=HEAD~3&head=HEAD
-788016989906a85ce952687edaf9226a 788016989906a85ce952687edaf9226a [browse] /compare?base=nope&head=HEAD
+6d7332b06795a594ce7eb7013efb47f6 a7fda2cd80733e34bfb44bf81d1ea466 [browse] /commit/HEAD
+e4750ab6c6697015b3d6eff84951b819 d81f03eed2fd261d2b02750e615bb923 [browse] /commit/HEAD~1
+dbcbbe078ad5bc561f1630ca844b5c4f dbcbbe078ad5bc561f1630ca844b5c4f [browse] /compare
+2b6792a23930b9cd8f6a22f208c41a81 2b6792a23930b9cd8f6a22f208c41a81 [browse] /compare?base=HEAD&head=HEAD
+d04efb79124c1216a340144466a4ff47 1480cf6e9a908e4e8602f648d69ad761 [browse] /compare?base=HEAD~3&head=HEAD
+1574a9bafa47f41d4a1cdc3eaf2ae4aa 1574a9bafa47f41d4a1cdc3eaf2ae4aa [browse] /compare?base=nope&head=HEAD
 0b9ac81109649e9f2f4435f6e10fedc8 0b9ac81109649e9f2f4435f6e10fedc8 [browse] /diff-find/HEAD?q=fn
 4962ef02d642672ff969f5c3da795081 4962ef02d642672ff969f5c3da795081 [browse] /diff/HEAD/0
 50faabac2f871f7bfb08bada4d5c8e8f 50faabac2f871f7bfb08bada4d5c8e8f [browse] /diff/HEAD/99

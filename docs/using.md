@@ -57,8 +57,10 @@ log of each clone that shares a root commit.
    and every commit in B that A lacks (`A..B`).
 
 A commit and a compare page share a **Scope** switch in the page head: **This
-commit**, **Branch vs default branch** and **Working tree**. An entry shows
-only when its page is served. The working tree is left out on a public server
+commit**, **Branch vs main** and **Working tree**. The branch entry is named
+after the branch that is checked out, which is the base of that comparison:
+with `feature` checked out it reads **Branch vs feature**. An entry shows only
+when its page is served. The working tree is left out on a public server
 or when its feature is off, and the branch entry when HEAD is detached or
 compare is off.
 
