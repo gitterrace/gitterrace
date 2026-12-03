@@ -14,6 +14,18 @@ import {
   WATCH_BOUND_MS,
   removeAll,
 } from '../../lib/browser-lib.mjs';
+import { clickThrough } from '../../lib/click-lib.mjs';
+
+/**
+ * Installs window.__sectionAt(y): the file section at viewport height y, or in the gap between
+ * two sections the next one below. A single elementFromPoint probe answers the page between
+ * sections, so a reader who stops with a gap at the probe reads as being in no file.
+ */
+const sectionAt = (p) => p.evaluate(() => {
+  /** @type {any} */ (window).__sectionAt = (y) =>
+    [...document.querySelectorAll('section[data-path]')]
+      .find((s) => s.getBoundingClientRect().bottom > y) ?? null;
+});
 
 /** @param {any} env what browser-check.mjs set up (r, browsers, context, bin, cfg, ...) */
 export function checks(env) {
@@ -65,6 +77,7 @@ export function checks(env) {
             await q.continue();
           });
           await domQuiet(p);
+          await sectionAt(p);
           await p.evaluate(() => {
             const w = /** @type {any} */ (window);
             w.__refreshed = 0;
@@ -90,8 +103,7 @@ export function checks(env) {
                   }
                 }
               }
-              const mid = document.elementFromPoint(550, 400);
-              const s = mid && mid.closest('section[data-path]');
+              const s = w.__sectionAt(400);
               prev = s
                 ? {
                   path: /** @type {HTMLElement} */ (s).dataset.path,
@@ -139,7 +151,7 @@ export function checks(env) {
           });
           const where = () =>
             p.evaluate(() => {
-              const s = document.elementFromPoint(550, 400)?.closest('section[data-path]');
+              const s = /** @type {any} */ (window).__sectionAt(400);
               return s
                 ? {
                   path: /** @type {HTMLElement} */ (s).dataset.path,
@@ -154,20 +166,18 @@ export function checks(env) {
                 document.querySelector(`section[data-path="${q}"]`)?.getBoundingClientRect().top,
               path,
             );
-          // A refresh in flight swaps the sections, and for a frame nothing sits under the
-          // point: wait for a section there before reading where the reader stopped.
+          // A refresh in flight swaps the sections, and for a frame there are none: wait for
+          // one at or below the probe before reading where the reader stopped.
           await domQuiet(p);
-          await p.waitForFunction(
-            () => !!document.elementFromPoint(550, 400)?.closest('section[data-path]'),
-            null,
-            { timeout: 8000 },
-          );
+          await p.waitForFunction(() => !!(/** @type {any} */ (window).__sectionAt(400)), null, {
+            timeout: 8000,
+          });
           const stop = await where();
           const seen = await p.evaluate(() => /** @type {any} */ (window).__refreshed);
           writeFileSync(join(repo, name2(2)), body('last'));
           await p.waitForFunction((k) => /** @type {any} */ (window).__refreshed > k, seen, {
             timeout: 8000,
-          }).catch(() => {});
+          });
           await domQuiet(p);
           const end = await where();
           const endTop = stop ? await topOf(stop.path) : null;
@@ -179,11 +189,18 @@ export function checks(env) {
             const s = document.querySelector('section[data-path="s45big.txt"]');
             s.scrollIntoView();
           });
-          await p.waitForFunction(
-            () => !document.querySelector('section[data-path="s45big.txt"] [data-load-diff]'),
-            null,
-            { timeout: 8000 },
-          ).catch(() => {});
+          // The long file folds for its size, not the page budget, so scrolling near it loads
+          // nothing: open it as a reader does. Without its body there is no inside to hold.
+          await clickThrough(
+            p,
+            'section[data-path="s45big.txt"] [data-load-diff]',
+            (q, t) => q.waitForFunction(
+              () => !document.querySelector('section[data-path="s45big.txt"] [data-load-diff]'),
+              null,
+              { timeout: t },
+            ),
+            'loaded the long file',
+          );
           await domQuiet(p);
           await p.evaluate(() => window.scrollBy(0, 3000));
           await domQuiet(p);
@@ -196,7 +213,7 @@ export function checks(env) {
           writeFileSync(join(repo, name2(1)), body('big'));
           await p.waitForFunction((k) => /** @type {any} */ (window).__refreshed > k, seen2, {
             timeout: 8000,
-          }).catch(() => {});
+          });
           await domQuiet(p);
           const big1 = await bigTop();
           const res = await p.evaluate(() => ({
@@ -298,6 +315,7 @@ export function checks(env) {
               if (k % 2) rmSync(extra, { force: true });
               k++;
               const more = (x) => /** @type {any} */ (window).__n > x;
+              // wait-may-time-out: the loop edits again and its 30 s bound reports the miss
               await p.waitForFunction(more, now, { timeout: WATCH_BOUND_MS }).catch(() => {});
             }
             return false;
@@ -312,12 +330,29 @@ export function checks(env) {
           clearInterval(watchTop);
           ys.push(await p.evaluate(() => scrollY));
           if (ys.some((y) => y !== 0)) bad.push(`top: scrollY left 0 (${Math.max(...ys)})`);
+          // A gap between two sections at the probe: one point finds no file there (the red
+          // half, else this reproduces nothing), __sectionAt names the next file down.
+          await sectionAt(p);
+          const gap = await p.evaluate(() => {
+            const [a, c] = [...document.querySelectorAll('section[data-path]')].slice(20, 22);
+            const mid = (a.getBoundingClientRect().bottom + c.getBoundingClientRect().top) / 2;
+            scrollBy(0, mid - 400);
+            return /** @type {HTMLElement} */ (c).dataset.path;
+          });
+          await scrollSettled(p);
+          await domQuiet(p);
+          const gapRead = await p.evaluate(() => ({
+            // one-point: the red half of the gap case
+            point: !!document.elementFromPoint(550, 400)?.closest('section[data-path]'),
+            at: /** @type {any} */ (window).__sectionAt(400)?.dataset.path,
+          }));
+          if (gapRead.point) bad.push('gap: one point found a section, the gap case is gone');
+          if (gapRead.at !== gap) bad.push(`gap: __sectionAt gave ${gapRead.at}, wanted ${gap}`);
           // Mid-page.
           await p.evaluate(() => scrollTo(0, 5000));
           await scrollSettled(p);
           const probe = () => p.evaluate(() => {
-            const el = document.elementFromPoint(550, 400);
-            const s = el && el.closest('section[data-path]');
+            const s = /** @type {any} */ (window).__sectionAt(400);
             if (!s) return null;
             const path = /** @type {HTMLElement} */ (s).dataset.path;
             return { path, top: s.getBoundingClientRect().top };
@@ -335,7 +370,10 @@ export function checks(env) {
             bad.push(`mid: ${at && at.path} moved to ${after} (scrollY ${y0} -> ${y1})`);
           }
           if (bad.length) r.fail(`worktree-scroll ${name}: ${bad.join(', ')}`);
-          else r.ok(`worktree-scroll ${name}: top held at 0, mid-page held within 4 px`);
+          else {
+            r.ok(`worktree-scroll ${name}: top held at 0, mid-page held within 4 px, a gap at the`
+              + ' probe reads as the next file');
+          }
         } finally {
           await b.close();
         }

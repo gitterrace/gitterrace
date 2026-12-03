@@ -104,6 +104,11 @@ GATES: list[Gate] = [
         ),
     ),
     (
+        "browser-wait",
+        [PY, "scripts/lint/browser-wait-check.py"],
+        ("scripts/",),
+    ),
+    (
         "disk-room",
         [PY, "scripts/verify/disk-room-check.py", "--workflows"],
         (".github/", "scripts/verify/disk-room-check.py"),

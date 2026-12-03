@@ -73,7 +73,7 @@ const SHOTS = [
       if (/tendir/i.test(text)) throw new Error('send shot shows tendir');
       // The fixture's three targets, so a config that did not load fails here, not on the site.
       // Targets arrive after the window opens.
-      await p.waitForFunction(() => document.querySelectorAll('select option').length > 1, null, { timeout: 5000 }).catch(() => {});
+      await p.waitForFunction(() => document.querySelectorAll('select option').length > 1, null, { timeout: 5000 });
       const opts = await p.$$eval('select option', (os) => os.map((o) => o.textContent.trim()));
       for (const want of ['Mail draft', 'New issue', 'New merge request']) {
         if (!opts.includes(want)) throw new Error(`send shot: no "${want}" target, got ${JSON.stringify(opts)}`);

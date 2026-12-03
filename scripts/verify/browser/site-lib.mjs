@@ -172,7 +172,7 @@ async function siteTheme() {
           const done = () => [...document.querySelectorAll('.shots picture img')]
             .every((i) => /** @type {HTMLImageElement} */ (i).complete
               || !(/** @type {HTMLImageElement} */ (i)).currentSrc);
-          await p.waitForFunction(done, null, { timeout: 5000 }).catch(() => {});
+          await p.waitForFunction(done, null, { timeout: 5000 });
           await frames(p);
           s = await state(p);
           if (s.theme !== t || s.label !== `Theme: ${t}, click for ${next[t]}`) r.fail(`site-theme ${where}: click gave ${s.theme} (${s.label}), wanted ${t}`);
@@ -419,7 +419,7 @@ async function exportSwitch() {
       const bad = [];
       if (await p.$eval('#reposwitch', (e) => e.hidden)) bad.push('the switcher is hidden');
       await p.click('#repobtn', { timeout: 3000 }).catch(() => bad.push('no switcher button'));
-      await p.waitForSelector('.repopanel li', { timeout: 3000 }).catch(() => {});
+      await p.waitForSelector('.repopanel li', { timeout: 3000 });
       const items = await p.$$eval('.repopanel li', (l) => l.map((x) => ({
         name: x.querySelector('.name')?.textContent, here: x.hasAttribute('aria-current'),
       })));

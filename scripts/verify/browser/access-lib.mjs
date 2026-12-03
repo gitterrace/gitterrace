@@ -96,10 +96,13 @@ export function checks(env) {
 
   /** Reloads `p` until `sel` is on the page: insights parts appear once the index is built. */
   async function until(p, sel) {
-    // Some pages have no such part at all: the checks that follow report what they find.
+    // Every caller names a part its page draws once the index is built: one missing fails here.
     const there = async () => !!(await p.$(sel));
-    await reloadUntil(p, there, null, `${sel} on the page`).catch(() => {});
+    await reloadUntil(p, there, null, `${sel} on the page`);
   }
+  /** Reloads `p` until the index-pending card is gone: not every insights page draws a chart. */
+  const indexed = (p) => reloadUntil(p, async () => !(await p.$('.card.indexing')), null,
+    'the insights page past its index-pending card');
 
   // Every highlight of text (a search match, any <mark>) is one background: no outline, border,
   // ring shadow or padding, so it takes exactly the width of its letters and never looks like a
@@ -253,7 +256,7 @@ export function checks(env) {
         await p.setViewportSize({ width, height: 900 });
         for (const [key, path] of Object.entries(all)) {
           await p.goto(at(srv, path), { waitUntil: 'load' });
-          if (key.startsWith('insights')) await until(p, 'svg.chart');
+          if (key.startsWith('insights')) await indexed(p);
           await p.evaluate(() => document.fonts.ready);
           await p.addScriptTag({ path: axePath });
           /** @type {Array<[string, number, string]>} */

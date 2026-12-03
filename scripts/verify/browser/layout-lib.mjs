@@ -19,7 +19,7 @@ async function inlineControls() {
       await p.emulateMedia({ colorScheme: scheme });
       await p.setViewportSize({ width: 1400, height: 700 });
       await p.goto(srv.base + '/commit/HEAD', { waitUntil: 'load' });
-      await p.waitForSelector('div.meta.ids .actbtn', { timeout: 5000 }).catch(() => {});
+      await p.waitForSelector('div.meta.ids .actbtn', { timeout: 5000 });
       const m = await p.$$eval('div.meta.ids :is(a.sha, button)', (els) => els.map((e) => {
         const r = e.getBoundingClientRect(), s = getComputedStyle(e);
         return { what: e.className || e.tagName, h: Math.round(r.height), top: Math.round(r.top), bg: s.backgroundColor };

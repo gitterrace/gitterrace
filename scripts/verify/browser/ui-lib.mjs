@@ -42,7 +42,7 @@ async function marked() {
 const tipWait = (p, on) => p.waitForFunction((want) => {
   const t = document.getElementById('gt-tip');
   return !!t && t.classList.contains('on') === want || (!t && !want);
-}, on, { timeout: 5000 }).catch(() => {});
+}, on, { timeout: 5000 });
 
 async function markedIn() {
   writeFileSync(join(dir, 'marked.txt'), 'first line\nsecond line\nthird line\nfourth line\n');
@@ -317,7 +317,7 @@ async function dateTips() {
     const out = {};
     for (const [label, path, sel] of [['tree', '/tree/HEAD', 'table.entries td.ago time[data-tip]'], ['overview', '/', '.latest time[data-tip]']]) {
       await p.goto(srv.base + path, { waitUntil: 'load' });
-      await p.waitForSelector(sel, { timeout: 5000 }).catch(() => {});
+      await p.waitForSelector(sel, { timeout: 5000 });
       const el = p.locator(sel).first();
       if (!(await el.count())) { out[label] = 'no dated element'; continue; }
       const want = await el.getAttribute('data-tip');
@@ -446,7 +446,7 @@ async function repoSwitch() {
         const alone = await shown(p);
         one.cli(two, two);
         // No reload: the open page hears the join over its live stream and shows the switcher.
-        await p.waitForFunction(() => { const s = document.getElementById('reposwitch'); return !!s && !s.hidden; }, null, { timeout: 5000 }).catch(() => {});
+        await p.waitForFunction(() => { const s = document.getElementById('reposwitch'); return !!s && !s.hidden; }, null, { timeout: 5000 });
         const joined = await shown(p);
         const visits = [];
         // The panel: filter focused, the current repository ticked, Escape hands focus back.
@@ -484,7 +484,7 @@ async function repoSwitch() {
         // `git terrace remove` takes the second one off again: the open page hears it and the
         // switcher hides (one repository left), and the removed one's pages answer 404.
         one.cli(two, 'remove', two);
-        await p.waitForFunction(() => { const s = document.getElementById('reposwitch'); return !s || s.hidden; }, null, { timeout: 5000 }).catch(() => {});
+        await p.waitForFunction(() => { const s = document.getElementById('reposwitch'); return !s || s.hidden; }, null, { timeout: 5000 });
         const left = !(await shown(p));
         const gone = visits[0]?.pick ? (await fetch(`${one.origin}/r/${visits[0].pick}/`)).status : 0;
         const ok = !alone && joined && firstPaint && panelOk && visits.length === 2 && visits.every((v) => v.pick && v.at === `/r/${v.pick}/`) && left && gone === 404;
@@ -531,14 +531,14 @@ async function liveScroll() {
         await p.evaluate(() => { /** @type {any} */ (window).__refreshed = 0; document.addEventListener('gt:live-refreshed', () => { /** @type {any} */ (window).__refreshed++; }); });
         // Far down: a file the page budget folded, which loads as it comes near.
         await p.evaluate(() => document.getElementById('f70').scrollIntoView());
-        await p.waitForFunction(() => !document.querySelector('#f70 [data-load-diff]'), null, { timeout: 8000 }).catch(() => {});
+        await p.waitForFunction(() => !document.querySelector('#f70 [data-load-diff]'), null, { timeout: 8000 });
         await domQuiet(p);
         await p.evaluate(() => window.scrollBy(0, -37));
         await scrollSettled(p);
         const read = () => p.evaluate(() => ({ top: document.getElementById('f70').getBoundingClientRect().top, bodies: document.querySelectorAll('#gt-main .diffwrap').length, f3: !document.querySelector('#f3 [data-load-diff]'), y: scrollY }));
         const before = await read();
         writeFileSync(join(repo, 's01.txt'), body('edited again'));
-        await p.waitForFunction(() => /** @type {any} */ (window).__refreshed > 0, null, { timeout: WATCH_BOUND_MS }).catch(() => {});
+        await p.waitForFunction(() => /** @type {any} */ (window).__refreshed > 0, null, { timeout: WATCH_BOUND_MS });
         await domQuiet(p);
         const after = await read();
         const bad = [];

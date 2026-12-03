@@ -133,7 +133,7 @@ export function checks(env) {
     if (!far) r.fail(`${where}: no lazy file to jump to`);
     else {
       await h.evaluate((x) => { location.hash = x; }, far);
-      await h.waitForFunction((x) => !document.querySelector(`#${x} [data-load-diff]`), far, { timeout: 15000 }).catch(() => {});
+      await h.waitForFunction((x) => !document.querySelector(`#${x} [data-load-diff]`), far, { timeout: 15000 });
       await domQuiet(h);
       const top = await h.evaluate((x) => document.getElementById(x).getBoundingClientRect().top, far);
       top > -2 && top < 900 ? r.ok(`${where}: hashchange to #${far} opens it in view (top ${Math.round(top)})`) : r.fail(`${where}: hashchange to #${far} left it at top ${Math.round(top)}`);
@@ -158,9 +158,11 @@ export function checks(env) {
         // The diff toolbar is sticky above the headers: they pin right under it.
         const bar = document.querySelector('.difftools');
         const pin = bar ? Math.round(bar.getBoundingClientRect().height) : 0;
+        // one-point: what is drawn right under the header, the pixel a reader sees
         const under = document.elementFromPoint(innerWidth / 2, hdr.bottom + 20)
           ?.closest('section.file');
         // The file above may not show: a sliver of it reads as being in the wrong file.
+        // one-point: what is drawn at the top edge
         const above = document.elementFromPoint(innerWidth / 2, 4)?.closest('section.file');
         return { pin, top: Math.round(s.getBoundingClientRect().top), hdr: Math.round(hdr.top),
           under: under && under.id, above: above && above.id };

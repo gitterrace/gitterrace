@@ -174,7 +174,7 @@ async function liveTabs() {
 async function mermaid() {
   const b = await launch(pw, 'webkit');
   const p = await openPage(b, srv.base + '/', {});
-  await p.waitForSelector('pre.mermaid svg', { timeout: 10000 }).catch(() => {});
+  await p.waitForSelector('pre.mermaid svg', { timeout: 10000 });
   // Mermaid styles its nodes from a <style> it writes at runtime. A page policy that refuses
   // inline styles leaves node shapes at the SVG default: a black fill.
   const fill = await p.$eval('pre.mermaid svg .node rect, pre.mermaid svg .node path',
@@ -211,7 +211,7 @@ async function cspStyle() {
       return { p, hits, csp: (await res.allHeaders())['content-security-policy'] || '' };
     };
     const diagram = await open('/');
-    await diagram.p.waitForSelector('pre.mermaid svg', { timeout: 10000 }).catch(() => {});
+    await diagram.p.waitForSelector('pre.mermaid svg', { timeout: 10000 });
     const drawn = await diagram.p.$$('pre.mermaid svg');
     const loose = /style-src 'self' 'unsafe-inline'/.test(diagram.csp);
     if (!drawn.length) r.fail(`csp-style ${name}: the diagram did not render`);
@@ -242,7 +242,7 @@ async function chip() {
   for (const scheme of ['light', 'dark']) {
     const p = await openPage(b, srv.base + '/', { scheme, height: 120 });
     const shown = async () => !(await p.$eval('#wtchip', (d) => d.hidden).catch(() => true));
-    await reloadUntil(p, shown, null, 'the working tree chip').catch(() => {});
+    await reloadUntil(p, shown, null, 'the working tree chip');
     const anim = await p.$eval('#wtchip .dot', (d) => getComputedStyle(d).animationName).catch(() => 'no chip');
     const hidden = await p.$eval('#wtchip', (d) => d.hidden).catch(() => 'no chip');
     if (anim === 'no chip' || hidden) r.fail(`chip ${scheme}: chip missing or hidden on a dirty tree`);
