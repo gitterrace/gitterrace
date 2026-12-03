@@ -9,7 +9,8 @@ use crate::core::{ApiState, under};
 use crate::error::ApiError;
 use crate::wire;
 
-/// A checkpoint id, the commit it was taken at, and what differs from it.
+/// A checkpoint id, the commit it was taken at, and what the comparison found. Its `files` are
+/// empty: they are the list's, moved, so the diff text is held once.
 pub(super) type SinceRead = (String, String, gitterrace_git::SinceDiff);
 
 /// The files of the working tree, whether the list may be cut, and the checkpoint compared.
@@ -101,7 +102,7 @@ impl ApiState {
         until: Option<&str>,
     ) -> Result<WorktreeResponse, ApiError> {
         let WorktreeList { files: list, files_omitted, since: since_part } =
-            self.worktree_list_until(scope, since, until)?;
+            self.worktree_list_until(scope, since, until, false)?;
         let (files, truncated) = wire::files(&list, true, self.diff_cap(max_lines));
         let (additions, deletions) = totals(&list);
         let baseline_missing = since_part.as_ref().is_some_and(|(_, _, d)| d.baseline_missing);
@@ -133,15 +134,23 @@ impl ApiState {
         scope: Option<&str>,
         since: Option<&str>,
     ) -> Result<WorktreeList, ApiError> {
-        self.worktree_list_until(scope, since, None)
+        self.worktree_list_until(scope, since, None, false)
     }
 
-    /// [`ApiState::worktree_list`] up to checkpoint `until` when one is named.
+    /// [`ApiState::worktree_list`] over the whole working tree for an answer that shows counts
+    /// only: no file keeps its hunks, so the diff text of the change is never held at once.
+    pub(super) fn worktree_summary(&self, since: Option<&str>) -> Result<WorktreeList, ApiError> {
+        self.worktree_list_until(None, since, None, true)
+    }
+
+    /// [`ApiState::worktree_list`] up to checkpoint `until` when one is named. `counts_only`
+    /// drops each file's hunks as it is read. Two checkpoints are always compared in full.
     fn worktree_list_until(
         &self,
         scope: Option<&str>,
         since: Option<&str>,
         until: Option<&str>,
+        counts_only: bool,
     ) -> Result<WorktreeList, ApiError> {
         if until.is_some() && since.is_none() {
             return Err(ApiError::BadRequest("until needs since".to_owned()));
@@ -157,7 +166,11 @@ impl ApiState {
         })?;
         let (list, files_omitted, since_part) = match since {
             None => {
-                let l = gitterrace_git::worktree_listed(&self.repo, which)?;
+                let l = if counts_only {
+                    gitterrace_git::worktree_summary(&self.repo, which)?
+                } else {
+                    gitterrace_git::worktree_listed(&self.repo, which)?
+                };
                 (l.files, l.files_omitted, None)
             }
             Some(raw_since) => {
@@ -172,7 +185,13 @@ impl ApiState {
                     .index
                     .checkpoint(id)?
                     .ok_or_else(|| ApiError::CheckpointNotFound(id.to_owned()))?;
-                let d = match until {
+                let mut d = match until {
+                    None if counts_only => gitterrace_git::worktree_summary_since(
+                        &self.repo,
+                        &cp.files,
+                        &cp.head,
+                        cp.files_omitted,
+                    )?,
                     None => gitterrace_git::worktree_diff_since(
                         &self.repo,
                         &cp.files,
@@ -187,7 +206,8 @@ impl ApiState {
                         gitterrace_git::worktree_diff_between(&self.repo, &cp.held(), &to.held())?
                     }
                 };
-                (d.files.clone(), d.files_omitted, Some((id.to_owned(), cp.head, d)))
+                let files = std::mem::take(&mut d.files);
+                (files, d.files_omitted, Some((id.to_owned(), cp.head, d)))
             }
         };
         Ok(WorktreeList { files: list, files_omitted, since: since_part })

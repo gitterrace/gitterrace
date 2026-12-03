@@ -123,3 +123,30 @@ fn a_symlink_shows_its_target_path_and_never_the_target_content() {
     assert!(text.contains("passwd"), "the link text is listed: {d:?}");
     assert!(!text.contains("secret-body"), "{d:?}");
 }
+
+/// Guard class: a list read for its counts keeps no diff text, whichever read builds it (the
+/// scopes against HEAD, the comparison with a checkpoint), and counts what the full read counts.
+#[test]
+fn a_summary_counts_the_same_lines_and_keeps_no_hunks() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let p = dir.path();
+    let _ = Fixture::init(p).write("a.txt", "1\n2\n").commit("init");
+    std::fs::write(p.join("a.txt"), "1\nx\ny\n").expect("write");
+    std::fs::write(p.join("new.txt"), "n\n").expect("write");
+    let repo = Repo::discover(p).expect("repo");
+    let head = repo.resolve("HEAD").expect("head");
+    let counts = |files: &[crate::FileDiff]| -> Vec<(String, ChangeKind, u32, u32)> {
+        files.iter().map(|f| (f.path.clone(), f.kind, f.additions, f.deletions)).collect()
+    };
+    let all = crate::WorktreeScope::All;
+    let full = crate::worktree_listed(&repo, all).expect("list").files;
+    let since = crate::worktree_diff_since(&repo, &[], &head, false).expect("since").files;
+    assert_eq!(full.len(), 2, "{full:?}");
+    assert!(full.iter().chain(&since).all(|f| !f.hunks.is_empty()), "the full reads keep hunks");
+
+    let summary = crate::worktree_summary(&repo, all).expect("summary").files;
+    let summary_since = crate::worktree_summary_since(&repo, &[], &head, false).expect("s").files;
+    assert_eq!(counts(&summary), counts(&full));
+    assert_eq!(counts(&summary_since), counts(&since));
+    assert!(summary.iter().chain(&summary_since).all(|f| f.hunks.is_empty()), "{summary:?}");
+}

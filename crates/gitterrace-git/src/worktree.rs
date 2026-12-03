@@ -12,7 +12,7 @@ mod pair;
 mod snapshot;
 pub use snapshot::{
     BIG_HASH, Held, SinceDiff, SnapFile, Snapshot, content_id, worktree_diff_between,
-    worktree_diff_since, worktree_snapshot,
+    worktree_diff_since, worktree_snapshot, worktree_summary_since,
 };
 
 use std::collections::BTreeSet;
@@ -46,6 +46,24 @@ pub struct ScopeCounts {
     pub all: usize,
     pub staged: usize,
     pub unstaged: usize,
+}
+
+/// What a file list keeps of each file.
+#[derive(Clone, Copy)]
+enum Detail {
+    Hunks,
+    /// Line counts only: a file's hunks are dropped once it is counted, so the diff text held
+    /// at once is one file's and never the whole change's.
+    Counts,
+}
+
+impl Detail {
+    fn keep(self, mut file: FileDiff) -> FileDiff {
+        if matches!(self, Self::Counts) {
+            file.hunks = Vec::new();
+        }
+        file
+    }
 }
 
 /// The paths of one scope, sorted, stopping at `limit`.
@@ -248,6 +266,15 @@ pub struct Listed {
 
 /// [`worktree_diff_scoped`] with the completeness of the file list.
 pub fn worktree_listed(repo: &Repo, scope: WorktreeScope) -> Result<Listed> {
+    listed(repo, scope, Detail::Hunks)
+}
+
+/// [`worktree_listed`] for a caller that shows counts only: no file keeps its hunks.
+pub fn worktree_summary(repo: &Repo, scope: WorktreeScope) -> Result<Listed> {
+    listed(repo, scope, Detail::Counts)
+}
+
+fn listed(repo: &Repo, scope: WorktreeScope, detail: Detail) -> Result<Listed> {
     let r = open(repo)?;
     let big = repo.worktree_diff_bytes();
     let (paths, files_omitted) = scoped_listing(&r, scope, repo.worktree_files())?;
@@ -273,7 +300,7 @@ pub fn worktree_listed(repo: &Repo, scope: WorktreeScope) -> Result<Listed> {
             continue;
         }
         let (old, new) = sides(&r, scope, head.as_ref(), &index, root.as_deref(), path, big);
-        out.extend(classify(path, &old, &new));
+        out.extend(classify(path, &old, &new).map(|f| detail.keep(f)));
     }
     Ok(Listed { files: out, files_omitted })
 }

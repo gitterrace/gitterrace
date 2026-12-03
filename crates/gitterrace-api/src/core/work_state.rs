@@ -71,7 +71,7 @@ impl ApiState {
         commits: Option<usize>,
     ) -> Result<WorkState, ApiError> {
         let found = self.findings()?;
-        let list = self.worktree_list(None, None)?;
+        let list = self.worktree_summary(None)?;
         let worktree = WorkTree {
             additions: list.files.iter().map(|f| u64::from(f.additions)).sum(),
             deletions: list.files.iter().map(|f| u64::from(f.deletions)).sum(),
@@ -131,12 +131,47 @@ impl ApiState {
                 None => return Ok(None),
             },
         };
-        let list = self.worktree_list(Some("all"), Some(&id))?;
+        let list = self.worktree_summary(Some(&id))?;
         let checkpoint = list.since.map_or(id, |(resolved, _, _)| resolved);
         Ok(Some(WorkSince {
             checkpoint,
             files: work_files(&list.files),
             files_total: list.files.len(),
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::tests::fixture;
+
+    /// Guard class: an answer that shows counts holds no diff text, for the uncommitted files
+    /// and for the comparison with a checkpoint, and a comparison holds its files once.
+    #[test]
+    fn the_summary_lists_count_lines_and_hold_no_diff_text() {
+        let (d, s) = fixture();
+        let (id, _) = s.checkpoint_create("start", false).expect("checkpoint");
+        std::fs::write(d.path().join("a.txt"), "one\nchanged\n".repeat(50)).expect("write");
+        let counts = |files: &[gitterrace_git::FileDiff]| -> Vec<(String, u32, u32)> {
+            files.iter().map(|f| (f.path.clone(), f.additions, f.deletions)).collect()
+        };
+
+        let full = s.worktree_list(None, None).expect("full");
+        let full_since = s.worktree_list(Some("all"), Some(&id)).expect("full since");
+        assert!(full.files.iter().any(|f| !f.hunks.is_empty()), "the diff read keeps hunks");
+        assert!(full_since.files.iter().any(|f| !f.hunks.is_empty()), "and so since a checkpoint");
+        assert!(
+            full_since.since.as_ref().is_some_and(|(_, _, found)| found.files.is_empty()),
+            "the comparison keeps no second copy of the files"
+        );
+
+        let tree = s.worktree_summary(None).expect("tree");
+        let since = s.worktree_summary(Some(&id)).expect("since");
+        assert_eq!(counts(&tree.files), counts(&full.files));
+        assert_eq!(counts(&since.files), counts(&full_since.files));
+        for files in [&tree.files, &since.files] {
+            assert!(files.iter().any(|f| f.additions > 0), "{files:?}");
+            assert!(files.iter().all(|f| f.hunks.is_empty()), "{files:?}");
+        }
     }
 }

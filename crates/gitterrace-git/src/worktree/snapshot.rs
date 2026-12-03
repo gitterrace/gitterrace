@@ -7,7 +7,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::worktree::{Read, classify, head_blob, is_plain, open, read_worktree, scoped_listing};
+use crate::worktree::{
+    Detail, Read, classify, head_blob, is_plain, open, read_worktree, scoped_listing,
+};
 use crate::{FileDiff, Repo, Result, WorktreeScope};
 
 /// The hash of a file too large to read: it matches nothing, so such a file always reads as
@@ -154,6 +156,26 @@ pub fn worktree_diff_since(
     base_head: &str,
     before_omitted: bool,
 ) -> Result<SinceDiff> {
+    since(repo, before, base_head, before_omitted, Detail::Hunks)
+}
+
+/// [`worktree_diff_since`] for a caller that shows counts only: no file keeps its hunks.
+pub fn worktree_summary_since(
+    repo: &Repo,
+    before: &[SnapFile],
+    base_head: &str,
+    before_omitted: bool,
+) -> Result<SinceDiff> {
+    since(repo, before, base_head, before_omitted, Detail::Counts)
+}
+
+fn since(
+    repo: &Repo,
+    before: &[SnapFile],
+    base_head: &str,
+    before_omitted: bool,
+    detail: Detail,
+) -> Result<SinceDiff> {
     let r = open(repo)?;
     let big = repo.worktree_diff_bytes();
     let (mut paths, now_omitted) = scoped_listing(&r, WorktreeScope::All, repo.worktree_files())?;
@@ -207,7 +229,7 @@ pub fn worktree_diff_since(
             out.gone.push(path.to_owned());
         }
         match classify(path, &old, &new) {
-            Some(d) => out.files.push(d),
+            Some(d) => out.files.push(detail.keep(d)),
             None if gone || matches!(new, Read::Skip) => {}
             None => {
                 out.unchanged += 1;

@@ -81,5 +81,5 @@ pub use worktree::{
     WORKTREE_FILES, WorktreeView, WtFile, content_id, is_dirty, worktree_blob, worktree_bytes,
     worktree_counts, worktree_diff, worktree_diff_between, worktree_diff_scoped,
     worktree_diff_since, worktree_file_diff, worktree_file_diff_scoped, worktree_listed,
-    worktree_signature, worktree_snapshot,
+    worktree_signature, worktree_snapshot, worktree_summary, worktree_summary_since,
 };
