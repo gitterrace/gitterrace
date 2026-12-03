@@ -5,7 +5,8 @@
 
 use std::ops::Range;
 
-/// Paths that are files as exported, not pages: they take no `index.html`.
+/// Paths that are files as exported, not pages: they take no `index.html`. Matched after the
+/// `/r/<name>` prefix of a multi-repository export, where every repository's raw files sit.
 const FILE_PREFIXES: [&str; 3] = ["/static/", "/raw/", "/snapshot.css"];
 
 /// `body` of the page exported at `path`, with its root-relative links made relative.
@@ -30,8 +31,9 @@ pub(super) fn relativize(body: &str, path: &str, is_page: bool) -> String {
     out
 }
 
-/// What opens a link value in a rendered page.
-pub(super) const MARKERS: [&str; 3] = ["href=\"", "src=\"", "url("];
+/// What opens a link value in a rendered page. A `srcset` holds one URL: the renderer drops a
+/// candidate list (see `markdown.rs`).
+pub(super) const MARKERS: [&str; 4] = ["href=\"", "src=\"", "srcset=\"", "url("];
 
 /// The value after each of `markers`, in page order, without its quotes: the byte range of
 /// every `href="..."`, `src="..."` and `url(...)` target.
@@ -59,10 +61,15 @@ pub(super) fn is_site_path(raw: &str) -> bool {
     raw.starts_with('/') && !raw.starts_with("//")
 }
 
+/// `path` inside its repository: the `/r/<name>` prefix of a multi-repository export removed.
+pub(super) fn repo_local(path: &str) -> &str {
+    path.strip_prefix("/r/").and_then(|r| r.find('/').map(|i| &r[i..])).unwrap_or(path)
+}
+
 fn rewrite(raw: &str, up: &str) -> String {
     let cut = raw.find(['?', '#']).unwrap_or(raw.len());
     let (path, tail) = raw.split_at(cut);
-    let is_file = FILE_PREFIXES.iter().any(|p| path.starts_with(p));
+    let is_file = FILE_PREFIXES.iter().any(|p| repo_local(path).starts_with(p));
     let local = path.trim_start_matches('/');
     let rel = if is_file {
         format!("{up}{local}")
@@ -99,6 +106,25 @@ mod tests {
         assert_eq!(
             relativize(r#"<a href="/refs">r</a>"#, "/", true),
             r#"<a href="./refs/index.html">r</a>"#
+        );
+    }
+
+    /// Class: a file under a repository prefix. Every file prefix must stay a file there too,
+    /// in every link attribute, or the link names a page that does not exist and is dropped.
+    #[test]
+    fn files_under_a_repository_prefix_stay_files() {
+        let html = concat!(
+            r#"<img src="/r/a/raw/HEAD/l.webp"><source srcset="/r/a/raw/HEAD/d.webp">"#,
+            r#"<a href="/r/a/raw/HEAD/x.png">x</a><a href="/r/raw/tree/HEAD">t</a>"#
+        );
+        assert_eq!(
+            relativize(html, "/r/a/blob/HEAD/README.md", true),
+            concat!(
+                r#"<img src="../../../../../r/a/raw/HEAD/l.webp">"#,
+                r#"<source srcset="../../../../../r/a/raw/HEAD/d.webp">"#,
+                r#"<a href="../../../../../r/a/raw/HEAD/x.png">x</a>"#,
+                r#"<a href="../../../../../r/raw/tree/HEAD/index.html">t</a>"#
+            )
         );
     }
 

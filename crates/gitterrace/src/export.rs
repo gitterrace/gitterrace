@@ -16,6 +16,7 @@ mod relative;
 mod seeds;
 mod seen;
 mod snapshot;
+mod svg;
 mod swap;
 mod unlink;
 mod write;
@@ -254,10 +255,11 @@ async fn crawl(
                 let stamp = site.map_or("", |s| s.stamp.as_str());
                 let credit = site.and_then(|s| s.credit).map(|i| &scope.projects[i]);
                 let marked = mark_snapshot(&body, stamp, credit);
-                match site {
+                let marked = match site {
                     Some(s) => add_footer(&marked, &s.footer),
                     None => marked,
-                }
+                };
+                svg::embed_svgs(&router, &String::from_utf8_lossy(&marked)).await?.into_bytes()
             } else {
                 body
             };
@@ -587,5 +589,7 @@ fn decode_entities(s: &str) -> String {
 mod anchor_tests;
 #[cfg(test)]
 mod budget_tests;
+#[cfg(test)]
+mod svg_tests;
 #[cfg(test)]
 mod tests;
