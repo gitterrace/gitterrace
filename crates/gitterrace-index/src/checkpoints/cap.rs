@@ -17,7 +17,8 @@ pub(super) fn oldest_to_drop(sizes: &[u64], budget: u64) -> usize {
 }
 
 /// Drops copies, oldest checkpoint first, until `frames` hold at most `cap` bytes, and whole
-/// checkpoints past `MAX_CHECKPOINTS`. Returns the frames as bytes in order. A dropped copy
+/// checkpoints past `MAX_CHECKPOINTS`. Returns the frames as bytes in order, how many old
+/// checkpoints went whole, and the copies the newest one left out. A dropped copy
 /// keeps its path and hash, so a later diff still says the file changed.
 pub(super) fn trimmed(
     f: &mut std::fs::File,
@@ -25,7 +26,7 @@ pub(super) fn trimmed(
     newest: (Meta, Vec<u8>),
     cap: u64,
     budget: u64,
-) -> io::Result<(Vec<u8>, usize)> {
+) -> io::Result<(Vec<u8>, usize, usize)> {
     let excess = (frames.len() + 1).saturating_sub(MAX_CHECKPOINTS);
     frames.drain(..excess);
     let carried = frames.last().map_or(0, |x| x.meta.dropped);
@@ -65,17 +66,21 @@ pub(super) fn trimmed(
         drop = need;
     };
     encoded.push(last);
-    Ok((encoded.drain(drop..).flatten().collect(), drop))
+    let omitted = fitted.0.copies_omitted as usize;
+    Ok((encoded.drain(drop..).flatten().collect(), drop, omitted))
 }
 
-/// `frame` without its copies: every path and hash stays.
+/// `frame` without its copies: every path and hash stays, and each copy it held counts as
+/// omitted, so the write, the list and a later save of the same state all report it.
 pub(super) fn bare(mut meta: Meta) -> (Meta, Vec<u8>) {
+    let lost = meta.files.iter().filter(|x| x.copy.is_some()).count();
+    meta.copies_omitted =
+        meta.copies_omitted.saturating_add(u32::try_from(lost).unwrap_or(u32::MAX));
     meta.files.iter_mut().for_each(|x| x.copy = None);
     (meta, Vec::new())
 }
 
-/// The frame as bytes, without its copies when they pass `cap`.
-pub(super) fn fit(frame: (Meta, Vec<u8>), cap: u64) -> io::Result<Vec<u8>> {
-    let (meta, blobs) = if held(&frame.0) > cap { bare(frame.0) } else { frame };
-    encode(&meta, &blobs)
+/// The frame, without its copies when they pass `cap`.
+pub(super) fn fitted(frame: (Meta, Vec<u8>), cap: u64) -> (Meta, Vec<u8>) {
+    if held(&frame.0) > cap { bare(frame.0) } else { frame }
 }

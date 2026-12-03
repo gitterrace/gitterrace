@@ -540,3 +540,39 @@ fn a_restore_budget_omission_is_reported_by_the_write_and_the_list() -> io::Resu
     assert!(got[0].text.is_some() && got[1].text.is_none() && got[2].text.is_some());
     Ok(())
 }
+
+/// Saving the same state again answers the checkpoint already there, and with it what that one
+/// left out: the reader is told the copies are missing whichever click made it.
+#[test]
+fn a_deduplicated_save_reports_what_the_kept_checkpoint_left_out() -> io::Result<()> {
+    let (_t, idx) = open()?;
+    let small = super::Budgets { restore: 10, ..super::Budgets::with_cap(1 << 20) };
+    let files = [snap("a.txt", "123456\n"), snap("b.txt", "abcdef\n")];
+    let snap = Snapshot { files: files.to_vec(), files_omitted: false };
+    let first = idx.checkpoint_add_with(&snap, "h", false, "", 1, small)?;
+    let again = idx.checkpoint_add_with(&snap, "h", false, "", 2, small)?;
+    assert!(!again.is_new);
+    assert_eq!(again.id, first.id);
+    assert_eq!(again.copies_omitted, first.copies_omitted);
+    assert_eq!(again.copies_omitted, 1);
+    Ok(())
+}
+
+/// A checkpoint whose copies the byte cap strips keeps only names and hashes: the write says
+/// how many copies it gave up, the first one and a later one alike.
+#[test]
+fn copies_the_byte_cap_strips_are_reported_by_the_write() -> io::Result<()> {
+    let (_t, idx) = open()?;
+    let big = "x".repeat(4096) + "\n";
+    let tiny = super::Budgets::with_cap(16);
+    let one = Snapshot { files: vec![snap("a.txt", &big)], files_omitted: false };
+    let r = idx.checkpoint_add_with(&one, "h", false, "", 1, tiny)?;
+    assert_eq!(r.copies_omitted, 1, "the first checkpoint lost its copy to the cap");
+    let two =
+        Snapshot { files: vec![snap("b.txt", &big), snap("c.txt", &big)], files_omitted: false };
+    let r = idx.checkpoint_add_with(&two, "h", false, "", 2, tiny)?;
+    assert_eq!(r.copies_omitted, 2, "a later checkpoint lost both to the cap");
+    assert!(files_of(&idx, &r.id)?.expect("known").iter().all(|f| f.text.is_none()));
+    assert_eq!(idx.checkpoint_list()?.items[0].copies_omitted, 2);
+    Ok(())
+}

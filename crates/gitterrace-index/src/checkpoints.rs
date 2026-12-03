@@ -16,7 +16,7 @@ use std::io::{self, Read, Seek, SeekFrom};
 use gitterrace_git::{SnapFile, Snapshot, content_id};
 use serde::{Deserialize, Serialize};
 
-use self::cap::{fit, trimmed};
+use self::cap::{fitted, trimmed};
 use self::report::{Budgets, is_zero};
 use crate::seg::bounds::{u32_at, u64_at};
 use crate::{Index, cache};
@@ -315,7 +315,8 @@ fn build(
                 blobs.extend_from_slice(&z);
                 Some(c)
             }
-            Some(t) if t.len() as u64 <= MAX_COPY && (blobs.len() as u64) <= cap => {
+            // Past the restore budget or the cap: the file keeps its name and hash, no copy.
+            Some(t) if t.len() as u64 <= MAX_COPY => {
                 copies_omitted += 1;
                 None
             }
@@ -382,15 +383,18 @@ impl Index {
         // Only the newest frame stands for "nothing changed since the last checkpoint". A state
         // that matches an older frame (A, then B, then A again) is a new checkpoint, so the
         // newest one is always the state the user last saved, whatever the cap dropped.
-        if frames.as_ref().and_then(|(_, fr)| fr.last()).is_some_and(|x| x.meta.id == id) {
-            return Ok(AddReport { id, is_new: false, dropped: 0, copies_omitted: 0 });
+        if let Some(last) =
+            frames.as_ref().and_then(|(_, fr)| fr.last()).filter(|x| x.meta.id == id)
+        {
+            let copies_omitted = last.meta.copies_omitted as usize;
+            return Ok(AddReport { id, is_new: false, dropped: 0, copies_omitted });
         }
         let (meta, blobs) = build(snap, head, auto, label, now, cap_bytes, budgets.restore)?;
-        let copies_omitted = meta.copies_omitted as usize;
         let Some((f, fr)) = frames.as_mut() else {
             // The first frame meets the same cap as every later one.
-            let bytes = fit((meta, blobs), cap_bytes)?;
-            cache::write_atomic(self.dir(), FILE, &bytes)?;
+            let (meta, blobs) = fitted((meta, blobs), cap_bytes);
+            let copies_omitted = meta.copies_omitted as usize;
+            cache::write_atomic(self.dir(), FILE, &encode(&meta, &blobs)?)?;
             return Ok(AddReport { id, is_new: true, dropped: 0, copies_omitted });
         };
         let size = f.metadata()?.len();
@@ -407,10 +411,12 @@ impl Index {
             let mut out = cache::open_append(self.dir(), FILE)?;
             out.write_all(&bytes)?;
             out.sync_data()?;
+            let copies_omitted = meta.copies_omitted as usize;
             return Ok(AddReport { id, is_new: true, dropped: 0, copies_omitted });
         }
         let all = std::mem::take(fr);
-        let (bytes, dropped) = trimmed(f, all, (meta, blobs), cap_bytes, budgets.headers)?;
+        let (bytes, dropped, copies_omitted) =
+            trimmed(f, all, (meta, blobs), cap_bytes, budgets.headers)?;
         cache::write_atomic(self.dir(), FILE, &bytes)?;
         Ok(AddReport { id, is_new: true, dropped, copies_omitted })
     }
