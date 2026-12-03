@@ -168,10 +168,16 @@ async function siteTheme() {
         const next = { system: 'light', light: 'dark', dark: 'system' };
         for (const t of ['light', 'dark', 'system']) {
           await p.click('#theme');
-          // A swapped source sets currentSrc only once it has loaded.
+          // A swapped source sets currentSrc only once it has loaded. A lazy image out of view
+          // never loads, and WebKit names its currentSrc all the same, so only one in view counts.
           const done = () => [...document.querySelectorAll('.shots picture img')]
-            .every((i) => /** @type {HTMLImageElement} */ (i).complete
-              || !(/** @type {HTMLImageElement} */ (i)).currentSrc);
+            .every((x) => {
+              const i = /** @type {HTMLImageElement} */ (x);
+              const r = i.getBoundingClientRect();
+              const out = r.bottom <= 0 || r.top >= innerHeight || r.right <= 0
+                || r.left >= innerWidth;
+              return i.complete || !i.currentSrc || (i.loading === 'lazy' && out);
+            });
           await p.waitForFunction(done, null, { timeout: 5000 });
           await frames(p);
           s = await state(p);
