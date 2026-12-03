@@ -51,8 +51,9 @@ log of each clone that shares a root commit.
 
 ## Compare a branch
 
-1. Open a branch's log. **Since it left the default branch** opens the compare
-   page from the commit the branch forked at, like a pull request.
+1. Open a branch's log. **Since it left the current branch** opens the compare
+   page from the commit where it forked from the branch that is checked out,
+   like a pull request.
 2. On the compare page, **since fork** switches between that view (`A...B`)
    and every commit in B that A lacks (`A..B`).
 

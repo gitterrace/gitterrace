@@ -156,7 +156,7 @@ pub(crate) async fn tag(State(app): Shared, Path(name): Path<String>) -> Result<
     Ok(Html(html))
 }
 
-/// Branch rows on `/refs`, against HEAD's branch (or HEAD when detached), default first and
+/// Branch rows on `/refs`, against HEAD's branch (or HEAD when detached), that branch first and
 /// then newest commit first: the one commit row, led by the branch, closed by its divergence.
 ///
 /// Only the first `limit` rows in that order are built: `refs` comes newest first, so they
@@ -166,15 +166,17 @@ pub(crate) fn branch_rows(
     refs: &[gitterrace_git::RefInfo],
     limit: usize,
 ) -> Result<Vec<views::CommitRow>> {
-    let default = a.repo.head_branch();
+    // The checked out branch, which need not be the repository's default branch: every word
+    // a row says about it names it, or calls it current.
+    let current = a.repo.head_branch();
     let now = fmt::now();
-    let base = default.clone().unwrap_or_else(|| "HEAD".to_owned());
+    let base = current.clone().unwrap_or_else(|| "HEAD".to_owned());
     let branches = refs.iter().filter(|r| r.kind == gitterrace_git::RefKind::Branch);
-    let is_default = |r: &&gitterrace_git::RefInfo| default.as_deref() == Some(r.name.as_str());
+    let is_current = |r: &&gitterrace_git::RefInfo| current.as_deref() == Some(r.name.as_str());
     let picked = branches
         .clone()
-        .filter(is_default)
-        .chain(branches.filter(|r| !is_default(r)))
+        .filter(is_current)
+        .chain(branches.filter(|r| !is_current(r)))
         .take(limit)
         .cloned();
     let status = a.repo.branch_status_of(&base, picked)?;
@@ -184,16 +186,16 @@ pub(crate) fn branch_rows(
         .into_iter()
         .zip(summaries)
         .map(|(s, c)| {
-            let is_default = default.as_deref() == Some(s.name.as_str());
+            let is_current = current.as_deref() == Some(s.name.as_str());
             let mut badges = Vec::new();
-            if is_default {
-                badges.push("default");
+            if is_current {
+                badges.push("current");
             }
-            // Merged means "in the default branch"; a detached HEAD is no such branch.
-            if s.merged() && !is_default && default.is_some() {
+            // Merged means "in the checked out branch"; a detached HEAD is no such branch.
+            if s.merged() && !is_current && current.is_some() {
                 badges.push("merged");
             }
-            if !is_default && fmt::selected() == s.name {
+            if !is_current && fmt::selected() == s.name {
                 badges.push("selected");
             }
             let mut row = views::CommitRow::of(&c, now).led_by(views::Lead {
@@ -201,24 +203,24 @@ pub(crate) fn branch_rows(
                 name: s.name.clone(),
                 badges,
             });
-            // The default branch is the baseline: it is never ahead of or behind itself.
-            if !is_default {
+            // The checked out branch is the baseline: it is never ahead of or behind itself.
+            if !is_current {
                 row.counts = vec![
                     views::Count {
                         label: "behind",
                         value: fmt::thousands(s.behind),
                         href: String::new(),
-                        tip: "Commits behind the default branch",
+                        tip: format!("Commits behind {base}"),
                     },
                     views::Count {
                         label: "ahead",
                         value: fmt::thousands(s.ahead),
                         href: crate::compare::compare_href(Some(&base), &s.name),
-                        tip: "Commits ahead of the default branch",
+                        tip: format!("Commits ahead of {base}"),
                     },
                 ];
             }
-            (is_default, c.committer.time, row)
+            (is_current, c.committer.time, row)
         })
         .collect();
     rows.sort_by_key(|(d, t, _)| (!*d, std::cmp::Reverse(*t)));

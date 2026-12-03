@@ -133,5 +133,5 @@ async fn three_dots_leave_out_what_the_base_gained_after_the_fork() {
         "the branch log links its fork point"
     );
     let (_, log) = page(&router, "/log/main").await;
-    assert!(!log.contains("Since it left"), "the default branch has none");
+    assert!(!log.contains("Since it left"), "the checked out branch has none");
 }

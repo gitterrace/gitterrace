@@ -185,6 +185,7 @@ All notable changes are listed here. The format follows
 - release: read a hosted run with no runner yet as pending
 - web: name the branch the scope switch compares with
 - web: size a waiting raw request's share from the settings in force
+- web: call the checked out branch current, not default
 
 ### Performance
 

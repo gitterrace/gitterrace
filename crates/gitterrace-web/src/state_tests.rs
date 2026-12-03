@@ -32,7 +32,7 @@ async fn git_state_pages_and_banner() {
     let app = ready_app(&p);
     let (s, body) = get(&app, "/refs").await;
     assert_eq!(s, 200);
-    assert!(body.contains(">side</a>") && body.contains("default"), "{body}");
+    assert!(body.contains(">side</a>") && body.contains("class=\"tag current\""), "{body}");
     assert!(body.contains("/compare?base=main&#38;head=side"), "ahead links to compare");
     assert!(body.contains("Release one") && body.contains("/tag/v1"));
     let (s, body) = get(&app, "/tag/v1").await;
@@ -53,6 +53,37 @@ async fn git_state_pages_and_banner() {
         )),
         "{body}"
     );
+}
+
+/// Guard class: a word a page says about a branch is true of that branch. The branch table and
+/// the fork link compare with the checked out branch, so with a feature branch checked out
+/// nothing calls it the default branch: its badge says current, and the tips name it.
+#[tokio::test]
+async fn a_checked_out_feature_branch_is_never_called_the_default_branch() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let f = Fixture::standard(&dir.path().join("solo"))
+        .branch("feat")
+        .write("feat.txt", "f\n")
+        .commit("feat: only on feat");
+    let app = ready_app(f.path());
+    let (s, refs) = get(&app, "/refs").await;
+    assert_eq!(s, 200);
+    let (s, log) = get(&app, "/log/main").await;
+    assert_eq!(s, 200);
+    for (page, body) in [("/refs", &refs), ("/log/main", &log)] {
+        let said = body.to_lowercase();
+        assert!(!said.contains("default branch"), "{page} names a default branch: {body}");
+        assert!(!said.contains(">default<"), "{page} shows a default badge: {body}");
+    }
+    assert_eq!(refs.matches("class=\"tag current\"").count(), 1, "one current branch: {refs}");
+    // The badge follows its branch's link, so the link that closes last before it owns it.
+    let lead = refs.split("class=\"tag current\"").next().unwrap_or_default();
+    let owner = lead.rsplit("</a>").nth(1).unwrap_or_default();
+    assert!(owner.ends_with(">feat"), "the badge is on feat: {refs}");
+    for tip in ["Commits behind feat", "Commits ahead of feat"] {
+        assert!(refs.contains(&format!("data-tip=\"{tip}\"")), "{tip}: {refs}");
+    }
+    assert!(log.contains(">Since it left the current branch</a>"), "{log}");
 }
 
 /// The selected ref survives every link to a page computed from it, and those pages read

@@ -24,7 +24,7 @@ pub(crate) struct Count {
     pub(crate) label: &'static str,
     pub(crate) value: String,
     pub(crate) href: String,
-    pub(crate) tip: &'static str,
+    pub(crate) tip: String,
 }
 
 #[derive(Debug, Clone, Default, Template)]
@@ -125,18 +125,18 @@ mod tests {
         let mut r = CommitRow::of(&summary(), 0).led_by(Lead {
             name: "main".to_owned(),
             href: "/log/main".to_owned(),
-            badges: vec!["default"],
+            badges: vec!["current"],
         });
         r.counts.push(Count {
             label: "ahead",
             value: "3".to_owned(),
             href: "/compare?base=a&head=b".to_owned(),
-            tip: "Commits ahead",
+            tip: "Commits ahead".to_owned(),
         });
         let s = r.to_string();
         let lead = s.find("class=\"ref\"").expect("lead");
         assert!(lead < s.find("class=\"av ").expect("avatar"), "{s}");
-        assert!(s.contains("<span class=\"tag default\">default</span>"), "{s}");
+        assert!(s.contains("<span class=\"tag current\">current</span>"), "{s}");
         assert!(s.find("class=\"cnums\"").expect("counts") > s.find("class=\"sha\"").expect("id"));
     }
 
