@@ -177,6 +177,10 @@ lines:
 	python3 scripts/verify/disk-room-check.py --workflows
 	python3 scripts/lint/browser-gate-check.py --self-test
 	python3 scripts/lint/browser-gate-check.py
+	python3 scripts/lint/net-timeout-check.py --self-test
+	python3 scripts/lint/net-timeout-check.py
+	python3 scripts/lint/runner-env-check.py --self-test
+	python3 scripts/lint/runner-env-check.py
 
 # docs-check: Generated files are up to date, and the dev scripts pass their self-tests
 docs-check:

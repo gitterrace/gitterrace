@@ -1,0 +1,39 @@
+# Fills the .deb caches of every apt list the workflows install (see .github/actions/apt) outside
+# the gate, with room for a slow mirror: the gate gives an install 5 to 8 minutes, and a cold
+# cache on a slow mirror can need 20, so without this a cache that only fills on success might
+# never fill. Weekly, so a new runner image or Playwright version is warm before a gate run
+# needs it; and by hand after a list changes. Caches are per branch: a run on main serves all.
+name: Apt cache
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  warm:
+    name: Warm the apt cache (${{ matrix.list }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every list an `uses: ./.github/actions/apt` names; net-timeout-check holds them equal.
+        list: [browser, mingw, aarch64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/disk-room
+      # The browser list comes from Playwright's own dry run, so it needs the pinned packages.
+      - if: matrix.list == 'browser'
+        run: make browser-deps
+        timeout-minutes: 5
+      - uses: ./.github/actions/apt
+        timeout-minutes: 45
+        with:
+          list: ${{ matrix.list }}
+          try-seconds: "1300"

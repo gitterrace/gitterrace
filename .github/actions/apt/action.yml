@@ -1,0 +1,49 @@
+# Installs one package list (scripts/dev/apt-run.sh: deploy/apt/<list>.txt, or `browser` for
+# Playwright's engines) from a .deb cache keyed on the list, its contents and the runner image,
+# and fills the cache on a miss or a partial hit. The gate jobs and the apt-warm workflow share it, so both read and
+# fill the same key. The caller bounds it with timeout-minutes; a composite step cannot.
+name: Apt packages
+description: Install a package list from a .deb cache, filling it on a miss
+inputs:
+  list:
+    description: The list's name, deploy/apt/<list>.txt or browser
+    required: true
+  try-seconds:
+    description: The bound of one network attempt; two attempts fit in the caller's timeout
+    default: "210"
+runs:
+  using: composite
+  steps:
+    - id: list
+      shell: bash
+      env:
+        LIST: ${{ inputs.list }}
+      run: |
+        bash scripts/dev/apt-run.sh list "$LIST" "$RUNNER_TEMP/apt-$LIST.txt"
+        echo "hash=$(sha256sum < "$RUNNER_TEMP/apt-$LIST.txt" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        # The runner sets these in the shell only; ${{ env }} does not see them. Hosted runners
+        # roll a new image version out over days, so one key per version would miss on half the
+        # jobs: the version ends the key, and a job on another one restores the nearest cache of
+        # the same OS and list (most .debs still install) and saves its own. act's runner image
+        # (make act-check) sets ImageOS only, so a missing version is a key part of its own.
+        echo "os=${ImageOS:?}" >> "$GITHUB_OUTPUT"
+        echo "version=${ImageVersion:-none}" >> "$GITHUB_OUTPUT"
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/apt-${{ inputs.list }}
+        key: apt-${{ inputs.list }}-${{ steps.list.outputs.os }}-${{ steps.list.outputs.hash }}-${{ steps.list.outputs.version }}
+        restore-keys: apt-${{ inputs.list }}-${{ steps.list.outputs.os }}-${{ steps.list.outputs.hash }}-
+    - shell: bash
+      env:
+        LIST: ${{ inputs.list }}
+        TEST_APT_TRY_SECONDS: ${{ inputs.try-seconds }}
+        # exact: this image's key; nearest: another image's cache of the same list, a hint the
+        # install corrects by downloading what differs; miss: nothing restored.
+        TEST_APT_HIT: ${{ steps.restore.outputs.cache-hit == 'true' && 'exact' || steps.restore.outputs.cache-matched-key != '' && 'nearest' || 'miss' }}
+      run: bash scripts/dev/apt-run.sh install "$RUNNER_TEMP/apt-$LIST" "$RUNNER_TEMP/apt-$LIST.txt"
+    - if: steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/apt-${{ inputs.list }}
+        key: ${{ steps.restore.outputs.cache-primary-key }}

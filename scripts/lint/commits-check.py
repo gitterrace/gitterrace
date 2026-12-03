@@ -124,6 +124,21 @@ GATES: list[Gate] = [
         ),
     ),
     (
+        "net-timeout",
+        [PY, "scripts/lint/net-timeout-check.py"],
+        (
+            ".github/",
+            "scripts/lint/net-timeout-check.py",
+            "scripts/lib/workflow-lib.py",
+            "deploy/apt/",
+        ),
+    ),
+    (
+        "runner-env",
+        [PY, "scripts/lint/runner-env-check.py"],
+        (".github/", "scripts/lint/runner-env-check.py"),
+    ),
+    (
         "bench-inert",
         [PY, "scripts/lint/bench-inert-check.py", "--self-test"],
         ("scripts/bench/bench-inert-lib.py", "scripts/lint/bench-inert-check.py"),

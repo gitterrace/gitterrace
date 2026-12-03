@@ -51,8 +51,12 @@ jobs:
           targets: x86_64-pc-windows-gnu
           cache: cargo
       - uses: ./.github/actions/lint-tools
-      # The package lists first: act's runner image ships without them.
-      - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64
+        timeout-minutes: 10
+      # The Windows cross linker, from the apt cache (act's runner image ships without it).
+      - uses: ./.github/actions/apt
+        timeout-minutes: 5
+        with:
+          list: mingw
       # -k: every gate runs after one fails, so one run lists them all; the job still fails.
       # MEMORY=0: the memory budget runs as its own job below, beside this one.
       - run: make -k check CROSS=x86_64-pc-windows-gnu MEMORY=0
@@ -84,7 +88,10 @@ jobs:
           targets: x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu
       # The aarch64 build compiles C (zstd-sys) and links with the cross gcc. Without
       # recommends, the target libc headers come only from libc6-dev-arm64-cross.
-      - run: sudo apt-get update -q && sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+      - uses: ./.github/actions/apt
+        timeout-minutes: 5
+        with:
+          list: aarch64
       - run: bash vendor/schwarzwald/kit/tools/repro-check.sh .
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
@@ -163,8 +170,15 @@ jobs:
       - run: cargo xtask site
       # The runner image ships node.
       - run: make browser-deps
+        timeout-minutes: 5
       # The system libraries webkit and firefox need; act's runner image ships without them.
-      - run: sudo env "PATH=$PATH" node node_modules/playwright-core/cli.js install-deps chromium webkit firefox
+      # A slow mirror once took 27 of the job's 60 minutes here, so the .debs are cached and the
+      # install has a bound of its own, with one retry on another mirror inside it. The apt-warm
+      # workflow fills the same cache, so a gate run rarely fetches at all.
+      - uses: ./.github/actions/apt
+        timeout-minutes: 8
+        with:
+          list: browser
       - name: Run the browser checks
         run: make -k browser-check BIN=target/release/git-terrace 2>&1 | tee browser-check.log; exit "${PIPESTATUS[0]}"
       - if: failure()
@@ -217,6 +231,7 @@ jobs:
           components: clippy, rustfmt
           cache: cargo
       - uses: ./.github/actions/lint-tools
+        timeout-minutes: 10
       # The Ubuntu job cross-checks Windows; this runner has neither that target nor Docker.
       # The static steps (theme, names, fmt) read files and do not depend on the OS: the Ubuntu
       # job runs them.
@@ -239,6 +254,7 @@ jobs:
           components: clippy, rustfmt
           cache: cargo-test
       - uses: ./.github/actions/lint-tools
+        timeout-minutes: 10
       # lint runs on macOS too, as its shell and Python tools can differ by OS.
       - run: make -k built-test lint CROSS=none MEMORY=0
 
