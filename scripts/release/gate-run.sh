@@ -18,6 +18,8 @@
 #    The hosted run is the last step and only the push waits on it: the bench record stays
 #    valid across a fix whose changed paths are all inert (scripts/bench/bench-inert-lib.py),
 #    so a browser fix never re-runs the bench.
+#    bench-match-check.py builds the release as the release workflow does and refuses unless
+#    the newest bench record measured a clean build of HEAD with the same sha256.
 #    The benchmark regression check (bench-report.py --regress) refuses a newest run that is
 #    worse than the previous release's outside the noise band, or that has no same-machine
 #    baseline. It has no override.
@@ -40,6 +42,7 @@ make -k check CROSS=x86_64-pc-windows-gnu
 bash scripts/release/browser-run.sh
 bash scripts/dev/macos-run.sh
 python3 scripts/verify/ci-budget-check.py
+python3 scripts/release/bench-match-check.py
 python3 scripts/bench/bench-report.py --regress
 @ci
 EOF2

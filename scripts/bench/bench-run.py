@@ -3,8 +3,8 @@
 
 Run by `make bench`. Reads tests/bench/corpus.toml, clones each repo into $GITTERRACE_BENCH_DIR
 (default ~/.cache/gitterrace-bench), starts `git-terrace` on a free port per repo, measures it,
-and writes tests/bench/results/<date>-<machine label>.json (no hostname).
-Methodology: docs/benchmarks.md.
+and writes tests/bench/results/<date>-<machine label>.json (no hostname), with the measured
+binary's sha256 and source commit for release-gate. Methodology: docs/benchmarks.md.
 
   scripts/bench/bench-run.py [--repos a,b] [--large] [--runs N] [--bin PATH] [--idle-secs S]
   scripts/bench/bench-run.py --synthetic      # tiny generated repo, one run: the cheap guard
@@ -43,6 +43,7 @@ from typing import Any
 bl = importlib.import_module("bench-lib")
 bq = importlib.import_module("bench-quiet-lib")
 bc = importlib.import_module("bench-chart-lib")
+bs = importlib.import_module("bench-source-lib")
 
 Json = dict[str, Any]
 # 5: load.foreign records the max foreign CPU per timed phase, run.noise_allowed any waiver.
@@ -375,9 +376,7 @@ def judge(res: Json, budgets: Json) -> Json:
 def os_name():
     """Readable OS: "macOS 26.6.2", else the system and release as reported."""
     mac = platform.mac_ver()[0]
-    if mac:
-        return f"macOS {mac}"
-    return f"{platform.system()} {platform.release()}"
+    return f"macOS {mac}" if mac else f"{platform.system()} {platform.release()}"
 
 
 def disk_name():
@@ -420,6 +419,7 @@ def machine(binary: str) -> Json:
         "gitterrace": bl.version_stamp(stamp),
         "commit": bl.commit_of(stamp),
         "dirty": "dirty" in stamp,
+        **bs.source(binary),
     }
 
 
