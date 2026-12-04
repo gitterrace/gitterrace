@@ -6,32 +6,35 @@
 
 use axum::{Router, http::StatusCode};
 
+use crate::export::relative::Hits;
 use crate::export::write::fetch;
 
 /// Largest SVG embedded, in bytes: each copy is repeated in every page that shows it. Not
 /// configurable: a bigger one keeps its link, so the cap only bounds page size.
 const MAX_SVG: usize = 256 * 1024;
 /// The tags through which an element loads a picture.
-const IMAGE_ATTRS: [&str; 3] = ["<img ", "<source ", "<image "];
+const IMAGE_TAGS: [&str; 3] = ["<img ", "<source ", "<image "];
 
 /// `html` with every image reference to a repository SVG replaced by its `data:` URL. A
 /// reference the router does not answer, or one over [`MAX_SVG`], stays as it was, and the
 /// unlink pass drops it like any other link the copy cannot serve.
 pub(super) async fn embed_svgs(router: &Router, html: &str) -> anyhow::Result<String> {
-    let mut out = String::with_capacity(html.len());
-    let mut rest = html;
-    while let Some(at) = next_tag(rest) {
-        let end = rest[at..].find('>').map_or(rest.len(), |e| at + e + 1);
-        out.push_str(&rest[..at]);
-        out.push_str(&embed_in_tag(router, &rest[at..end]).await?);
-        rest = &rest[end..];
+    // Nothing to embed on most pages: answer them with one search, not a rebuild.
+    if !html.contains(".svg") {
+        return Ok(html.to_owned());
     }
-    out.push_str(rest);
+    let mut out = String::with_capacity(html.len());
+    let mut tags = Hits::new(html, &IMAGE_TAGS);
+    let mut done = 0;
+    while let Some((at, _)) = tags.first() {
+        let end = html[at..].find('>').map_or(html.len(), |e| at + e + 1);
+        out.push_str(&html[done..at]);
+        out.push_str(&embed_in_tag(router, &html[at..end]).await?);
+        done = end;
+        tags.skip_to(end);
+    }
+    out.push_str(&html[done..]);
     Ok(out)
-}
-
-fn next_tag(s: &str) -> Option<usize> {
-    IMAGE_ATTRS.iter().filter_map(|t| s.find(t)).min()
 }
 
 async fn embed_in_tag(router: &Router, tag: &str) -> anyhow::Result<String> {
@@ -66,12 +69,14 @@ async fn svg_data(router: &Router, url: &str) -> anyhow::Result<Option<String>> 
 
 #[cfg(test)]
 mod tests {
-    use super::next_tag;
+    use super::IMAGE_TAGS;
+    use crate::export::relative::Hits;
 
     #[test]
     fn finds_every_image_element_and_nothing_else() {
-        assert_eq!(next_tag("<p><img src=x>"), Some(3));
-        assert_eq!(next_tag("<picture><source srcset=x>"), Some(9));
-        assert_eq!(next_tag("<a href=\"/raw/HEAD/a.svg\">"), None);
+        let first = |s| Hits::new(s, &IMAGE_TAGS).first().map(|(a, _)| a);
+        assert_eq!(first("<p><img src=x>"), Some(3));
+        assert_eq!(first("<picture><source srcset=x>"), Some(9));
+        assert_eq!(first("<a href=\"/raw/HEAD/a.svg\">"), None);
     }
 }

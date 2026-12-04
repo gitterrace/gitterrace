@@ -199,6 +199,7 @@ All notable changes are listed here. The format follows
 - web: derive unchanged checkpoint files from the one comparison
 - git: skip the working tree scan when no finding names a file
 - api: keep no diff text for the work_state file lists
+- export: scan each page for links in one linear pass
 
 ### Changed behavior
 

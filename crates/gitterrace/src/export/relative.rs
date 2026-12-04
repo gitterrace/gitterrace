@@ -36,24 +36,57 @@ pub(super) fn relativize(body: &str, path: &str, is_page: bool) -> String {
 pub(super) const MARKERS: [&str; 4] = ["href=\"", "src=\"", "srcset=\"", "url("];
 
 /// The value after each of `markers`, in page order, without its quotes: the byte range of
-/// every `href="..."`, `src="..."` and `url(...)` target.
+/// every `href="..."`, `src="..."`, `srcset="..."` and `url(...)` target. One pass over the page:
+/// each marker's next hit is kept and searched again only once the scan passes it, so a marker
+/// the page never holds costs one search, not one per link.
 pub(super) fn link_spans<'a>(
     html: &'a str,
     markers: &'a [&'static str],
 ) -> impl Iterator<Item = Range<usize>> + 'a {
-    let mut pos = 0;
+    let mut next = Hits::new(html, markers);
     std::iter::from_fn(move || {
-        let rest = &html[pos..];
-        let (at, marker) =
-            markers.iter().filter_map(|m| rest.find(m).map(|i| (i, *m))).min_by_key(|(i, _)| *i)?;
-        let value = pos + at + marker.len();
+        let (at, marker) = next.first()?;
+        let value = at + marker.len();
         // `url('x')` opens with a quote of its own.
         let quoted = &html[value..];
         let start = value + quoted.len() - quoted.trim_start_matches(['"', '\'']).len();
         let end = html[start..].find(['"', ')', '\'']).map_or(html.len(), |e| start + e);
-        pos = end;
+        next.skip_to(end);
         Some(start..end)
     })
+}
+
+/// The next hit of each needle at or after a moving position in `hay`. A needle is searched
+/// again only when the position passes its hit, so a scan is linear in the page per needle.
+pub(super) struct Hits<'a> {
+    hay: &'a str,
+    needles: &'a [&'static str],
+    at: Vec<Option<usize>>,
+}
+
+impl<'a> Hits<'a> {
+    pub(super) fn new(hay: &'a str, needles: &'a [&'static str]) -> Self {
+        let at = needles.iter().map(|n| hay.find(n)).collect();
+        Self { hay, needles, at }
+    }
+
+    /// The earliest hit and its needle.
+    pub(super) fn first(&self) -> Option<(usize, &'static str)> {
+        self.at
+            .iter()
+            .zip(self.needles)
+            .filter_map(|(a, n)| a.map(|a| (a, *n)))
+            .min_by_key(|(a, _)| *a)
+    }
+
+    /// Drops every hit before `pos`, finding that needle's next one from `pos` on.
+    pub(super) fn skip_to(&mut self, pos: usize) {
+        for (a, n) in self.at.iter_mut().zip(self.needles) {
+            if a.is_some_and(|a| a < pos) {
+                *a = self.hay.get(pos..).and_then(|r| r.find(n)).map(|i| pos + i);
+            }
+        }
+    }
 }
 
 /// A link to this site: rooted, and not a `//host` one.
@@ -125,6 +158,25 @@ mod tests {
                 r#"<a href="../../../../../r/a/raw/HEAD/x.png">x</a>"#,
                 r#"<a href="../../../../../r/raw/tree/HEAD/index.html">t</a>"#
             )
+        );
+    }
+
+    /// Class: a scan that searches to the page end once per link. A page holds thousands of
+    /// links and some markers none (`srcset`, `url(`), which made such a scan quadratic in the
+    /// page: every link scanner of the export must stay linear.
+    #[test]
+    fn scanning_a_page_is_linear_in_its_links() {
+        let n = 20_000;
+        let page = "<a href=\"/p/x\">x</a>".repeat(n);
+        let started = std::time::Instant::now();
+        assert_eq!(super::link_spans(&page, &super::MARKERS).count(), n);
+        let (_, dropped) = crate::export::unlink::unlink(&page, |_| true);
+        assert_eq!(dropped, 0);
+        // Linear takes about a millisecond; the quadratic scan took seconds at this size.
+        assert!(
+            started.elapsed() < std::time::Duration::from_millis(500),
+            "{:?}",
+            started.elapsed()
         );
     }
 

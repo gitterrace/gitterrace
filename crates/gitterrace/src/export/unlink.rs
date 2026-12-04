@@ -10,6 +10,11 @@ use std::path::{Component, Path, PathBuf};
 use anyhow::Context;
 use gitterrace_git::percent_decode;
 
+use crate::export::relative::Hits;
+
+/// The attributes whose target the copy must hold: the link scanner's, without CSS `url(`.
+const ATTRS: [&str; 3] = ["href=\"", "src=\"", "srcset=\""];
+
 /// Drops every dead link from every HTML page under `out`; returns how many it dropped.
 pub(super) fn unlink_dead(out: &Path) -> anyhow::Result<usize> {
     let mut dropped = 0;
@@ -35,34 +40,28 @@ pub(super) fn unlink_dead(out: &Path) -> anyhow::Result<usize> {
     Ok(dropped)
 }
 
-/// `html` with every relative `href`/`src` that `ok` refuses removed, and how many went.
+/// `html` with every relative `href`/`src`/`srcset` that `ok` refuses removed, and how many went.
 pub(super) fn unlink(html: &str, ok: impl Fn(&str) -> bool) -> (String, usize) {
     let mut out = String::with_capacity(html.len());
-    let mut rest = html;
-    let mut n = 0;
-    while let Some((at, marker)) = next_attr(rest) {
+    let mut attrs = Hits::new(html, &ATTRS);
+    let (mut done, mut n) = (0, 0);
+    while let Some((at, marker)) = attrs.first() {
         let value = at + marker.len();
-        let end = rest[value..].find('"').map_or(rest.len(), |e| value + e);
+        let end = html[value..].find('"').map_or(html.len(), |e| value + e);
         // Only a whole attribute, never the tail of `data-href`.
-        let whole = at > 0 && rest.as_bytes()[at - 1] == b' ';
-        if whole && !ok(&rest[value..end]) {
-            out.push_str(&rest[..at - 1]);
-            rest = rest.get(end + 1..).unwrap_or("");
+        let whole = at > 0 && html.as_bytes()[at - 1] == b' ';
+        if whole && !ok(&html[value..end]) {
+            out.push_str(&html[done..at - 1]);
+            done = (end + 1).min(html.len());
             n += 1;
         } else {
-            out.push_str(&rest[..end]);
-            rest = &rest[end..];
+            out.push_str(&html[done..end]);
+            done = end;
         }
+        attrs.skip_to(end);
     }
-    out.push_str(rest);
+    out.push_str(&html[done..]);
     (out, n)
-}
-
-fn next_attr(s: &str) -> Option<(usize, &'static str)> {
-    ["href=\"", "src=\""]
-        .into_iter()
-        .filter_map(|m| s.find(m).map(|i| (i, m)))
-        .min_by_key(|(i, _)| *i)
 }
 
 /// Whether `link`, written relative to the folder `base`, reaches a file under `out` that
