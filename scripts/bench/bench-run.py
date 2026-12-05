@@ -46,9 +46,8 @@ bc = importlib.import_module("bench-chart-lib")
 bs = importlib.import_module("bench-source-lib")
 
 Json = dict[str, Any]
-# 5: load.foreign records the max foreign CPU per timed phase, run.noise_allowed any waiver.
-# 6: the /events window is traced and counts each working tree scan at the cheapest one's cost.
-HARNESS = 6
+# Harness versions, and what each records: bench-quiet-lib.py HARNESS_LOG.
+HARNESS = 7
 DEFAULT_COMMITS = 500  # `export --commits` default (cli.rs)
 
 
@@ -144,7 +143,7 @@ def bench_phases(
                 flush=True,
             )
         rss_warm = bl.rss_mb(srv.pid)
-        bq.quiet("pages", loads, wait, sampler)
+        waits = [bq.cold_start(srv, "pages", loads, wait, sampler)]
         res["pages"] = bq.measure_pages(srv.port, bl.pages(probe, repo.get("search", "fn")), runs)
         res["memory"] = {
             "rss_after_index_mb": rss_warm,
@@ -188,7 +187,7 @@ def bench_phases(
             index.append(secs)
             peaks.append(srv.peaks())
             ready.append(to_ready)
-            bq.quiet(f"pages#{i}", loads, wait, sampler)
+            waits.append(bq.cold_start(srv, f"pages#{i}", loads, wait, sampler))
             prefix = bl.site_prefix(srv.port)
             for label, page in plan.items():
                 status, _, total, _ = bl.get(srv.port, prefix + page)
@@ -224,7 +223,7 @@ def bench_phases(
         "samples": secs,
         "ok": all(e["ok"] for e in exports),
     }
-    res["cold_samples"] = samples
+    res["cold_samples"], res["cold_waits"] = samples, waits
     return res
 
 

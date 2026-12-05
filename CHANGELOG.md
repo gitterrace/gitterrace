@@ -192,6 +192,7 @@ All notable changes are listed here. The format follows
 - api: never answer 304 for /work_state
 - export: keep README images in a multi-repository copy
 - web: draw the overview sparkline's latest dot round
+- bench: time cold pages only after the warm-up's page memo expired
 
 ### Performance
 

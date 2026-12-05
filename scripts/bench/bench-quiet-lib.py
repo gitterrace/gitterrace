@@ -406,6 +406,54 @@ def busy_since(sampler: Any, phase: str, clear: bool = False) -> bool:
 IDLE_KEYS = ("cpu_pct", "cpu_pct_events_client")
 # What the /events window records beside its gated reading, see idle_round.
 EVENTS_EXTRA = ("events_raw_pct", "events_scan_ms")
+# HARNESS_LOG: what each bench-run.py HARNESS records beside the one before it.
+# 5: load.foreign records the max foreign CPU per timed phase, run.noise_allowed any waiver.
+# 6: the /events window is traced and counts each working tree scan at the cheapest one's cost.
+# 7: cold rounds start past the warm-up's page memo and record cold_waits (secs from ready).
+# The warm-up renders the insights pages before ready, and the page memo keeps each for
+# MEMO_TTL (60 s, gitterrace-web app.rs). A cold page timed inside it reads the warm-up's
+# copy in 1 ms, so a cold round starts this long after ready, never sooner.
+WARM_MEMO_SECS = 65.0
+
+
+def cold_start(srv: Any, phase: str, loads: Json, wait: bool, sampler: Any) -> float:
+    """Starts a cold page round: past the warm-up's memo, then quiet(). Returns the seconds
+    from ready to the round, which the run records as its cold wait."""
+    left = WARM_MEMO_SECS - (time.perf_counter() - srv.ready_at)
+    if left > 0:
+        time.sleep(left)
+    quiet(phase, loads, wait, sampler)
+    return time.perf_counter() - srv.ready_at
+
+
+def cold_errors(n: str, r: Json, harness: int) -> list[str]:
+    """A cold round timed while the warm-up's pages were still in the memo measured a cache
+    hit, not a cold page. Harness 7 records each round's wait; an older run is unchecked."""
+    if harness < 7:
+        return []
+    waits = r.get("cold_waits")
+    if not waits or len(waits) < r.get("cold_samples", 1):
+        return [f"{n}: harness {harness} recorded no cold_waits for every cold round"]
+    return [
+        f"{n}: cold round {i} was timed {w:.0f} s after ready, inside the warm-up's "
+        f"{WARM_MEMO_SECS:.0f} s memo"
+        for i, w in enumerate(waits, 1)
+        if w < WARM_MEMO_SECS
+    ]
+
+
+def repo_errors(n: str, r: Json, load: Json, harness: int) -> list[str]:
+    """What one repo's record breaks of the quiet rules: foreign CPU and warm cold rounds."""
+    return foreign_errors(n, load, harness) + cold_errors(n, r, harness)
+
+
+def cold_test() -> bool:
+    """Red: a round 20 s after ready, a missing wait, no field. Green: past the memo; harness 6."""
+    rec = [{"cold_samples": 3, "cold_waits": w} for w in ([66.0, 70.0], [66.0, 20.0, 99.0])]
+    reds = [*rec, {"cold_samples": 3}]
+    good = {"cold_samples": 3, "cold_waits": [66.0, 70.0, 300.0]}
+    ok = not cold_errors("r", good, 7) and not cold_errors("r", reds[2], 6)
+    return ok and all(cold_errors("r", r, 7) for r in reds)
 
 
 def idle_round(srv: Any, secs: int, phase: str, loads: Json, wait: bool, sampler: Any) -> Json:
@@ -539,7 +587,7 @@ def self_test() -> int:
         cpu_secs = real
         _control_done = False
     ok = verdicts == [True, True, False]
-    ok &= foreign_test() and report_test() and idle_test()
+    ok &= foreign_test() and report_test() and idle_test() and cold_test()
     print("self-test", "ok" if ok else "FAILED")
     return 0 if ok else 1
 

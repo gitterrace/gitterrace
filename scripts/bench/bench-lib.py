@@ -356,7 +356,7 @@ class Server:
                     self.peak_child_footprint = watch.peak_child
                     for k, v in watch.phase_peaks(self.phases).items():
                         self.phase_fp[k] = max(self.phase_fp.get(k, 0.0), v)
-                    self.peak_rss = peak
+                    self.peak_rss, self.ready_at = peak, time.perf_counter()
                     return indexed if indexed is not None else now, now, peak
             except (OSError, ValueError):
                 pass
