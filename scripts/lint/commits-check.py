@@ -149,7 +149,9 @@ GATES: list[Gate] = [
         ["bash", "-c", "git ls-files -z -- '*.md' | xargs -0 vale --minAlertLevel=error"],
         (".md", ".vale.ini", "styles/"),
     ),
-    ("changelog", [PY, "scripts/lint/changelog-check.py"], ("CHANGELOG.md", "Cargo.toml")),
+    # Every commit moves the untagged section (git-cliff writes it from the subjects), so the
+    # check runs on any range, not only on one that touches CHANGELOG.md.
+    ("changelog", [PY, "scripts/lint/changelog-check.py"], ()),
     ("ast-grep", ["ast-grep", "scan", "--error"], (".rs", ".js", ".py")),
 ]
 # Checks that need a build, so a range that touches .rs still has them to run afterwards.
@@ -417,6 +419,8 @@ def self_test() -> int:
     ok = ok and "tsc" in [n for n, _ in selected(["scripts/verify/browser/x-lib.mjs"])]
     ok = ok and "pyright" in [n for n, _ in selected(["scripts/lint/x.py"])]
     ok = ok and "tsc" not in [n for n, _ in selected(["a.py"])]
+    # red before: a script-only fix skipped the changelog its subject had moved
+    ok = ok and "changelog" in [n for n, _ in selected(["scripts/bench/x.py"])]
     print("commits-check self-test", "ok" if ok else "FAILED")
     return 0 if ok else 1
 
@@ -464,6 +468,13 @@ def main() -> int:
         for h in commits_needing_trailer(a.range):
             print(f"HINT {h}")
         base, _, tip = a.range.partition("..")
+        # CI's commit-dates lint, here so an amend or rebase that split the dates fails before
+        # a push and not after a 40 minute run.
+        code, out = run([PY, "vendor/schwarzwald/kit/lint/commit-dates.py", "--base", base])
+        if code:
+            print(out)
+        print(f"{'FAIL' if code else 'PASS'} commit-dates")
+        fails += bool(code)
         # land-check reads messages over BASE..HEAD, so it speaks for the range only at HEAD.
         if run(["git", "rev-parse", tip or "HEAD"])[1] == run(["git", "rev-parse", "HEAD"])[1]:
             code, out = run(["bash", "scripts/land-check.sh", "--messages", base])

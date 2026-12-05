@@ -193,6 +193,7 @@ All notable changes are listed here. The format follows
 - export: keep README images in a multi-repository copy
 - web: draw the overview sparkline's latest dot round
 - bench: time cold pages only after the warm-up's page memo expired
+- lint: run the changelog and commit-date checks in commits-check
 
 ### Performance
 
