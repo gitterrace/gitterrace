@@ -11,12 +11,14 @@ Stdlib only. bench-report.py runs it as `--regress [--against <run>]` and from i
 
 from __future__ import annotations
 
+import copy
 import importlib
 import re
 import sys
 from typing import Any
 
 bc = importlib.import_module("bench-chart-lib")
+bq = importlib.import_module("bench-quiet-lib")
 bi = importlib.import_module("bench-inert-lib")
 
 Json = dict[str, Any]
@@ -203,6 +205,24 @@ def regress(runs: list[Json], against: str | None = None) -> tuple[list[Json], l
     return rows, notes, any(r["refuse"] for r in rows)
 
 
+def shared_noise(runs: list[Json]) -> Json:
+    """The newest run with its foreign CPU forgiven per (repo, phase) where its same-day,
+    same-harness control saw it too: noise both binaries met in one window moves both alike,
+    so the A/B still holds. Noise only the newest met still refuses."""
+    new = runs[-1]
+    old, _ = baseline(runs, None) if len(runs) > 1 else (None, "")
+    if not old or old["when"][:10] != new["when"][:10] or old.get("harness") != new.get("harness"):
+        return new
+    out = copy.deepcopy(new)
+    for n, r in out["repos"].items():
+        mine = (r.get("load") or {}).get("foreign") or {}
+        theirs = ((old["repos"].get(n) or {}).get("load") or {}).get("foreign") or {}
+        for phase in [p for p in mine if p in theirs]:
+            if bq.over_budget(theirs[phase]["total_pct"], theirs[phase]["single_pct"]):
+                del mine[phase]
+    return out
+
+
 def fmt(cls: str, v: float | None) -> str:
     return "-" if v is None else f"{v:.2f} {UNIT[cls]}"
 
@@ -348,6 +368,22 @@ def self_test() -> None:
     rows, notes, refused = go(new, old_h)
     if not refused or "harness" not in "".join(notes):
         fail(f"runs of two harnesses were compared without a note: {notes}")
+
+    # Foreign CPU both binaries met in one window is forgiven, CPU only the new one met is not.
+    def noisy(when: str, version: str, pct: float) -> Json:
+        run = synth(when, version)
+        run["harness"] = 7
+        f = {"total_pct": pct, "single_pct": pct, "top": "fseventsd"}
+        run["repos"]["r"]["load"] = {"foreign": {"export": f}}
+        return run
+
+    left = shared_noise([noisy("2026-01-10", "0.1.0", 60.0), noisy("2026-01-10", "0.2.0", 60.0)])
+    if left["repos"]["r"]["load"]["foreign"]:
+        fail("foreign CPU both binaries met in one window still refuses")
+    for ctl in (noisy("2026-01-10", "0.1.0", 5.0), noisy("2026-01-09", "0.1.0", 60.0)):
+        left = shared_noise([ctl, noisy("2026-01-10", "0.2.0", 60.0)])
+        if not left["repos"]["r"]["load"]["foreign"]:
+            fail(f"foreign CPU only the new run met was forgiven (control {ctl['when']})")
 
     # Peak memory is the median of the cold rounds: one draw of 24 against one of 50 from the
     # same spread is not a regression, a +26 MB shift of the median still is.

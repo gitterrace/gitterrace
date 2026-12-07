@@ -498,8 +498,8 @@ def own_ids() -> list[str]:
 def check(text: str, new: str) -> None:
     want = bd.expected()
     newest = bd.published()[-1]
-    errs = pins() + no_inline_svg() + newest_ok(newest) + cold_samples(newest)
-    errs += footprint(newest)
+    errs = pins() + no_inline_svg() + newest_ok(bg.shared_noise(bd.published()))
+    errs += cold_samples(newest) + footprint(newest)
     errs += bl.phase_cpu(newest, bc.run_name(newest))
     errs += bl.ready_recorded(newest, bc.run_name(newest))
     errs += [
