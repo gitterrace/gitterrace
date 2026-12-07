@@ -193,15 +193,15 @@ def commit_test() -> None:
     """A run record without its build commit fails, and the doc names the commit it records."""
     machine = {"gitterrace": "gitterrace v0.1.0-1161f1d", "commit": "1161f1d"}
     run = {"when": "2026-11-20T10:00:00", "machine": machine}
-    if bd.commit_errors(run) or bd.version(machine) != "gitterrace v0.1.0-1161f1d":
-        sys.exit("bench-report self-test failed: a run with its commit was refused")
+    for m in (machine, {"gitterrace": "v0.1.0", "source_commit": "a" * 40, "source_dirty": False}):
+        if bd.commit_errors({**run, "machine": m}):
+            sys.exit(f"bench-report self-test failed: a run with its commit was refused: {m}")
+    if bd.version(machine) != "gitterrace v0.1.0-1161f1d":
+        sys.exit("bench-report self-test failed: the doc version does not name the commit")
     for label, m in [
         ("no commit", {"gitterrace": "gitterrace v0.1.0"}),
-        (
-            "a short commit",
-            {"gitterrace": "gitterrace v0.1.0-1161f", "commit": "1161f"},
-        ),
-        ("a null commit", {"gitterrace": "gitterrace v0.1.0", "commit": None}),
+        ("a short commit", {"gitterrace": "gitterrace v0.1.0-1161f", "commit": "1161f"}),
+        ("a null commit", {"gitterrace": "v0.1.0", "commit": None, "source_commit": "a" * 40}),
     ]:
         if not bd.commit_errors({**run, "machine": m}):
             sys.exit(f"bench-report self-test failed: {label} passed the commit guard")

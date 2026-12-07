@@ -43,6 +43,7 @@ OWN = "control"
 
 
 HEX7 = re.compile(r"[0-9a-f]{7}")
+HEX40 = re.compile(r"[0-9a-f]{40}")
 # A run whose commit is not known yet: it renders as the plain version until the field is filled.
 PENDING = "pending"
 # Runs from this date on must record the commit they measured (or PENDING).
@@ -65,6 +66,13 @@ def commit_errors(run: Json) -> list[str]:
     m, name = run["machine"], run["when"][:10]
     c = m.get("commit")
     if c == PENDING:
+        return []
+    # A release build's stamp names no commit; bench-source-lib records the source instead.
+    if (
+        c is None
+        and HEX40.fullmatch(str(m.get("source_commit")))
+        and m.get("source_dirty") is False
+    ):
         return []
     if not isinstance(c, str) or not HEX7.fullmatch(c):
         return [f"{name}: machine.commit is {c!r}, not the 7-hex commit of the build"]

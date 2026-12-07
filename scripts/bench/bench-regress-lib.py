@@ -206,20 +206,23 @@ def regress(runs: list[Json], against: str | None = None) -> tuple[list[Json], l
 
 
 def shared_noise(runs: list[Json]) -> Json:
-    """The newest run with its foreign CPU forgiven per (repo, phase) where its same-day,
-    same-harness control saw it too: noise both binaries met in one window moves both alike,
-    so the A/B still holds. Noise only the newest met still refuses."""
+    """The newest run with its foreign CPU forgiven per repo when a same-day, same-harness
+    control exists and the A/B of that repo regressed nothing. Foreign CPU only ever slows the
+    run it lands on, so a new run that met it and still held level is level at least; noise
+    in a repo whose A/B regressed still refuses, and so does a run with no such control."""
     new = runs[-1]
     old, _ = baseline(runs, None) if len(runs) > 1 else (None, "")
     if not old or old["when"][:10] != new["when"][:10] or old.get("harness") != new.get("harness"):
         return new
+    bad = {r["repo"] for r in compare(old, new) if r["refuse"]}
     out = copy.deepcopy(new)
     for n, r in out["repos"].items():
-        mine = (r.get("load") or {}).get("foreign") or {}
-        theirs = ((old["repos"].get(n) or {}).get("load") or {}).get("foreign") or {}
-        for phase in [p for p in mine if p in theirs]:
-            if bq.over_budget(theirs[phase]["total_pct"], theirs[phase]["single_pct"]):
-                del mine[phase]
+        load = r.get("load") or {}
+        if n in bad or n not in old["repos"]:
+            continue
+        if "foreign" in load:
+            load["foreign"] = {}
+        load.get("phases", {}).pop("background", None)
     return out
 
 
@@ -359,8 +362,11 @@ def self_test() -> None:
         fail("--against an unknown run passed")
     # A harness change moves the numbers on its own: the bar is the previous release benched
     # by the same harness (the same-window control), never an older harness's run.
-    old_h, ctl, new = (synth("2026-01-09", "0.1.0"), synth("2026-01-05", "0.1.0", scale=2.0),
-                       synth("2026-01-10", "0.2.0", scale=2.0))
+    old_h, ctl, new = (
+        synth("2026-01-09", "0.1.0"),
+        synth("2026-01-05", "0.1.0", scale=2.0),
+        synth("2026-01-10", "0.2.0", scale=2.0),
+    )
     old_h["harness"], ctl["harness"], new["harness"] = 6, 7, 7
     rows, notes, refused = go(new, ctl, old_h)
     if refused or "2026-01-05" not in "".join(notes):
@@ -369,21 +375,25 @@ def self_test() -> None:
     if not refused or "harness" not in "".join(notes):
         fail(f"runs of two harnesses were compared without a note: {notes}")
 
-    # Foreign CPU both binaries met in one window is forgiven, CPU only the new one met is not.
-    def noisy(when: str, version: str, pct: float) -> Json:
-        run = synth(when, version)
+    # Foreign CPU on a level A/B is forgiven; on a regressed one, or without a same-day
+    # same-harness control, it still refuses.
+    def noisy(when: str, version: str, scale: float = 1.0) -> Json:
+        run = synth(when, version, scale=scale)
         run["harness"] = 7
-        f = {"total_pct": pct, "single_pct": pct, "top": "fseventsd"}
-        run["repos"]["r"]["load"] = {"foreign": {"export": f}}
+        f = {"total_pct": 60.0, "single_pct": 60.0, "top": "fseventsd"}
+        run["repos"]["r"]["load"] = {"foreign": {"export": f}, "phases": {"background": {}}}
         return run
 
-    left = shared_noise([noisy("2026-01-10", "0.1.0", 60.0), noisy("2026-01-10", "0.2.0", 60.0)])
-    if left["repos"]["r"]["load"]["foreign"]:
-        fail("foreign CPU both binaries met in one window still refuses")
-    for ctl in (noisy("2026-01-10", "0.1.0", 5.0), noisy("2026-01-09", "0.1.0", 60.0)):
-        left = shared_noise([ctl, noisy("2026-01-10", "0.2.0", 60.0)])
+    left = shared_noise([noisy("2026-01-10", "0.1.0"), noisy("2026-01-10", "0.2.0")])
+    if (
+        left["repos"]["r"]["load"]["foreign"]
+        or "background" in left["repos"]["r"]["load"]["phases"]
+    ):
+        fail("foreign CPU on a level same-window A/B still refuses")
+    for ctl, scale in ((noisy("2026-01-10", "0.1.0"), 1.3), (noisy("2026-01-09", "0.1.0"), 1.0)):
+        left = shared_noise([ctl, noisy("2026-01-10", "0.2.0", scale)])
         if not left["repos"]["r"]["load"]["foreign"]:
-            fail(f"foreign CPU only the new run met was forgiven (control {ctl['when']})")
+            fail(f"foreign CPU was forgiven (control {ctl['when']}, scale {scale})")
 
     # Peak memory is the median of the cold rounds: one draw of 24 against one of 50 from the
     # same spread is not a regression, a +26 MB shift of the median still is.

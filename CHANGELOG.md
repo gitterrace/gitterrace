@@ -194,6 +194,10 @@ All notable changes are listed here. The format follows
 - web: draw the overview sparkline's latest dot round
 - bench: time cold pages only after the warm-up's page memo expired
 - lint: run the changelog and commit-date checks in commits-check
+- bench: compare a release against its same-harness control
+- bench: forgive foreign CPU both binaries met in one window
+- release: let bench-match accept an inert-only ancestor record
+- bench: judge foreign CPU by the A/B and accept release-build records
 
 ### Performance
 
