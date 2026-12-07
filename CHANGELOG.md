@@ -198,6 +198,7 @@ All notable changes are listed here. The format follows
 - bench: forgive foreign CPU both binaries met in one window
 - release: let bench-match accept an inert-only ancestor record
 - bench: judge foreign CPU by the A/B and accept release-build records
+- deps: take serde_json 1.0.157 for two parser advisories
 
 ### Performance
 
