@@ -164,9 +164,10 @@ def baseline(runs: list[Json], against: str | None) -> tuple[Json | None, str]:
                 return r, ""
         return None, f"no kept run named {against}"
     rel = release_of(newest)
-    for r in reversed(earlier):
-        if release_of(r) and release_of(r) != rel:
-            return r, ""
+    prior = [r for r in earlier if release_of(r) and release_of(r) != rel]
+    same = [r for r in prior if r.get("harness") == newest.get("harness")]
+    if same or prior:
+        return (same or prior)[-1], ""
     return None, (
         f"no kept run of a release before {rel or 'this one'}: record one on this machine, "
         "or the release has nothing to be compared with"
@@ -193,6 +194,12 @@ def regress(runs: list[Json], against: str | None = None) -> tuple[list[Json], l
         )
     rows = compare(old, new)
     notes = [head]
+    if old.get("harness") != new.get("harness"):
+        notes.append(
+            f"NO COMPARISON: harness {old.get('harness', '?')} against {new.get('harness', '?')}: "
+            "bench the previous release with this harness in the same window"
+        )
+        return rows, notes, True
     return rows, notes, any(r["refuse"] for r in rows)
 
 
@@ -330,6 +337,17 @@ def self_test() -> None:
         fail("--against the same baseline did not refuse")
     if go(synth("2026-01-10", "0.2.0"), base, against="nope")[2] is not True:
         fail("--against an unknown run passed")
+    # A harness change moves the numbers on its own: the bar is the previous release benched
+    # by the same harness (the same-window control), never an older harness's run.
+    old_h, ctl, new = (synth("2026-01-09", "0.1.0"), synth("2026-01-05", "0.1.0", scale=2.0),
+                       synth("2026-01-10", "0.2.0", scale=2.0))
+    old_h["harness"], ctl["harness"], new["harness"] = 6, 7, 7
+    rows, notes, refused = go(new, ctl, old_h)
+    if refused or "2026-01-05" not in "".join(notes):
+        fail(f"a same-harness control was passed over for an older harness: {notes}")
+    rows, notes, refused = go(new, old_h)
+    if not refused or "harness" not in "".join(notes):
+        fail(f"runs of two harnesses were compared without a note: {notes}")
 
     # Peak memory is the median of the cold rounds: one draw of 24 against one of 50 from the
     # same spread is not a regression, a +26 MB shift of the median still is.
