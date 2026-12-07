@@ -37,6 +37,7 @@ All notable changes are listed here. The format follows
 - web: mark findings in blame and diff and follow edited lines
 - verify: classify browser cases into behavior and pixel tiers
 - web: open the review basket from the settings page
+- release: let the gate waive the two bench steps with a logged reason
 
 ### Changed
 

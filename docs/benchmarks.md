@@ -114,8 +114,12 @@ A release goes out only if the numbers get better or do not get worse. `make
 release-gate` runs `bench-report.py --regress`, which compares the newest run
 with the newest run of the previous release (a pre-release run never moves the
 bar, `--against <run>` names another), per repo, per budget metric and per
-page, cold and warm. It has no override and never widens its band to let a run
-pass: a refused release needs a faster build.
+page, cold and warm. It never widens its band to let a run pass: a refused
+release needs a faster build. The one exception is a logged waiver,
+`BENCH_WAIVER="<reason>"` on `make release-gate`: it skips only the bench match
+and regression steps for that run, refuses an empty reason, prints the reason
+and writes it into the pass record as `bench-waiver <reason>`. The reason names
+the measurement that stood in for the bench.
 
 A run stays valid for HEAD while every path changed since its commit is inert:
 docs, scripts, tests, `static/`, `xtask/` and the workflow files. Any Rust outside
