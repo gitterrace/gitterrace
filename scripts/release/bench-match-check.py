@@ -5,7 +5,9 @@ It builds the release the way the release workflow does (repro-env.sh with the g
 SOURCE_DATE_EPOCH, `cargo build --locked --profile dist`), then refuses unless the newest record
 in tests/bench/results was measured on a binary built from a clean checkout of HEAD whose sha256
 equals the new build's (bench-source-lib.py records both; the release stamp names no commit).
-A bench of another commit, from a dirty checkout, of a binary built another way (make build,
+A bench of another commit (unless an ancestor with only inert paths changed since, as
+bench-inert-lib.py rules, and the same hash), from a dirty checkout, of a binary built
+another way (make build,
 a different epoch or path remap) or a record without these fields is red. There is no
 override: the remedy is a bench of this build.
 
@@ -17,11 +19,13 @@ Exit 0 on a match, 1 naming every mismatch.
 from __future__ import annotations
 
 import hashlib
+import importlib
 import json
 import os
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -49,17 +53,30 @@ def newest(results: Path) -> tuple[str, dict[str, Any]]:
     return name, json.loads(path.read_text())
 
 
-def mismatches(record: dict[str, Any], head: str, digest: str) -> list[str]:
-    """Every reason the record does not vouch for a build of `head` hashing to `digest`."""
+def mismatches(
+    record: dict[str, Any], head: str, digest: str, inert: Callable[[str, str], bool] | None = None
+) -> list[str]:
+    """Every reason the record does not vouch for a build of `head` hashing to `digest`. A
+    record of an ancestor counts when every path changed since is inert (bench-inert-lib) and
+    the hash still matches: the hash proves the binary, the inert table proves the numbers."""
     m = record.get("machine", {})
     errs = []
-    if m.get("source_commit") != head:
-        errs.append(f"benched commit {m.get('source_commit') or 'none'}, HEAD is {head}")
+    src = m.get("source_commit")
+    if src != head and not (src and len(src) == 40 and inert and inert(src, head)):
+        errs.append(f"benched commit {src or 'none'}, HEAD is {head}, not inert since")
     if m.get("source_dirty") is not False:
         errs.append("benched from a dirty checkout (or the record has no source_dirty)")
     if m.get("binary_sha256") != digest:
         errs.append(f"benched sha256 {m.get('binary_sha256') or 'none'}, this build {digest}")
     return errs
+
+
+def inert_since(record: str, head: str) -> bool:
+    sys.path.insert(0, str(ROOT / "scripts/bench"))
+    ok, bad = importlib.import_module("bench-inert-lib").inert_since(record, head, ROOT)
+    for p in bad:
+        print(f"bench-match: not inert since {record[:12]}: {p}")
+    return ok
 
 
 def build() -> Path:
@@ -94,6 +111,14 @@ def self_test() -> None:
     for label, patch in reds.items():
         if not mismatches({"machine": {**good["machine"], **patch}}, head, digest):
             fail(f"{label} passed")
+    older = {"machine": {**good["machine"], "source_commit": "2" * 40}}
+    if mismatches(older, head, digest, lambda a, b: True):
+        fail("an ancestor with only inert changes since was refused")
+    if not mismatches(older, head, digest, lambda a, b: False):
+        fail("an ancestor with a non-inert change since passed")
+    bad_hash = {"machine": {**older["machine"], "binary_sha256": "cd" * 32}}
+    if not mismatches(bad_hash, head, digest, lambda a, b: True):
+        fail("an inert ancestor with another binary passed")
     with tempfile.TemporaryDirectory() as d:
         for name, when in (
             ("2026-12-01-a.json", "2026-12-01"),
@@ -123,7 +148,7 @@ def main() -> int:
     ).stdout.strip()
     digest = sha256(binary)
     name, record = newest(RESULTS)
-    if errs := mismatches(record, head, digest):
+    if errs := mismatches(record, head, digest, inert_since):
         print("\n".join(f"bench-match: {name}: {e}" for e in errs))
         return 1
     print(f"bench-match: {name} measured this build, sha256 {digest}")
