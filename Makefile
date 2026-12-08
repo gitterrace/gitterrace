@@ -37,14 +37,18 @@ build:
 install:
 	cargo +$(TOOLCHAIN) install --locked --path crates/gitterrace
 
+## lint-tools: Install the CI-pinned shellcheck and shfmt into .tools/bin, preferred by lint (Linux)
+lint-tools:
+	bash .github/actions/lint-tools/linux-install.sh .tools/bin
+
 ## preview: Rebuild and restart the preview (PREVIEW_ADDR, PREVIEW_REPOS="a b")
 preview:
 	@bash scripts/dev/preview-run.sh
 
 ##@ Check gates
 .PHONY: check check-static check-built built-gates built-test fmt clippy clippy-features \
-	clippy-cross lint harness-links test doc theme actions send-vectors names lines docs-check \
-	gc-guard bench-guard deny
+	clippy-cross lint lint-tools harness-links test doc theme actions send-vectors names lines \
+	docs-check gc-guard bench-guard deny
 
 ## check: Every gate, in the order CI runs them
 check: gc-guard theme actions send-vectors names lines bench-guard docs-check \
@@ -91,7 +95,8 @@ clippy-cross:
 
 ## lint: External linters (typos, vale, shellcheck, ruff, pyright, ast-grep, ...)
 lint: harness-links
-	bash vendor/schwarzwald/kit/lint/run.sh
+	python3 scripts/lint/tools-check.py --self-test
+	python3 scripts/lint/tools-check.py --run
 	python3 scripts/verify/ci-budget-check.py --self-test
 	python3 scripts/dev/cache-run.py --self-test
 

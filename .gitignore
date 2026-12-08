@@ -2,6 +2,7 @@
 /target
 /target-*/
 /.wt
+/.tools
 /.mcp.json
 # wrangler's local state (dev sessions, deploy cache) beside each config; never part of the repository.
 .wrangler/

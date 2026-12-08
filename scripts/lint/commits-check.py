@@ -167,6 +167,8 @@ CARGO_ONLY_LINTS = (
     "scripts/lint/actions-check.sh",
     "scripts/lint/tracked-check.py",
     "scripts/lint/commits-check.py",
+    # The lint run itself (versions, then the shared run.sh), not a per-file gate.
+    "scripts/lint/tools-check.py",
 )
 
 

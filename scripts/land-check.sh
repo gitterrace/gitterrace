@@ -563,7 +563,7 @@ step make lines names
 step "$py" vendor/schwarzwald/kit/tools/ratchet-check.py --self-test
 step "$py" vendor/schwarzwald/kit/tools/ratchet-check.py --base "$base"
 conventions_step ${scope[@]+"${scope[@]}"}
-step bash vendor/schwarzwald/kit/lint/run.sh
+step python3 scripts/lint/tools-check.py --run
 step python3 vendor/schwarzwald/kit/lint/root-entries.py
 step make docs-check
 check_subjects "$base"
