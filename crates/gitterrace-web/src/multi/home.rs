@@ -214,7 +214,9 @@ pub(super) async fn index(
 
 /// Whether the home page shows working tree chips: never on a public server.
 fn shows_tree(table: &Table) -> bool {
-    !table.env.public() && crate::features::on(gitterrace_config::Feature::Worktree)
+    !table.env.public()
+        && crate::features::on(gitterrace_config::Feature::Worktree)
+        && crate::features::on(gitterrace_config::Feature::WorktreeChip)
 }
 
 /// Whether an open home hears the list change: the live feature's stream is local only.

@@ -262,6 +262,7 @@ const MARKERS: &[(Feature, &str, &str)] = &[
     (Feature::DiffTools, "/commit/", "data-difftools"),
     (Feature::DiffTools, "/commit/", "data-rail"),
     (Feature::DiffScopeSwitch, "/commit/", "Branch vs main"),
+    (Feature::WorktreeChip, "/log/", "id=\"wtchip\""),
 ];
 
 /// The switches without a route of their own show in the page they change.

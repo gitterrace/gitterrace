@@ -71,6 +71,7 @@ pub(crate) const FEATURE_ROUTES: &[(Feature, &[&str])] = &[
     ),
     (Feature::ReviewPlan, &["/api/v1/review_plan"]),
     (Feature::DiffTools, &["/diff-find/{rev}", "/worktree/find"]),
+    (Feature::WorktreeChip, &["/_dirty"]),
     (Feature::InsightBadges, &["/api/insight/{rev}", "/api/insight/{rev}/{*path}"]),
     (
         Feature::Actions,

@@ -77,6 +77,7 @@ features! {
     ReviewPlan => review_plan_enabled,
     DiffTools => diff_tools_enabled,
     DiffScopeSwitch => diff_scope_switch_enabled,
+    WorktreeChip => worktree_chip_enabled,
     ; Api => api_enabled
 }
 
@@ -101,6 +102,7 @@ impl Feature {
                 | Self::Settings
                 | Self::ReviewBasket
                 | Self::Checkpoints
+                | Self::WorktreeChip
         )
     }
 }

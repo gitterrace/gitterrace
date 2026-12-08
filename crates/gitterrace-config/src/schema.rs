@@ -470,6 +470,10 @@ settings! {
         /// checked-out branch, Working tree. Off, those pages show no switch and link to none of
         /// the three.
         diff_scope_switch_enabled: bool = true => Live,
+        /// Show the Working tree chip in the page header and on the home list, and scan for
+        /// uncommitted changes to fill it. Off, neither is shown nor computed. Needs
+        /// `worktree_enabled`. Never on a public server.
+        worktree_chip_enabled: bool = true => Live,
         /// Serve the JSON API (`/api/v1`). Unset means on locally and off on a public server.
         /// Server-wide.
         api_enabled: Option<bool> = None => Live,
