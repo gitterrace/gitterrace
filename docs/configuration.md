@@ -273,6 +273,10 @@ Exceptions, each on purpose:
   the page header and on the home list, and scan for uncommitted changes to fill
   it. Off, neither is shown nor computed. Needs `worktree_enabled`. Never on a
   public server.
+- `mcp_resources_enabled` (bool, default `true`): Offer the `gitterrace://`
+  resources over MCP (repository overviews, the review basket and the file
+  template) and resolve a permalink with `resolve_permalink`. Off, the lists are
+  empty and a read or resolve is refused. Server-wide. Needs `api_enabled`.
 - `api_enabled` (bool, default `unset`): Serve the JSON API (`/api/v1`). Unset
   means on locally and off on a public server. Server-wide.
 

@@ -474,6 +474,10 @@ settings! {
         /// uncommitted changes to fill it. Off, neither is shown nor computed. Needs
         /// `worktree_enabled`. Never on a public server.
         worktree_chip_enabled: bool = true => Live,
+        /// Offer the `gitterrace://` resources over MCP (repository overviews, the review basket and
+        /// the file template) and resolve a permalink with `resolve_permalink`. Off, the lists are
+        /// empty and a read or resolve is refused. Server-wide. Needs `api_enabled`.
+        mcp_resources_enabled: bool = true => Live,
         /// Serve the JSON API (`/api/v1`). Unset means on locally and off on a public server.
         /// Server-wide.
         api_enabled: Option<bool> = None => Live,

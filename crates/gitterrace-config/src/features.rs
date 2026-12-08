@@ -78,6 +78,7 @@ features! {
     DiffTools => diff_tools_enabled,
     DiffScopeSwitch => diff_scope_switch_enabled,
     WorktreeChip => worktree_chip_enabled,
+    McpResources => mcp_resources_enabled,
     ; Api => api_enabled
 }
 
@@ -88,7 +89,15 @@ impl Feature {
 
     /// A feature of the whole server, not of one repository: `[repo.NAME.features]` refuses it.
     pub const fn is_global_only(self) -> bool {
-        matches!(self, Self::RepoAdmin | Self::Settings | Self::Picker | Self::Api | Self::Credit)
+        matches!(
+            self,
+            Self::RepoAdmin
+                | Self::Settings
+                | Self::Picker
+                | Self::Api
+                | Self::Credit
+                | Self::McpResources
+        )
     }
 
     /// Shows this machine or changes the server, so a public server never serves it.

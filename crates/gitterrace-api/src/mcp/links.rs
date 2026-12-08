@@ -133,6 +133,9 @@ impl McpServer {
     }
 
     pub(super) async fn resource_list(&self) -> ListResourcesResult {
+        if !self.resources_on() {
+            return ListResourcesResult::with_all_items(Vec::new());
+        }
         let (repos, cfg) = (self.repos.clone(), self.cfg.clone());
         let rows = tokio::task::spawn_blocking(move || {
             let mut out = Vec::new();
@@ -176,7 +179,16 @@ impl McpServer {
         ListResourcesResult::with_all_items(rows)
     }
 
-    pub(super) fn resource_templates() -> ListResourceTemplatesResult {
+    /// Whether the `gitterrace://` resources are offered: `mcp_resources_enabled` and the API.
+    pub(super) fn resources_on(&self) -> bool {
+        self.cfg.feature_on(gitterrace_config::Feature::McpResources, None)
+            && self.cfg.feature_on(gitterrace_config::Feature::Api, None)
+    }
+
+    pub(super) fn resource_templates(&self) -> ListResourceTemplatesResult {
+        if !self.resources_on() {
+            return ListResourceTemplatesResult::with_all_items(Vec::new());
+        }
         ListResourceTemplatesResult::with_all_items(vec![
             ResourceTemplate::new(format!("{LINK_SCHEME}{{repo}}/{{sha}}/{{path}}"), "file")
                 .with_description(
@@ -189,6 +201,12 @@ impl McpServer {
     }
 
     pub(super) async fn resource_read(&self, uri: &str) -> Result<ReadResourceResult, ErrorData> {
+        if !self.resources_on() {
+            return Err(ErrorData::invalid_params(
+                "the gitterrace:// resources are switched off in [features]".to_owned(),
+                None,
+            ));
+        }
         let refused = |why: String| ErrorData::invalid_params(why, None);
         let (what, clone) = target(uri).map_err(refused)?;
         let (id, sha) = match &what {

@@ -447,6 +447,9 @@ impl McpServer {
         &self,
         Parameters(a): Parameters<PermalinkArgs>,
     ) -> Result<CallToolResult, ErrorData> {
+        if !self.resources_on() {
+            return Ok(refuse("the resolve_permalink tool is switched off in [features]"));
+        }
         let (link, entry) = match self.link_entry(&a.url, a.repo.as_deref()).await {
             Ok(found) => found,
             Err(why) => return Ok(refuse(why)),

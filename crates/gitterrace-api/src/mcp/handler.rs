@@ -47,7 +47,7 @@ impl ServerHandler for McpServer {
         _request: Option<PaginatedRequestParams>,
         _context: RequestContext<RoleServer>,
     ) -> Result<ListResourceTemplatesResult, ErrorData> {
-        Ok(Self::resource_templates())
+        Ok(self.resource_templates())
     }
 
     async fn read_resource(

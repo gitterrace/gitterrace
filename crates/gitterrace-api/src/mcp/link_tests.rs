@@ -119,7 +119,17 @@ async fn the_file_resource_reads_the_same_text_and_a_foreign_one_is_refused() {
     assert!(s.resource_read("file:///etc/passwd").await.is_err());
     let list = s.resource_list().await;
     assert_eq!(list.resources.len(), 4, "an overview and a basket per repository");
-    assert_eq!(McpServer::resource_templates().resource_templates.len(), 1);
+    assert_eq!(s.resource_templates().resource_templates.len(), 1);
+}
+
+#[tokio::test]
+async fn mcp_resources_off_lists_and_reads_nothing_and_resolve_is_refused() {
+    let (_d, s, link, _) = linked("[features]\nmcp_resources_enabled = false\n");
+    assert_eq!(s.resource_list().await.resources.len(), 0);
+    assert_eq!(s.resource_templates().resource_templates.len(), 0);
+    assert!(s.resource_read(&link).await.is_err());
+    let res = resolve(&s, &link, None, None).await;
+    assert_eq!(res.is_error, Some(true), "{}", text(&res));
 }
 
 #[tokio::test]
