@@ -20,6 +20,7 @@ const TOOL_NEEDS: &[Need] = &[
     Need { name: "repo_overview", access: Access::Public, features: &[], page: None },
     Need { name: "log", access: Access::Public, features: &[], page: None },
     Need { name: "show_commit", access: Access::Public, features: &[], page: None },
+    Need { name: "commit_sessions", access: Access::Local, features: &[], page: None },
     Need { name: "compare", access: Access::Public, features: &[Feature::Compare], page: None },
     Need {
         name: "worktree_diff",
@@ -77,6 +78,10 @@ const TOOL_NEEDS: &[Need] = &[
     },
 ];
 
+/// The tools that read agent transcripts: on only with `agents.enabled`, which is not a
+/// `[features]` switch.
+const NEEDS_AGENTS: &[&str] = &["commit_sessions"];
+
 /// Who may call MCP tool `tool`, `None` for a tool with no row (which is refused).
 pub fn tool_access(tool: &str) -> Option<Access> {
     TOOL_NEEDS.iter().find(|n| n.name == tool).map(|n| n.access)
@@ -89,6 +94,7 @@ pub fn tool_on(cfg: &Config, repo: Option<&str>, tool: &str) -> bool {
         return false;
     };
     cfg.feature_on(Feature::Api, repo)
+        && (!NEEDS_AGENTS.contains(&tool) || cfg.agents_on())
         && need.features.iter().all(|f| cfg.feature_on(*f, repo))
         && need.page.is_none_or(|p| cfg.insight_page_on(p, repo))
 }

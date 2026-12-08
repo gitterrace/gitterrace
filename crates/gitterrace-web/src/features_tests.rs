@@ -10,7 +10,7 @@ use gitterrace_testkit::{Fixture, base, get, links};
 use http_body_util::BodyExt;
 use tower::ServiceExt;
 
-use crate::features::{FEATURE_ROUTES, INSIGHT_ROUTES, features_of, route_on, warm};
+use crate::features::{AGENT_ROUTES, FEATURE_ROUTES, INSIGHT_ROUTES, features_of, route_on, warm};
 
 /// Every route no switch turns off: the pages a code browser is made of and their plumbing.
 /// `/api/v1` ones still need `api_enabled`. The coverage test below reads it: a route the gate
@@ -67,7 +67,10 @@ fn every_route_is_a_feature_or_core() {
         FEATURE_ROUTES.iter().flat_map(|(_, rs)| rs.iter().map(|r| (*r).to_owned())).collect();
     let core: BTreeSet<String> = CORE_ROUTES.iter().map(|r| (*r).to_owned()).collect();
     assert!(owned.is_disjoint(&core), "{:?}", owned.intersection(&core));
-    let classified: BTreeSet<String> = owned.union(&core).cloned().collect();
+    // The agent routes are gated by `agents.enabled`, not by a feature switch.
+    let agents: BTreeSet<String> = AGENT_ROUTES.iter().map(|r| (*r).to_owned()).collect();
+    assert!(agents.is_disjoint(&owned) && agents.is_disjoint(&core));
+    let classified: BTreeSet<String> = owned.union(&core).chain(&agents).cloned().collect();
     assert_eq!(
         every_route(),
         classified,
@@ -389,6 +392,7 @@ const TOOL_ROUTES: &[(&str, &str)] = &[
     ("repo_overview", "/api/v1/repo"),
     ("log", "/api/v1/log"),
     ("show_commit", "/api/v1/commits/{id}"),
+    ("commit_sessions", "/api/v1/commits/{id}/sessions"),
     ("compare", "/api/v1/compare"),
     ("worktree_diff", "/api/v1/worktree"),
     ("list_checkpoints", "/api/v1/checkpoints"),
@@ -491,7 +495,9 @@ fn every_local_only_surface_is_classified_under_worktree() {
             format!("/api/v1{}", e.path) == route && e.params.iter().any(|p| p.name == "source")
         })
     };
-    for route in routes.iter().filter(|r| !per_source(r)) {
+    // Local too, but about agent transcripts: `agents.enabled` gates it, see the test below.
+    let agent = |route: &str| AGENT_ROUTES.contains(&route);
+    for route in routes.iter().filter(|r| !per_source(r) && !agent(r)) {
         assert!(
             features_of(route).any(|f| f == Feature::Worktree),
             "{route} is refused on a public server but not under Feature::Worktree"
@@ -499,12 +505,41 @@ fn every_local_only_surface_is_classified_under_worktree() {
     }
     let off = parse("[features]\nworktree_enabled = false\n").expect("parse").config;
     for (tool, route) in TOOL_ROUTES {
-        if tools.iter().any(|t| t == tool) && !per_source(route) {
+        if tools.iter().any(|t| t == tool) && !per_source(route) && !agent(route) {
             assert!(!gitterrace_api::tool_on(&off, None, tool), "{tool} ignores worktree_enabled");
         }
         if routes.iter().any(|r| r == route) {
             assert!(tools.iter().any(|t| t == tool), "{tool} does not document the refusal");
         }
+    }
+}
+
+/// The routes and the tool that read agent transcripts follow `agents.enabled` and are never
+/// served on a public server, whatever the file says.
+#[test]
+fn agent_surfaces_need_agents_enabled_and_are_never_public() {
+    let on = parse("[agents]\nenabled = true\n").expect("parse").config;
+    let public = parse("[server]\nis_public = true\n[agents]\nenabled = true\n").expect("parse");
+    let asked = parse(
+        "[server]\nis_public = true\n[features]\napi_enabled = true\n[agents]\nenabled = true\n",
+    )
+    .expect("parse")
+    .config;
+    for route in AGENT_ROUTES {
+        assert!(route_on(&on, None, route), "{route} is off with agents.enabled");
+        assert!(!route_on(&Config::default(), None, route), "{route} is on by default");
+        assert!(!route_on(&public.config, None, route), "{route} on a public server");
+        assert!(!route_on(&asked, None, route), "{route} on a public server with the API on");
+    }
+    for (tool, route) in TOOL_ROUTES.iter().filter(|(_, r)| AGENT_ROUTES.contains(r)) {
+        assert!(gitterrace_api::tool_on(&on, None, tool), "{tool}");
+        assert!(!gitterrace_api::tool_on(&Config::default(), None, tool), "{tool} on by default");
+        assert!(!gitterrace_api::tool_on(&asked, None, tool), "{tool} on a public server");
+        assert_eq!(
+            gitterrace_api::tool_access(tool),
+            Some(gitterrace_api::Access::Local),
+            "{route}"
+        );
     }
 }
 

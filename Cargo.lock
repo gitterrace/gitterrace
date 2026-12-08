@@ -1069,6 +1069,7 @@ version = "0.2.3"
 dependencies = [
  "axum",
  "gitterrace-actions",
+ "gitterrace-agents",
  "gitterrace-config",
  "gitterrace-git",
  "gitterrace-index",

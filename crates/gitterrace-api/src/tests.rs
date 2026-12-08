@@ -266,10 +266,12 @@ async fn every_registered_endpoint_is_routed() {
 /// an entry, and an entry names a real tool.
 #[test]
 fn every_mcp_tool_has_a_feature_entry() {
-    let cfg = gitterrace_config::Config::default();
+    let mut cfg = gitterrace_config::Config::default();
+    cfg.agents.enabled = true;
     for t in McpServer::tool_docs() {
         assert!(crate::tool_on(&cfg, None, &t.name), "{} is gated off", t.name);
     }
+    assert!(!crate::tool_on(&gitterrace_config::Config::default(), None, "commit_sessions"));
 }
 
 #[test]

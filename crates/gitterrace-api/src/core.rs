@@ -9,6 +9,7 @@ mod page_tables;
 mod permalink;
 mod rebuild;
 mod review_plan;
+mod sessions;
 mod settings;
 mod work_state;
 

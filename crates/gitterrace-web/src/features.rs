@@ -8,6 +8,7 @@ use std::{cell::RefCell, sync::Arc};
 use axum::{
     Json,
     extract::{MatchedPath, Request, State},
+    http::Method,
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -83,6 +84,10 @@ pub(crate) const FEATURE_ROUTES: &[(Feature, &[&str])] = &[
     (Feature::Mermaid, &[crate::MERMAID_JS]),
 ];
 
+/// The routes that read agent transcripts. They are on only with `agents.enabled`, which is a
+/// section of its own and not a `[features]` switch, and never on a public server.
+pub(crate) const AGENT_ROUTES: &[&str] = &["/api/v1/commits/{id}/sessions"];
+
 /// The route of each `insights.pages` entry that is a page; a page off in the list answers 404
 /// there. `types`, `frequency` and `patterns` are sections of another page and own no route.
 pub(crate) const INSIGHT_ROUTES: &[(&str, &str)] = &[
@@ -113,6 +118,7 @@ pub(crate) fn features_of(route: &str) -> impl Iterator<Item = Feature> + '_ {
 /// Whether `route` (a matched route pattern) is served for `repo` under `cfg`.
 pub(crate) fn route_on(cfg: &Config, repo: Option<&str>, route: &str) -> bool {
     features_of(route).all(|f| cfg.feature_on(f, repo))
+        && (!AGENT_ROUTES.contains(&route) || cfg.agents_on())
         && INSIGHT_ROUTES
             .iter()
             .filter(|(_, r)| *r == route)
@@ -138,7 +144,8 @@ pub(crate) async fn repo_gate(State(app): State<Arc<App>>, req: Request, next: N
     if !route_on(&cfg, repo, &route) {
         return absent().await;
     }
-    if is_api_index(&route) {
+    // Only a read: a write to the index route is the router's to refuse, not the gate's.
+    if is_api_index(&route) && matches!(*req.method(), Method::GET | Method::HEAD) {
         let keep = |p: &str| route_on(&cfg, repo, &format!("{API}{p}"));
         let insights = cfg.feature_on(Feature::Insights, repo);
         // Untouched when nothing is off, so the default index is the registry's own answer.

@@ -23,6 +23,9 @@ pub(super) struct Settings {
     pub(super) fold_lines: usize,
     /// `worktree_enabled` for this repository: the working-tree source of a review plan.
     pub(super) worktree_on: bool,
+    /// The folders of agent transcripts, `None` when `agents.enabled` is off or the server is
+    /// public: then no transcript is listed or opened.
+    pub(super) agents: Option<Vec<std::path::PathBuf>>,
 }
 
 impl Default for Settings {
@@ -35,6 +38,7 @@ impl Default for Settings {
             review: cfg.review,
             fold_lines: cfg.limits.diff_fold_lines,
             worktree_on: true,
+            agents: None,
         }
     }
 }
@@ -81,6 +85,17 @@ impl ApiState {
         s.review = cfg.review.clone();
         s.fold_lines = cfg.limits.diff_fold_lines;
         s.worktree_on = cfg.feature_on(gitterrace_config::Feature::Worktree, Some(&name));
+        s.agents = cfg.agents_on().then(|| {
+            let home = gitterrace_config::home_dir().unwrap_or_default();
+            gitterrace_agents::expand_roots(&cfg.agents.roots, &home)
+        });
+        drop(s);
+        if !cfg.agents.enabled && self.index.newer_owner().is_none() {
+            // Switched off: nothing derived from the transcripts stays behind.
+            if let Err(e) = self.index.sessions_clear() {
+                tracing::warn!("the sessions cache was not removed: {e}");
+            }
+        }
     }
 
     pub(super) fn write_settings(&self) -> std::sync::RwLockWriteGuard<'_, Settings> {

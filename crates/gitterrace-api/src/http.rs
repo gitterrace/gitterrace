@@ -5,10 +5,10 @@ use axum::http::{HeaderValue, Request, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use gitterrace_types::api::{
-    BlameResponse, BlobResponse, CheckpointsResponse, CommitResponse, CompareResponse,
-    ContributorsResponse, EndpointDoc, FileInsight, FindingsResponse, IndexResponse, InsightList,
-    InsightResponse, LogResponse, ParamDoc, RefsResponse, RepoResponse, ReviewPlan, TreeResponse,
-    ViewedResponse, WorkState, WorktreeResponse,
+    BlameResponse, BlobResponse, CheckpointsResponse, CommitResponse, CommitSessions,
+    CompareResponse, ContributorsResponse, EndpointDoc, FileInsight, FindingsResponse,
+    IndexResponse, InsightList, InsightResponse, LogResponse, ParamDoc, RefsResponse, RepoResponse,
+    ReviewPlan, TreeResponse, ViewedResponse, WorkState, WorktreeResponse,
 };
 use serde::{Deserialize, Serialize};
 
@@ -192,6 +192,13 @@ pub(crate) async fn commit(
     Query(q): Query<CommitQuery>,
 ) -> Reply<CommitResponse> {
     blocking(&s, move |s| s.commit(&id, q.diff.unwrap_or(true), q.max_lines)).await
+}
+
+pub(crate) async fn commit_sessions(
+    State(s): State<ApiState>,
+    Path(id): Path<String>,
+) -> Reply<CommitSessions> {
+    blocking(&s, move |s| s.commit_sessions(&id)).await
 }
 
 #[derive(Deserialize)]
