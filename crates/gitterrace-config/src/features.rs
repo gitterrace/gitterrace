@@ -73,6 +73,7 @@ features! {
     AgentTrailers => agent_trailers_enabled,
     InsightBadges => insight_badges_enabled,
     ReviewBasket => review_basket_enabled,
+    Checkpoints => checkpoints_enabled,
     ; Api => api_enabled
 }
 
@@ -96,6 +97,7 @@ impl Feature {
                 | Self::RepoAdmin
                 | Self::Settings
                 | Self::ReviewBasket
+                | Self::Checkpoints
         )
     }
 }

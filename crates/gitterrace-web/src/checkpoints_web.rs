@@ -105,10 +105,13 @@ pub(crate) fn read(
     since: Option<&str>,
     until: Option<&str>,
 ) -> Result<Review> {
-    let list = a.api().and_then(|x| x.checkpoints().ok());
+    let on = crate::features::on(gitterrace_config::Feature::Checkpoints);
+    // Off: no list is read and a `since` in the address is ignored, so no copy is touched.
+    let list = on.then(|| a.api().and_then(|x| x.checkpoints().ok())).flatten();
     let persisted = list.as_ref().is_some_and(|l| l.persisted);
     let latest = list.as_ref().and_then(|l| l.checkpoints.first()).map(|c| c.id.clone());
-    let id = since.map(|s| resolved(a, s)).transpose()?;
+    let id = since.filter(|_| on).map(|s| resolved(a, s)).transpose()?;
+    let until = until.filter(|_| on);
     let choices = list.as_ref().map_or_else(Vec::new, |l| {
         l.checkpoints
             .iter()
@@ -225,6 +228,9 @@ impl Review {
     /// The buttons for the title row. Present only where marks and checkpoints can be kept:
     /// without them the page keeps viewed marks in the browser and `diffs-viewed.js` knows.
     pub(crate) fn bar(&self) -> String {
+        if !crate::features::on(gitterrace_config::Feature::Checkpoints) {
+            return String::new();
+        }
         Bar { persisted: self.persisted, mark_all: !self.files.is_empty() }
             .render()
             .unwrap_or_default()

@@ -453,6 +453,11 @@ settings! {
         /// file, blame and a diff, and its API. Its anchors are read from the working tree, so
         /// it also needs `worktree_enabled`. Never on a public server.
         review_basket_enabled: bool = true => Live,
+        /// Offer checkpoints of uncommitted work: the Checkpoint button, the Since tab and
+        /// pickers, and viewed marks kept on the server. Off, the working tree page keeps viewed
+        /// marks in the browser and takes no copies. Needs `worktree_enabled`. Never on a public
+        /// server.
+        checkpoints_enabled: bool = true => Live,
         /// Serve the JSON API (`/api/v1`). Unset means on locally and off on a public server.
         /// Server-wide.
         api_enabled: Option<bool> = None => Live,

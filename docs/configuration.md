@@ -255,6 +255,10 @@ Exceptions, each on purpose:
   button, Add to review, the marks of its findings in a file, blame and a diff,
   and its API. Its anchors are read from the working tree, so it also needs
   `worktree_enabled`. Never on a public server.
+- `checkpoints_enabled` (bool, default `true`): Offer checkpoints of uncommitted
+  work: the Checkpoint button, the Since tab and pickers, and viewed marks kept
+  on the server. Off, the working tree page keeps viewed marks in the browser
+  and takes no copies. Needs `worktree_enabled`. Never on a public server.
 - `api_enabled` (bool, default `unset`): Serve the JSON API (`/api/v1`). Unset
   means on locally and off on a public server. Server-wide.
 
