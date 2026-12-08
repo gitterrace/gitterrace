@@ -14,8 +14,9 @@ config is not checked. The snippet to paste is `configs/dist/trust.toml`.
 from __future__ import annotations
 
 import sys
-import tomllib
 from pathlib import Path
+
+import tomllib
 
 sys.dont_write_bytecode = True  # the copy in a product stays equal to its manifest
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))

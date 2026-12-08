@@ -225,6 +225,14 @@ GUARD_SCRIPT_MAX=65536
 GUARD_SCRIPT_BODIES=""
 GUARD_SCRIPT_PLAIN=""
 GUARD_SCRIPT_REFUSE=""
+# A big python body (over GUARD_SCRIPT_BIGPY_MIN) is still read by every rule through
+# GUARD_SCRIPT_BODIES, but the fallback judge copies the text once per quote, so one 50 KB file
+# (2000+ quotes) outran its deadline and refused every command naming it. The judge reads such a
+# body in line chunks from GUARD_SCRIPT_BIGPY instead, and GUARD_SCRIPT_JUDGE holds the rest. Only
+# python: a chunk cut can open a quote that hides the code after it, which a shell body must not.
+GUARD_SCRIPT_BIGPY_MIN=16384
+GUARD_SCRIPT_BIGPY=""
+GUARD_SCRIPT_JUDGE=""
 # A script FILE exempt from the staging rules: its name is *_test.sh, it sources test-sandbox.sh /
 # test_sandbox.sh, and it is tracked and unmodified in its own repo (`git ls-files
 # --error-unmatch` and `git diff --quiet HEAD` both succeed), so a script an agent just wrote or
@@ -294,7 +302,8 @@ guard_scratch_worktree_git() {
     scratch=$(cd "$GUARD_SCRATCH_DIR" 2>/dev/null && pwd -P) || return 1
     case "$scratch" in "" | / | "$HOME" | "${HOME%/*}") return 1 ;; esac
     [[ $c =~ ^git([[:space:]]+-C[[:space:]]+([^[:space:]]+))?[[:space:]]+(checkout|reset)([[:space:]]|$) ]] || return 1
-    case "$c" in *[';&|$`()<>"'"'"'\']* | *$'\n'* | *--git-dir* | *--work-tree* | *--exec-path*) return 1 ;; esac
+    local meta=";&|\$\`()<>\"'\\"
+    case "$c" in *["$meta"]* | *$'\n'* | *--git-dir* | *--work-tree* | *--exec-path*) return 1 ;; esac
     dir="${BASH_REMATCH[2]:-${GUARD_CWD:-}}"
     [ -n "$dir" ] || return 1
     _guard_scratch_args_ok "$c" || return 1
@@ -320,7 +329,9 @@ guard_script_bodies() {
     local piped='(^|[;&|[:space:]])cat[[:space:]]+([^[:space:];&|<>()]+)[[:space:]]*\|[[:space:]]*([^[:space:]]*/)?(bash|zsh|dash|ksh|sh)([[:space:]]|$)'
     GUARD_SCRIPT_BODIES=""
     GUARD_SCRIPT_PLAIN=""
-    local plain=""
+    GUARD_SCRIPT_BIGPY=""
+    GUARD_SCRIPT_JUDGE=""
+    local plain="" bigpy="" judge=""
     GUARD_SCRIPT_REFUSE=""
     bases=("${GUARD_CWD:-.}")
     cdre='(^|[;&|(]|[[:space:]])(cd|pushd)[[:space:]]+([^[:space:];&|<>()]+)'
@@ -380,6 +391,7 @@ guard_script_bodies() {
             # Written by this same command: what is on disk now is not what runs.
             if _guard_written_body "$path"; then
                 out+="$GUARD_FALLBACK_VALUE"
+                judge+="$GUARD_FALLBACK_VALUE"
                 plain+="$GUARD_FALLBACK_VALUE"
                 queue+=("$GUARD_FALLBACK_VALUE")
                 continue
@@ -431,6 +443,11 @@ guard_script_bodies() {
             if [ "${#kept[@]}" -gt 0 ]; then
                 body=$(printf '%s\n' "${kept[@]}")
                 out+="$body"$'\n'
+                if [ "$kind" = py ] && [ "${#body}" -gt "$GUARD_SCRIPT_BIGPY_MIN" ]; then
+                    bigpy+="$body"$'\n'
+                else
+                    judge+="$body"$'\n'
+                fi
                 # Sandboxed: every rule still reads it, but the git-staging rules (see
                 # guard_main) are not asked about it. Never an exe/py or a written script.
                 if [ "$kind" = shell ] && _guard_body_sandboxed "$path" "$(<"$path")"; then :; else plain+="$body"$'\n'; fi
@@ -440,6 +457,8 @@ guard_script_bodies() {
     done
     GUARD_SCRIPT_BODIES="$out"
     GUARD_SCRIPT_PLAIN="$plain"
+    GUARD_SCRIPT_BIGPY="$bigpy"
+    GUARD_SCRIPT_JUDGE="$judge"
 }
 
 # Does GUARD_CMD write the script $1 (`> x.sh`, `>> x.sh`, `tee x.sh`)? Returns 1 when not. When it
@@ -498,7 +517,7 @@ GUARD_MIN_RULES=10
 # Must EQUAL the shared file count in rules/: the selftest's degradation case deletes
 # exactly one file, so a lower floor cannot see it go. A product's own rule files are
 # counted apart, against GUARD_PRODUCT_RULE_FILES, so a missing one of THOSE is seen too.
-GUARD_SHARED_RULE_FILES=17
+GUARD_SHARED_RULE_FILES=18
 
 # Shared rules first, then each product rule dir (space-separated, relative to the product root:
 # the install's own product, never GUARD_REPO, which a caller may point at another checkout).
@@ -583,6 +602,7 @@ guard_main() {
     if [ "${GUARD_TOOL:-}" = bash ]; then
         guard_script_bodies "$GUARD_HEAD_CACHE"
         if [ -n "$GUARD_SCRIPT_BODIES" ]; then
+            GUARD_JUDGE_CMD="${GUARD_CMD:-}"$'\n'"$GUARD_SCRIPT_JUDGE"
             GUARD_CMD="${GUARD_CMD:-}"$'\n'"$GUARD_SCRIPT_BODIES"
             GUARD_HEAD_CACHE="$GUARD_HEAD_CACHE"$'\n'"$GUARD_SCRIPT_BODIES"
         fi
@@ -639,8 +659,8 @@ guard_main() {
         GUARD_ACTIVE_RULE="$rule"
         # The git-staging rules skip the body of a sandboxed script (a throwaway repo), and
         # only that body: what is typed beside it is judged as always.
-        case " git_add_scope shared_index_staging git_commit_all git_commit_index_scope git_commit_pathspec_discards_hunk " in
-            *" $rule "*)
+        case $rule in
+            git_add_scope | shared_index_staging | git_commit_all | git_commit_index_scope | git_commit_pathspec_discards_hunk)
                 if [ "${GUARD_PLAIN_CMD:-$GUARD_CMD}" != "$GUARD_CMD" ]; then
                     _sb_cmd="$GUARD_CMD" _sb_head="$GUARD_HEAD_CACHE"
                     GUARD_CMD="$GUARD_PLAIN_CMD" GUARD_HEAD_CACHE="$GUARD_PLAIN_HEAD"
@@ -700,7 +720,9 @@ guard_witness() {
     if [ -z "${GUARD_WITNESS:-}" ]; then
         # A per-user 0700 dir, never a fixed name in shared temp: another user could pre-create the
         # log or its temp file as a symlink. The dir must be a real dir this user owns.
-        local wdir="${XDG_RUNTIME_DIR:-${TMPDIR:-/var/tmp}}/guard-witness-$(id -u)"
+        local wdir uid
+        uid=$(id -u)
+        wdir="${XDG_RUNTIME_DIR:-${TMPDIR:-/var/tmp}}/guard-witness-$uid"
         mkdir -p "$wdir" 2>/dev/null && chmod 700 "$wdir" 2>/dev/null
         if [ -d "$wdir" ] && [ ! -L "$wdir" ] && [ -O "$wdir" ]; then
             GUARD_WITNESS="$wdir/witness.log"
@@ -719,8 +741,7 @@ guard_witness() {
         if [ "${n:-0}" -gt 5000 ]; then
             local tmp
             tmp=$(mktemp "$GUARD_WITNESS.XXXXXX" 2>/dev/null) || return 0
-            tail -n 2500 "$GUARD_WITNESS" >"$tmp" 2>/dev/null &&
-                mv "$tmp" "$GUARD_WITNESS" 2>/dev/null || rm -f "$tmp"
+            if tail -n 2500 "$GUARD_WITNESS" >"$tmp" 2>/dev/null && mv "$tmp" "$GUARD_WITNESS" 2>/dev/null; then :; else rm -f "$tmp"; fi
         fi
     fi
 }

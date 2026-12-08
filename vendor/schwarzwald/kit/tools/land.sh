@@ -448,7 +448,7 @@ if partial "$subj"; then
 fi
 # Skip if the same change is already on main.
 pid=$(git show "$full" | git patch-id --stable | cut -d' ' -f1)
-if git log --format=%H -200 main | xargs -I{} sh -c 'git show {} | git patch-id --stable' | cut -d' ' -f1 | grep -qx "$pid"; then
+if grep -qx "$pid" < <(git log --format=%H -200 main | xargs -I{} sh -c 'git show {} | git patch-id --stable' | cut -d' ' -f1); then
   echo "already on main: $sha"; exit 0
 fi
 before=$(git rev-parse HEAD)

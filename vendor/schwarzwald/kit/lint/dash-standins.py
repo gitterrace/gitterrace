@@ -16,7 +16,7 @@ Not scanned: `[scope] exclude` and `golden` paths, lock files, binary and data f
 (.json .svg .xcstrings .png .pdf), LICENSE, files under a `generated` folder, red-cases.
 String literals count for shape 1 only: shapes 2 and 3 read comments and prose.
 
-  dash-standins.py [--repo DIR]
+  dash-standins.py [--repo DIR] [--files PATH...]   --files: only those paths (a hook's staged files)
 """
 
 from __future__ import annotations
@@ -132,6 +132,12 @@ def self_test() -> bool:
 
 
 def main(argv: list[str]) -> int:
+    # --files A B ...: only these paths (a hook's staged files), filtered the same way as a full
+    # scan. The census floor is the full scan's to check: a hook may stage one file.
+    only = None
+    if "--files" in argv:
+        i = argv.index("--files")
+        argv, only = argv[:i], set(argv[i + 1 :])
     root, _ = config.take_repo(argv)
     cfg = config.load(root)
     if not self_test():
@@ -141,6 +147,7 @@ def main(argv: list[str]) -> int:
         r for r in config.tracked(root, scope["exclude"])
         if not r.endswith(SKIP_SUFFIX) and "red-cases" not in Path(r).parts and Path(r).name != "LICENSE"
         and "generated" not in (p.lower() for p in Path(r).parts) and not config.matches(r, scope["golden"])
+        and (only is None or r in only)
     ]
     hits, seen = [], 0
     for rel in names:
@@ -150,7 +157,7 @@ def main(argv: list[str]) -> int:
             continue
         seen += 1
         hits += scan(rel, text)
-    if seen < scope["min_files"]:
+    if only is None and seen < scope["min_files"]:
         print(f"FAIL [{RULE}] only {seen} files scanned, the census is broken")
         return 1
     if hits:

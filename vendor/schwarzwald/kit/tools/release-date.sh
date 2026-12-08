@@ -60,7 +60,7 @@ else
   version=${name#"${prefix}"}
 fi
 if git rev-parse -q --verify "refs/tags/${tag}^{commit}" >/dev/null; then
-  ref=refs/tags/${tag}^{commit}
+  ref="refs/tags/${tag}^{commit}"
   fallback="the tagged commit"
 elif [[ ${name} =~ ^[0-9]+(\.[0-9]+)*$ ]]; then
   ref=HEAD

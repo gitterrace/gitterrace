@@ -517,8 +517,31 @@ guard_fallback_judge() {
     set -f
     _GF_DEADLINE=$((SECONDS + 2))
     _GF_LATE=""
+    # Big python bodies (engine.sh, GUARD_SCRIPT_BIGPY) are judged in line chunks of their own, so
+    # a command that merely names a big script is not refused for the script's size.
+    local saved="${GUARD_CMD:-}" chunk="" line
+    [ -z "${GUARD_SCRIPT_BIGPY:-}" ] || [ -z "${GUARD_JUDGE_CMD+x}" ] || GUARD_CMD="$GUARD_JUDGE_CMD"
     _gf_judge
     rc=$?
+    if [ "$rc" = 0 ] && [ -n "${GUARD_SCRIPT_BIGPY:-}" ] && [ -n "${GUARD_JUDGE_CMD+x}" ]; then
+        # One deadline for all chunks (a fresh one for the big bodies, which are capped by
+        # GUARD_SCRIPT_MAX), so a slow body still refuses and the total stays bounded.
+        _GF_DEADLINE=$((SECONDS + 3))
+        while IFS= read -r line || [ -n "$line" ]; do
+            chunk+="$line"$'\n'
+            [ "${#chunk}" -ge 1024 ] || continue
+            GUARD_CMD="$chunk"
+            _gf_judge || { rc=1; break; }
+            chunk=""
+            [ -z "$_GF_LATE" ] || break
+        done <<<"$GUARD_SCRIPT_BIGPY"
+        if [ "$rc" = 0 ] && [ -n "$chunk" ] && [ -z "$_GF_LATE" ]; then
+            GUARD_CMD="$chunk"
+            _gf_judge
+            rc=$?
+        fi
+    fi
+    GUARD_CMD="$saved"
     if [ "$rc" = 0 ] && [ -n "$_GF_LATE" ]; then
         _gf_refuse "the command took too long to judge, so it is refused rather than allowed unjudged."
         rc=1

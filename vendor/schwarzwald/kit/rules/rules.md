@@ -65,7 +65,8 @@ belong.
 
 ## Parallel work
 
-- Run benches, timing tests and full gates through `tools/quiet.sh`, so one runs at
+- Run benches, timing tests and full gates through `tools/quiet.sh`, so one runs
+  at
   a time and only on a quiet machine.
 - Feature work builds and runs short checks only: a compile check, its own
   targeted tests, the lint for the files it touched, at most one browser or UI
@@ -90,8 +91,13 @@ belong.
   `/tmp` and never in a clone's tracked tree.
 - Before anything destructive: `git bundle create --all` into
   `~/Backups/<project>-backups/<what>-<yyyymmdd-hhmm>/`.
-- Removing: move to `~/.Trash`, never `rm -rf`. A clone goes once every commit
-  in it is on main (checked by subject after a rewrite), with a bundle first.
+- Removing: `tools/bin.sh PATH`, never `rm -rf` and never `~/.Trash`, which
+  nothing
+  empties. It moves PATH into the repo's `.wt/.trash/` and purges entries after
+  24
+  hours, so a wrong removal can be taken back for a day. A clone goes once every
+  commit in it is on main (checked by subject after a rewrite), with a bundle
+  first.
 
 ## The shared tree always compiles
 

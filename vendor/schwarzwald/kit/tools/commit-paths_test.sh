@@ -26,7 +26,7 @@ good() {
     [ "$(git -C "$t" show --name-only --format= "$sha")" = a ] && [ ! -e "$t/.git/index-t1" ]
 }
 shared_index_unchanged() {
-    [ "$(git -C "$t" ls-files -s | cksum)" = "$before" ] && ! git -C "$t" ls-tree HEAD --name-only | grep -qx b
+    [ "$(git -C "$t" ls-files -s | cksum)" = "$before" ] && ! grep -qx b < <(git -C "$t" ls-tree HEAD --name-only)
 }
 check no_paths
 check outside

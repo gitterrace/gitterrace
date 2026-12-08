@@ -67,22 +67,31 @@ t BLOCK containment "$REPO" bash '{"command":"rm -rf /etc/zz"}' "GUARD_SCRATCH_R
 t BLOCK containment "$REPO" bash '{"command":"rm -f '"$HOME"'/.jcode/config.toml"}' "a root with .. opens nothing" GUARD_SCRATCH_ROOTS="$HOME/.jcode/scratch/.."
 # A heredoc fed to python is the interpreter's input, not shell: its file writes and the
 # words inside are not commands. Only a body fed to a SHELL is re-read as code.
-# Removing is a move to the Trash: the Trash is an mv DESTINATION, and nothing more.
-t ALLOW containment "$REPO" bash '{"command":"mv '"$REPO"'/.wt/done '"$HOME"'/.Trash/done-0152"}' "mv a clone into the Trash"
-t ALLOW containment "$REPO" bash '{"command":"mv .wt/done ~/.Trash/done"}' "mv into the Trash, tilde form"
+# Removing is tools/bin.sh, a move into the repo's .wt/.trash. ~/.Trash is refused in every role:
+# nothing empties it, and agents once filled it with 1.7 TB.
+t BLOCK containment "$REPO" bash '{"command":"mv '"$REPO"'/.wt/done '"$HOME"'/.Trash/done-0152"}' "mv a clone into the Trash"
+t BLOCK containment "$REPO" bash '{"command":"mv .wt/done ~/.Trash/done"}' "mv into the Trash, tilde form"
+t BLOCK containment "$REPO" bash '{"command":"mv .wt/done ~/.Trash"}' "mv into the Trash dir itself"
+t ALLOW containment "$REPO" bash '{"command":"mv .wt/done .wt/.trash/done-0152"}' "mv a clone into the repo bin"
+t ALLOW containment "$REPO" bash '{"command":"mv '"$REPO"'/target '"$REPO"'/.wt/.trash/target-1"}' "mv a target into the repo bin, absolute"
+# The Trash block names the way out: the generic outside-the-org block would also stop the move,
+# but would send the agent looking for another place to put the clone.
+_run_engine '{"event":"pre_tool","tool":"bash","cwd":"'"$REPO"'","status":"ok","input":{"command":"mv .wt/done ~/.Trash/done"}}' "$REPO" GUARD_SELFTEST_NO_DESTRUCTIVE=1
+_assert NAMED "$(grep -q 'tools/bin.sh' <<<"$_RUN_ERR" && echo NAMED || echo "got: $(grep '^guard-' <<<"$_RUN_ERR" | tr '\n' ' ')")" \
+    "a move into the Trash is refused with tools/bin.sh named" containment
 t BLOCK containment "$REPO" bash '{"command":"rm -rf '"$HOME"'/.Trash/done"}' "rm in the Trash is still outside the org"
 t BLOCK containment "$REPO" bash '{"command":"mv '"$HOME"'/.Trash/done '"$HOME"'/Documents/x"}' "the Trash is no mv source"
 t BLOCK containment "$REPO" bash '{"command":"mv '"$HOME"'/Documents/x '"$HOME"'/.Trash/x"}' "trashing a file outside the org"
 t BLOCK containment "$REPO" bash '{"command":"cp .wt/done '"$HOME"'/.Trash/x"}' "cp into the Trash is a write outside the org"
-# Each command is judged on its own: two Trash moves in one line, each to its own destination.
-_tr="~/.Trash"
+# Each command is judged on its own: two bin moves in one line, each to its own destination.
+_tr=".wt/.trash"
 _out="$HOME/Docu""ments"
 _v="mv"
 _mv2="$_v .wt/a $_tr/a; $_v .wt/b $_tr/b"
-t ALLOW containment "$REPO" bash '{"command":"'"$_mv2"'"}' "two mv into the Trash in one command"
-t ALLOW containment "$REPO" bash '{"command":"'"${_mv2/;/ \&\&}"'"}' "two mv into the Trash joined by &&"
-t BLOCK containment "$REPO" bash '{"command":"'"$_v .wt/a $_tr/a; $_v .wt/b $_out/b"'"}' "a Trash move does not cover a second mv out of the org"
-t BLOCK containment "$REPO" bash '{"command":"'"$_v .wt/a $_tr/a; r""m -rf $_tr/a"'"}' "a Trash move does not cover an rm in the Trash"
+t ALLOW containment "$REPO" bash '{"command":"'"$_mv2"'"}' "two mv into the bin in one command"
+t ALLOW containment "$REPO" bash '{"command":"'"${_mv2/;/ \&\&}"'"}' "two mv into the bin joined by &&"
+t BLOCK containment "$REPO" bash '{"command":"'"$_v .wt/a $_tr/a; $_v .wt/b $_out/b"'"}' "a bin move does not cover a second mv out of the org"
+t BLOCK containment "$REPO" bash '{"command":"'"$_v .wt/a $_tr/a; $_v .wt/b ~/.Trash/b"'"}' "a bin move does not cover a Trash move after it"
 t ALLOW containment "$REPO" bash '{"command":"python3 - <<'"'"'PY'"'"'\nimport pathlib\npathlib.Path(\"notes.md\").write_text(\"rm -rf ~/x and git stash\")\nPY"}' "a python heredoc that writes a file"
 t ALLOW destructive_class "$REPO" bash '{"command":"python3 - <<'"'"'PY'"'"'\nopen(\"n.md\",\"w\").write(\"never git stash or sed -i\")\nPY"}' "a python heredoc naming the class as data"
 t BLOCK destructive_class "$REPO" bash '{"command":"bash <<'"'"'SH'"'"'\ngit stash\nSH"}' "the same body fed to a shell is code"
@@ -213,6 +222,33 @@ t ALLOW git_stash "$REPO" bash '{"command":"python3 .runs/sc-stash.py"}' "a pyth
     done
     printf 'pkill -f "x.app/Contents/MacOS/x"\n'
 } >"$REPO/.runs/sc-big.sh"
+# A short command naming a big harmless python script is judged on what was typed, not refused
+# for the script's size (the bug: the body was counted against the typed-command cap). Defect
+# class: any wrapper judged by its callee's size. Still refused: a huge INLINE command, a big
+# python body that holds the class, and a shell script over GUARD_SCRIPT_MAX.
+{
+    printf 'import os\n'
+    i=0
+    while [ "$i" -lt 2500 ]; do
+        printf 'x%s = "a%s"  # pad\n' "$i" "$i"
+        i=$((i + 1))
+    done
+} >"$REPO/.runs/sc-bigok.py"
+{
+    cat "$REPO/.runs/sc-bigok.py"
+    printf 'git %s\n' "st""ash"
+} >"$REPO/.runs/sc-bigbad.py"
+# The class on the FIRST line: every chunk but the trailing one must be judged too.
+{
+    printf 'git %s\n' "st""ash"
+    cat "$REPO/.runs/sc-bigok.py"
+} >"$REPO/.runs/sc-bigtop.py"
+printf '#!/usr/bin/env bash\npython3 .runs/sc-bigok.py --help\n' >"$REPO/.runs/sc-wrap.sh"
+t ALLOW destructive_class "$REPO" bash '{"command":"python3 .runs/sc-bigok.py --help"}' "a short command naming a 50 KB harmless .py"
+t ALLOW destructive_class "$REPO" bash '{"command":"bash .runs/sc-wrap.sh"}' "a wrapper script of a 50 KB harmless .py"
+t BLOCK destructive_class "$REPO" bash '{"command":"python3 .runs/sc-bigbad.py"}' "a 50 KB .py with the class on its last line"
+t BLOCK destructive_class "$REPO" bash '{"command":"python3 .runs/sc-bigtop.py"}' "a 50 KB .py with the class on its first line"
+t BLOCK destructive_class "$REPO" bash "$(jq -cn --arg c "echo $(head -c 40000 "$REPO/.runs/sc-bigok.py" | tr -d "\"'\n")" '{command:$c}')" "a 40 KB inline command is refused"
 # CPU time (user+sys, ms) of the waited-for children, from bash's `times`, into _sc_t. Scheduler
 # waits under a parallel build are not CPU, so load cannot inflate the ratio. Not called through
 # $(...): a subshell's `times` starts from zero.
@@ -703,6 +739,16 @@ t ALLOW read_size "$REPO" read '{"file_path":"'"$REPO"'/no-such-file.log"}' "rea
 t ALLOW read_size "$REPO" read '{"file_path":"'"$REPO"'/shot.png"}' "read-size: an image is not text lines"
 t ALLOW read_size "$REPO" read '{"file_path":"'"$REPO"'/lane-accept-diff.txt"}' "read-size: a lane-accept diff is read whole"
 t ADVISE read_size "$REPO" read '{"file_path":"'"$REPO"'/small.log"}' "read-size: the threshold is a key" GUARD_READ_MAX_LINES=10
+# Better tools. The table is swapped for one naming `sh` (always on PATH) and a tool that is never
+# installed, so the cases do not depend on what this machine has.
+BT_TABLE='grep sh use sh
+du zz-never-installed-tool use it'
+t ADVISE better_tools "$REPO" bash '{"command":"grep -rn foo src"}' "better-tools: grep with a better tool installed" GUARD_BETTER_TOOLS="$BT_TABLE"
+t ADVISE better_tools "$REPO" bash '{"command":"ls | grep foo"}' "better-tools: grep as a pipeline stage" GUARD_BETTER_TOOLS="$BT_TABLE"
+t ALLOW better_tools "$REPO" bash '{"command":"du -sh src"}' "better-tools: the better tool is not installed" GUARD_BETTER_TOOLS="$BT_TABLE"
+t ALLOW better_tools "$REPO" bash '{"command":"echo use grep here"}' "better-tools: grep in prose is not an invocation" GUARD_BETTER_TOOLS="$BT_TABLE"
+t ALLOW better_tools "$REPO" bash '{"command":"rg -n foo src"}' "better-tools: the better tool itself" GUARD_BETTER_TOOLS="$BT_TABLE"
+t ALLOW better_tools "$REPO" bash '{"command":"grepdiff x"}' "better-tools: a longer command name is not grep" GUARD_BETTER_TOOLS="$BT_TABLE"
 t ALLOW read_size "$REPO" read '{"file_path":"'"$REPO"'/big.log"}' "read-size: a raised threshold" GUARD_READ_MAX_LINES=5000
 t BLOCK read_size "$REPO" read '{"file_path":"'"$REPO"'/big.log"}' "read-size: block mode refuses" GUARD_READ_MODE=block
 t ALLOW read_size "$REPO" read '{"file_path":"'"$REPO"'/big.log","limit":100}' "read-size: block mode still lets a limit through" GUARD_READ_MODE=block

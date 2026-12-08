@@ -116,7 +116,7 @@ fi
 api_cfg "$scratch/status.cfg" "" /api/system/status
 up=0
 for _ in $(seq 1 "${SONAR_POLL_TRIES:-90}"); do
-  if api "$scratch/status.cfg" 2>/dev/null | grep -q '"status" *: *"UP"'; then up=1; break; fi
+  if grep -q '"status" *: *"UP"' < <(api "$scratch/status.cfg" 2>/dev/null); then up=1; break; fi
   run_bg sleep "${SONAR_POLL_SLEEP:-5}"
 done
 [ "$up" = 1 ] || die "SonarQube did not report UP in time" "check docker logs $CONTAINER, give docker 4 GB of memory, re-run"
@@ -144,7 +144,7 @@ unset SONAR_TOKEN
 api_cfg "$scratch/ce.cfg" "$token:" "/api/ce/component?component=$project_key"
 for _ in $(seq 1 "${SONAR_POLL_TRIES:-90}"); do
   ce=$(api "$scratch/ce.cfg" 2>/dev/null) || ce=""
-  if [ -n "$ce" ] && ! printf '%s' "$ce" | grep -q '"queue" *: *\[ *{'; then break; fi
+  if [ -n "$ce" ] && ! grep -q '"queue" *: *\[ *{' <<<"$ce"; then break; fi
   run_bg sleep "${SONAR_POLL_SLEEP:-5}"
 done
 

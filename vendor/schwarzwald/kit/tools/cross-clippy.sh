@@ -80,11 +80,11 @@ for t in "${targets[@]}"; do
     echo "== $t"
     case "$t" in
         *-linux-*)
-            command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 || {
+            if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
                 echo "cross-clippy: $t needs Docker, which is not running" >&2
                 unrun+=("$t")
                 continue
-            }
+            fi
             tree="$(mktemp -d "${TMPDIR:-/tmp}/cross-clippy.XXXXXX")"
             git -C "$repo" archive HEAD | tar -x -C "$tree"
             docker run --rm --platform "$(platform "$t")" -v "$tree":/src -w /src rust:1-bookworm sh -c \
@@ -93,7 +93,7 @@ for t in "${targets[@]}"; do
             rm -rf "$tree"
             ;;
         *)
-            (cd "$repo" && rustup target list --installed 2>/dev/null) | grep -qx "$t" || {
+            grep -qx "$t" < <(cd "$repo" && rustup target list --installed 2>/dev/null) || {
                 echo "cross-clippy: $t is not installed: rustup target add $t" >&2
                 unrun+=("$t")
                 continue

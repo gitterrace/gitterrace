@@ -198,7 +198,7 @@ for target in "${targets[@]}"; do
         echo "  first difference: $(cmp "${a}" "${b}" 2>&1 | sed -e "s#${copies[0]}#<one>#g" -e "s#${copies[1]}#<two>#g")"
         for pair in "${a}:${copies[0]}" "${b}:${copies[1]}"; do
           found=$(leaks "${pair%%:*}" "${pair#*:}")
-          [ -z "${found}" ] || { echo "  host paths in ${pair%%:*}:"; echo "${found}" | sed 's/^/    /'; }
+          [ -z "${found}" ] || { echo "  host paths in ${pair%%:*}:"; while IFS= read -r l; do echo "    $l"; done <<<"${found}"; }
         done
       fi
     done <<<"${la}"

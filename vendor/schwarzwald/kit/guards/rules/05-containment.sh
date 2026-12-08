@@ -119,10 +119,9 @@ _contain_segment() {
 
     # cp/ln write only the destination: judging the source blocked taking a
     # backup. mv is NOT dest-only: it destroys its source (`mv /etc/hosts /tmp/x`).
-    local dest_only=0 is_mv=0
+    local dest_only=0
     case "$seg" in
         cp\ * | ln\ * | /bin/cp\ * | /usr/bin/cp\ * | /bin/ln\ * | /usr/bin/ln\ *) dest_only=1 ;;
-        mv\ * | /bin/mv\ *) is_mv=1 ;;
     esac
 
     # Expanded like the loop below: a raw `last` never matched a quoted dest.
@@ -134,10 +133,9 @@ _contain_segment() {
 
     # A relative path is skipped only when it cannot leave the org: no `..` and
     # no `cd`.
-    local base moved=0 trash_dest=""
+    local base moved=0
     base=$(_contain_base "$cmd" "${GUARD_CWD:-$org}")
     [ "$base" = "$(_contain_norm "${GUARD_CWD:-$org}")" ] || moved=1
-    case "$last" in /*) trash_dest=$(_contain_norm "$last") ;; esac
 
     for p in $seg; do
         p=$(_contain_expand "$p")
@@ -155,11 +153,18 @@ _contain_segment() {
                 p=$(_contain_norm "$base/$p")
                 ;;
         esac
-        # Removing is a move to the Trash (rules.md, Parallel work): the Trash is a fine
-        # DESTINATION of an mv, and nothing else (not a source, not an rm target).
-        if [ "$is_mv" -eq 1 ] && [ "$p" = "$trash_dest" ]; then
-            case "$p" in "${HOME%/}/.Trash"/?*) continue ;; esac
-        fi
+        # Removing is tools/bin.sh, a move into the repo's own .wt/.trash that purges itself
+        # after a day (rules.md, Parallel work). ~/.Trash is never emptied by anyone: agents
+        # once filled it with 1.7 TB of clones and targets. So a move into it is refused by name.
+        case "$p" in
+            "${HOME%/}/.Trash" | "${HOME%/}/.Trash"/*)
+                guard_block \
+                    "this would move $p into ~/.Trash, which nothing ever empties." \
+                    "Remove a clone, target or scratch run with tools/bin.sh PATH: it moves into the" \
+                    "repo's .wt/.trash, which purges entries after 24 hours."
+                return 1
+                ;;
+        esac
         case "$p" in
             "$org" | "$org"/*) continue ;;
             "$tmp" | "$tmp"/*) continue ;;

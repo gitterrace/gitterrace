@@ -7,7 +7,7 @@ git_add_scope	rules/10-shared-checkout.sh	add( +-[A-Za-z]+)* +(\.|\./|-A|--all)	
 containment	rules/05-containment.sh	(rm|rmdir|mv|cp|dd|truncate|shred|chown|chmod|ln)	rm outside the org		cases-rules
 containment_scratch_open	rules/05-containment.sh	_contain_scratch "$p" && continue	inside the org or scratch: rm -rf ~/.jcode/scratch/zz	:	cases-rules
 containment_scratch_home	rules/05-containment.sh	case "$h/" in "$r"/*) continue ;; esac	a scratch dir of .HOME opens nothing	:	cases-rules
-containment_trash	rules/05-containment.sh	if [ "$is_mv" -eq 1 ] && [ "$p" = "$trash_dest" ]; then	rm in the Trash is still outside the org	if true; then	cases-rules
+containment_trash	rules/05-containment.sh	"${HOME%/}/.Trash" | "${HOME%/}/.Trash"/*)	a move into the Trash is refused with tools/bin.sh named	"${HOME%/}/.Trash-never-matches")	cases-rules
 workspace_test	rules/30-build-workflow.sh	cargo (nextest run|test)[^&|;]*--workspace	bare workspace nextest		cases-rules
 rtk_proxy_reads	rules/30-build-workflow.sh	git( -C [^ ]+)? (show [^ |]*:|cat-file -p)	git show ref:path		cases-rules
 cwd_has_marker	rules/40-cwd.sh	guard_cmd_is 'make[[:space:]]' && need=Makefile	make where there is no Makefile		cases-rules
@@ -89,7 +89,7 @@ script_bodies_exec	engine.sh	                [ -x "$path" ] || continue	an execu
 script_content_rule	rules/82-script-content.sh	guard_is_script_path "${GUARD_FILE:-}" || return 0	writing a .sh with a broad pkill	return 0	cases-rules
 script_content_patch	engine.sh	[ -z "${GUARD_PATCH:-}" ] || guard_patch_script_lines	apply_patch adding git stash to a .sh	:	cases-rules
 script_content_class	rules/82-script-content.sh	if [ "$GUARD_VERDICT" != block ] &&{NL}        !	writing a .zsh that runs git reset --hard	if false &&{NL}        !	cases-rules
-containment_per_segment	rules/05-containment.sh	_contain_segment "$cmd" "$org" "$seg" || return 1	a Trash move does not cover an rm in the Trash	_contain_segment "$cmd" "$org" "$seg"; return $?	cases-rules
+containment_per_segment	rules/05-containment.sh	_contain_segment "$cmd" "$org" "$seg" || return 1	a bin move does not cover a Trash move after it	_contain_segment "$cmd" "$org" "$seg"; return $?	cases-rules
 script_join_quadratic	engine.sh	kept[${#kept[@]}]="$line"	size cap|timing baseline	kept[${#kept[@]}]="$line"; _q="$_q$line"$'\n'; _q="$_q$line"; _q="$_q$line"	cases-rules
 feature_lane_full_gate	rules/15-lane-checkouts.sh	guard_cmd_is "$GUARD_FULL_GATE_CMDS" || return 0	feature lane: the full gate	return 0	cases-rules
 feature_lane_main_checkout	rules/15-lane-checkouts.sh	_role_in_main "$target" || return 0	feature lane: write in the main checkout	return 0	cases-rules
@@ -98,3 +98,7 @@ remedy_scan	tests/remedy.sh	if (s !~	a block with no remedy went unseen	if (1 ||
 witness_block_rule	engine.sh	guard_witness block "${GUARD_ACTIVE_RULE:-engine}"	witness line lacks rule	:	cases-rules
 witness_input_session	engine.sh	[ -n "${GUARD_SESSION_ID:-}" ] || GUARD_SESSION_ID="$GUARD_INPUT_SESSION"	witness line lacks rule	:	cases-rules
 baseline_hint	rules/10-shared-checkout.sh	baseline.sh save <path>	the stash refusal does not name baseline.sh	restore <path>	cases-rules
+guard_bigpy_chunks_judged	rules/fallback/fail-closed.sh	_gf_judge || { rc=1; break; }	a 50 KB .py with the class on its first line	:	cases-rules
+guard_bigpy_typed_size	engine.sh	GUARD_JUDGE_CMD="${GUARD_CMD:-}"$'\n'"$GUARD_SCRIPT_JUDGE"	a short command naming a 50 KB harmless .py	GUARD_JUDGE_CMD="${GUARD_CMD:-}"$'\n'"$GUARD_SCRIPT_BODIES"	cases-rules
+better_tools_installed	rules/66-better-tools.sh	command -v "$better" >/dev/null 2>&1 || continue	better-tools: the better tool is not installed	:	cases-rules
+better_tools_anchor	rules/66-better-tools.sh	guard_cmd_is "$old([[:space:]]|$)" || continue	better-tools: grep in prose is not an invocation	guard_cmd_has "$old" || continue	cases-rules
