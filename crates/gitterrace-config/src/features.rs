@@ -71,6 +71,7 @@ features! {
     MarkdownPreview => markdown_preview_enabled,
     Credit => credit_enabled,
     AgentTrailers => agent_trailers_enabled,
+    InsightBadges => insight_badges_enabled,
     ; Api => api_enabled
 }
 

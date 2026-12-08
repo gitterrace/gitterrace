@@ -248,6 +248,9 @@ Exceptions, each on purpose:
   license, origin) at the foot of exported pages. Server-wide.
 - `agent_trailers_enabled` (bool, default `true`): Show the agent session hints
   a commit message carries on the commit page.
+- `insight_badges_enabled` (bool, default `true`): Show the Hot chip on busy
+  files and the card of a file or folder on the blob, tree and history pages.
+  Off, the pages do not ask for it. Needs `insights_enabled`.
 - `api_enabled` (bool, default `unset`): Serve the JSON API (`/api/v1`). Unset
   means on locally and off on a public server. Server-wide.
 

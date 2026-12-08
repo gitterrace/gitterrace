@@ -446,6 +446,9 @@ settings! {
         credit_enabled: bool = true => Live,
         /// Show the agent session hints a commit message carries on the commit page.
         agent_trailers_enabled: bool = true => Live,
+        /// Show the Hot chip on busy files and the card of a file or folder on the blob, tree
+        /// and history pages. Off, the pages do not ask for it. Needs `insights_enabled`.
+        insight_badges_enabled: bool = true => Live,
         /// Serve the JSON API (`/api/v1`). Unset means on locally and off on a public server.
         /// Server-wide.
         api_enabled: Option<bool> = None => Live,

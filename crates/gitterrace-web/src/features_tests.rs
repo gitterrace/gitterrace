@@ -257,8 +257,10 @@ async fn features_off_leave_no_trace() {
 /// A switch with no route of its own: the marker its surface leaves in a core page, which the
 /// page carries with the switch on and never with it off. The page is the prefix `at`
 /// followed by the tip.
-const MARKERS: &[(Feature, &str, &str)] =
-    &[(Feature::AgentTrailers, "/commit/", "class=\"meta agents\"")];
+const MARKERS: &[(Feature, &str, &str)] = &[
+    (Feature::AgentTrailers, "/commit/", "class=\"meta agents\""),
+    (Feature::InsightBadges, "/tree/", "data-card="),
+];
 
 /// The switches without a route of their own show in the page they change.
 fn check_inline(off: &Off, page: &str, html: &str) {

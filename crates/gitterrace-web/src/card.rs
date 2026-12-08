@@ -60,8 +60,12 @@ struct Badges {
     rows: Vec<Badge>,
 }
 
-/// Where a page fetches the card of `path` at `rev`; empty when insights are off.
+/// Where a page fetches the card of `path` at `rev`; empty when insights or their badges are
+/// off, so the page names no fragment and fetches nothing.
 pub(crate) fn href(rev: &str, path: &str) -> String {
+    if !crate::features::on(Feature::InsightBadges) {
+        return String::new();
+    }
     let at = format!("/api/insight/{}", fmt::enc_seg(rev));
     if path.is_empty() {
         crate::features::href_if(Feature::Insights, &at)
