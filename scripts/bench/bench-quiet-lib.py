@@ -5,7 +5,6 @@ wait for a calm machine before each timed phase. Imported, not run."""
 from __future__ import annotations
 
 import contextlib
-import http.client
 import importlib
 import os
 import statistics
@@ -19,6 +18,7 @@ from typing import Any
 
 bl = importlib.import_module("bench-lib")
 bs = importlib.import_module("bench-scan-lib")
+be = importlib.import_module("bench-events-lib")
 
 Json = dict[str, Any]
 # A module global, not bl.cpu_secs: the self-test swaps it for a probe.
@@ -344,26 +344,18 @@ def idle_cpu(server: Any, secs: int, with_events: bool) -> float:
 @contextlib.contextmanager
 def listening(server: Any, with_events: bool = True) -> Any:
     """One /events client held open for the block, so the server runs its live watcher."""
-    stop = threading.Event()
-    if with_events:
-
-        def hold():
-            try:
-                c = http.client.HTTPConnection("127.0.0.1", server.port, timeout=5)
-                c.request("GET", f"{bl.site_prefix(server.port)}/events")
-                r = c.getresponse()
-                while not stop.is_set():
-                    with contextlib.suppress(OSError):
-                        r.fp.readline()
-            except OSError:
-                pass
-
-        threading.Thread(target=hold, daemon=True).start()
+    held = (
+        be.Held("127.0.0.1", server.port, f"{bl.site_prefix(server.port)}/events")
+        if with_events
+        else None
+    )
+    if held:
         time.sleep(1)
     try:
         yield
     finally:
-        stop.set()
+        if held:
+            held.close()
 
 
 def events_window(server: Any, secs: int) -> Json:
@@ -587,7 +579,7 @@ def self_test() -> int:
         cpu_secs = real
         _control_done = False
     ok = verdicts == [True, True, False]
-    ok &= foreign_test() and report_test() and idle_test() and cold_test()
+    ok &= foreign_test() and report_test() and idle_test() and cold_test() and be.drain_test()
     print("self-test", "ok" if ok else "FAILED")
     return 0 if ok else 1
 

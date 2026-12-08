@@ -219,6 +219,7 @@ bench-guard:
 	bash scripts/bench/bench-budget-check.sh $(CARGO_OUT)/debug/git-terrace
 	python3 scripts/bench/bench-report.py --self-test
 	python3 scripts/bench/bench-quiet-lib.py
+	python3 scripts/bench/bench-events-lib.py
 	python3 scripts/bench/bench-mem-lib.py
 	python3 scripts/bench/bench-scan-lib.py
 	python3 scripts/bench/bench-source-lib.py
