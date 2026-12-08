@@ -93,6 +93,7 @@ clippy-cross:
 lint: harness-links
 	bash vendor/schwarzwald/kit/lint/run.sh
 	python3 scripts/verify/ci-budget-check.py --self-test
+	python3 scripts/dev/cache-run.py --self-test
 
 ## deny: cargo deny, as CI's job runs it: a new advisory against a locked crate is red here
 ## first, not on a tag. Skipped with a note where cargo-deny is not installed.
