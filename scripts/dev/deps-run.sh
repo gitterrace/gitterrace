@@ -35,42 +35,31 @@ for a in "$@"; do
   esac
 done
 
-missing=()
-have() { command -v "$1" >/dev/null 2>&1; }
-note() { printf 'deps: %s\n' "$*"; }
-need() { # need <label> <present-test...>: record <label> when the test fails
-  local label=$1
-  shift
-  "$@" >/dev/null 2>&1 || missing+=("$label")
-}
+# shellcheck source=/dev/null  # not followed: shellcheck runs without -x
+. vendor/schwarzwald/kit/tools/deps-core.sh
 
-channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
-toolchain_ok() { have rustup && rustup run "$channel" cargo --version; }
+channel=$(deps_channel)
 ruff_ok() { [ "$(ruff --version 2>/dev/null | awk '{print $2}')" = "$RUFF_VERSION" ]; }
 machete_ok() { cargo machete --version 2>/dev/null | grep -qx "$MACHETE_VERSION"; }
 
-need "git" have git
-need "python3 (3.11 or newer)" python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))'
-need "rustup" have rustup
-need "rust $channel (rust-toolchain.toml)" toolchain_ok
-for i in "${!BREW_CMDS[@]}"; do need "${BREW_CMDS[$i]}" have "${BREW_CMDS[$i]}"; done
-need "ruff $RUFF_VERSION" ruff_ok
-need "cargo-machete $MACHETE_VERSION" machete_ok
-need "npm packages (node_modules)" test -d node_modules/playwright-core
+deps_need "git" have git
+deps_need "python3 (3.11 or newer)" python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))'
+deps_need "rustup" have rustup
+deps_need "rust $channel (rust-toolchain.toml)" deps_toolchain_ok
+for i in "${!BREW_CMDS[@]}"; do deps_need "${BREW_CMDS[$i]}" have "${BREW_CMDS[$i]}"; done
+deps_need "ruff $RUFF_VERSION" ruff_ok
+deps_need "cargo-machete $MACHETE_VERSION" machete_ok
+deps_need "npm packages (node_modules)" test -d node_modules/playwright-core
 
 if [ "$mode" = check ]; then
-  if [ "${#missing[@]}" -eq 0 ]; then
-    note "everything is installed"
-    exit 0
-  fi
-  note "missing:"
-  printf '  %s\n' "${missing[@]}"
+  deps_report check && exit 0
   note "run: make deps"
   exit 1
 fi
 
-if [ "${#missing[@]}" -eq 0 ] && [ "$browsers" = 0 ]; then
-  note "everything is installed"
+# shellcheck disable=SC2154  # DEPS_MISSING is set by deps-core.sh
+if [ "${#DEPS_MISSING[@]}" -eq 0 ] && [ "$browsers" = 0 ]; then
+  deps_report check
   exit 0
 fi
 
@@ -121,7 +110,7 @@ else
   exit 1
 fi
 
-toolchain_ok || {
+deps_toolchain_ok || {
   note "rustup toolchain install $channel"
   rustup toolchain install "$channel" --profile minimal --component clippy rustfmt
 }
@@ -145,14 +134,6 @@ if [ "$browsers" = 1 ]; then
   PLAYWRIGHT_SKIP_BROWSER_GC=1 node "$pwcli" install chromium webkit firefox
 fi
 
-missing=()
-need "rust $channel" toolchain_ok
-need "ruff $RUFF_VERSION" ruff_ok
-need "cargo-machete $MACHETE_VERSION" machete_ok
-for c in "${BREW_CMDS[@]}"; do need "$c" have "$c"; done
-if [ "${#missing[@]}" -gt 0 ]; then
-  note "still missing after install:"
-  printf '  %s\n' "${missing[@]}"
-  exit 1
-fi
+deps_rescan
+deps_report after || exit 1
 note "done. Next: make setup (once per machine), then make build"
