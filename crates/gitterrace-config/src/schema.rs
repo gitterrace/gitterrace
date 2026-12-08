@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 
 use gitterrace_types::{ColorScheme, DateStyle, DiffPalette, LinkStyle, Period};
 
-use crate::features::{Feature, INSIGHT_PAGES, plain_host};
+use crate::features::{INSIGHT_PAGES, plain_host};
+use crate::repo::{RepoOverride, repo_features};
 use crate::value::{Control, Show};
 
 /// The overview sidebar's sections, in their default order: what is open (the branch, then the
@@ -160,54 +161,6 @@ macro_rules! settings {
             }
         }
     };
-}
-
-/// Overrides for one repository, matched by its folder name.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct RepoOverride {
-    /// Paths (globs) left out of every insight for this repository, added to `insights.exclude`.
-    pub exclude: Vec<String>,
-    /// Features `[repo.NAME.features]` turns off for this repository. An override only turns
-    /// off: `true` is refused, so it never widens what the server-wide `[features]` serves.
-    pub features_off: Vec<Feature>,
-}
-
-/// The features `[repo.NAME.features]` turns off. Unknown, server-wide or `true` keys are
-/// errors naming the key.
-fn repo_features(name: &str, t: Option<&toml::Value>) -> Result<Vec<Feature>, crate::ConfigError> {
-    use crate::ConfigError;
-    let Some(t) = t else { return Ok(Vec::new()) };
-    let t = t.as_table().ok_or_else(|| ConfigError::Expected {
-        key: format!("repo.{name}.features"),
-        expected: "a table".to_owned(),
-    })?;
-    let mut off = Vec::new();
-    for (k, v) in t {
-        let id = format!("repo.{name}.features.{k}");
-        let f = Feature::from_key(k).ok_or_else(|| ConfigError::Invalid {
-            key: id.clone(),
-            why: "unknown feature".to_owned(),
-        })?;
-        if f.is_global_only() {
-            return Err(ConfigError::Invalid {
-                key: id,
-                why: "a server-wide feature, set it under [features]".to_owned(),
-            });
-        }
-        match v.as_bool() {
-            Some(false) => off.push(f),
-            Some(true) => {
-                return Err(ConfigError::Invalid {
-                    key: id,
-                    why: "an override only turns a feature off, set it under [features]".to_owned(),
-                });
-            }
-            None => {
-                return Err(ConfigError::Expected { key: id, expected: "bool".to_owned() });
-            }
-        }
-    }
-    Ok(off)
 }
 
 /// Range of every bounded number: (id, least, most). The least is never 0, so a limit cannot
@@ -474,9 +427,10 @@ settings! {
         /// uncommitted changes to fill it. Off, neither is shown nor computed. Needs
         /// `worktree_enabled`. Never on a public server.
         worktree_chip_enabled: bool = true => Live,
-        /// Offer the `gitterrace://` resources over MCP (repository overviews, the review basket and
-        /// the file template) and resolve a permalink with `resolve_permalink`. Off, the lists are
-        /// empty and a read or resolve is refused. Server-wide. Needs `api_enabled`.
+        /// Offer the `gitterrace://` resources over MCP (repository overviews, the review
+        /// basket and the file template) and resolve a permalink with `resolve_permalink`. Off,
+        /// the lists are empty and a read or resolve is refused. Server-wide. Needs
+        /// `api_enabled`.
         mcp_resources_enabled: bool = true => Live,
         /// Serve the JSON API (`/api/v1`). Unset means on locally and off on a public server.
         /// Server-wide.
