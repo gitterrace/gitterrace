@@ -7,11 +7,17 @@
 //! kept.
 //!
 //! - [`jsonl`] is the bounded, tolerant line reader.
+//! - [`claude`] turns one Claude Code transcript into a [`Session`].
 //! - [`redact`] decides what a snippet may show.
+//! - [`scan`] finds the transcript files of one repository under the configured roots.
 //! - [`fs`] opens a file without following a link and counts what each root was asked.
 
+pub mod claude;
 pub mod fs;
 pub mod jsonl;
 pub mod redact;
+pub mod scan;
 
+pub use claude::{Edit, Limits, Session, is_session_id, line_hash, read_session};
 pub use fs::touches;
+pub use scan::{Budget, Found, SourceFile, encode_cwd, expand_roots, find, strip_verbatim};
