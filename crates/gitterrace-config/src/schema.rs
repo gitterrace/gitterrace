@@ -444,6 +444,8 @@ settings! {
         /// Write the credit line (source, license, origin) at the foot of exported pages.
         /// Server-wide.
         credit_enabled: bool = true => Live,
+        /// Show the agent session hints a commit message carries on the commit page.
+        agent_trailers_enabled: bool = true => Live,
         /// Serve the JSON API (`/api/v1`). Unset means on locally and off on a public server.
         /// Server-wide.
         api_enabled: Option<bool> = None => Live,

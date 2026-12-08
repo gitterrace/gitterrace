@@ -8,6 +8,7 @@ use axum::{
     extract::{Path, Query, State},
     response::Html,
 };
+use gitterrace_config::Feature;
 use gitterrace_index::query::{Matcher, by};
 use serde::Deserialize;
 
@@ -491,7 +492,11 @@ pub(super) async fn commit(State(app): Shared, Path(id): Path<String>) -> Result
             rail: crate::file_rail::render(&views::file_stats(&d)),
             files: views::file_stats(&d),
             lookups: a.lookups(&id),
-            agents: crate::agent_trailers::links(&d.body),
+            agents: if crate::features::on(Feature::AgentTrailers) {
+                crate::agent_trailers::links(&d.body)
+            } else {
+                Vec::new()
+            },
             diff,
             id,
         })

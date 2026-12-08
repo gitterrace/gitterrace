@@ -70,6 +70,7 @@ features! {
     Mermaid => mermaid_enabled,
     MarkdownPreview => markdown_preview_enabled,
     Credit => credit_enabled,
+    AgentTrailers => agent_trailers_enabled,
     ; Api => api_enabled
 }
 

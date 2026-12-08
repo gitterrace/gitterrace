@@ -173,7 +173,7 @@ fn fixture(dir: &Path) -> std::path::PathBuf {
         .write("img.png", "\u{89}PNG\r\n")
         .commit("feat(core): first")
         .write("src/a.rs", "fn main() {\n}\n")
-        .commit("fix: second")
+        .commit("fix: second\n\nAgent-Session: abc123\n")
         .path()
         .to_owned()
 }
@@ -254,8 +254,19 @@ async fn features_off_leave_no_trace() {
     }
 }
 
+/// A switch with no route of its own: the marker its surface leaves in a core page, which the
+/// page carries with the switch on and never with it off. The page is the prefix `at`
+/// followed by the tip.
+const MARKERS: &[(Feature, &str, &str)] =
+    &[(Feature::AgentTrailers, "/commit/", "class=\"meta agents\"")];
+
 /// The switches without a route of their own show in the page they change.
 fn check_inline(off: &Off, page: &str, html: &str) {
+    for (f, at, marker) in MARKERS {
+        if matches!(off, Off::Key(g) if g == f) && page.starts_with(at) {
+            assert!(!html.contains(marker), "{off:?}: {page} still carries {marker}");
+        }
+    }
     // The README shows on the overview card and on its own page.
     if matches!(off, Off::Key(Feature::MarkdownPreview)) && page == "/" {
         for trace in ["markdown-body", "data-outline"] {
@@ -480,5 +491,21 @@ fn every_local_only_surface_is_classified_under_worktree() {
         if routes.iter().any(|r| r == route) {
             assert!(tools.iter().any(|t| t == tool), "{tool} does not document the refusal");
         }
+    }
+}
+
+/// Teeth for [`MARKERS`]: with every switch on, each page that must carry a marker does, so the
+/// absence the crawl asserts with the switch off is not vacuous.
+#[tokio::test]
+async fn markers_show_with_the_switch_on() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let p = fixture(dir.path());
+    let head = gitterrace_testkit::git(&p, &["rev-parse", "HEAD"]);
+    let r = crate::app_router_with(&p, Config::default()).expect("router");
+    let prefix = base(&r).await;
+    ready(&r, &prefix).await;
+    for (f, at, marker) in MARKERS {
+        let (_, html) = get(&r, &format!("{prefix}{at}{head}")).await;
+        assert!(html.contains(marker), "{f:?}: {at} lacks {marker} with the switch on");
     }
 }
