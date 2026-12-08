@@ -108,6 +108,27 @@ recorded and which `make docs-check` refuses for a published run. Runs from
 before harness 5 recorded no foreign CPU and are reported as unchecked. The
 published run is made once per release, on the release candidate commit.
 
+### Unattended nightly runs
+
+A nightly run is opportunistic. It starts only when the keyboard and mouse sat
+untouched for 10 minutes and the load average is under the limit, and a missing
+idle reading counts as busy. A run that saw foreign CPU over budget, or that
+measured an idle window again and still read busy, is dropped whole as no-data,
+never published and never compared. A clean run earlier the same day is kept.
+After 3 nights in a row without a clean run the next start prints a warning.
+The rules are `scripts/bench/bench-night-lib.py`, with its self-test.
+
+Pausing the background daemons needs root. To let the nightly run do it without
+a password, the machine owner may install a sudoers drop-in with `visudo -f
+/etc/sudoers.d/gitterrace-bench`, naming the owner's login and the checkout
+path. Nothing in the repository installs it:
+
+```text
+# Allow the owner to quiet and restore the machine for a bench, nothing else.
+<login> ALL = (root) NOPASSWD: /bin/bash <checkout>/.wt/.tools/bench-quiet.sh, \
+    /bin/bash <checkout>/.wt/.tools/bench-loud.sh
+```
+
 ### The release regression gate
 
 A release goes out only if the numbers get better or do not get worse. `make
