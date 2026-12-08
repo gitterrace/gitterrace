@@ -39,6 +39,11 @@ struct Link<'a> {
     label: &'static str,
 }
 
+/// Marks exist only for basket findings: with the basket off nothing is read for them.
+fn basket_on(a: &App) -> bool {
+    crate::gitstate::local_state(a) && crate::features::on(gitterrace_config::Feature::ReviewBasket)
+}
+
 /// The marks for `path` on a page read at `sha`, or from disk when `sha` is `None`. Empty when
 /// the basket is off here, unreadable or has nothing on the file.
 pub(crate) fn marks(a: &App, sha: Option<&str>, path: &str) -> Vec<Mark> {
@@ -63,7 +68,7 @@ pub(crate) fn diff_marks(a: &App, at: Option<&str>) -> Vec<Mark> {
 
 /// Every finding, or none when the basket is off here or unreadable.
 fn open_findings(a: &App) -> Vec<Finding> {
-    if !crate::gitstate::local_state(a) {
+    if !basket_on(a) {
         return Vec::new();
     }
     a.api().and_then(|api| api.findings().ok()).map_or_else(Vec::new, |all| all.findings)

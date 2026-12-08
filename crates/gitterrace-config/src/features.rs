@@ -72,6 +72,7 @@ features! {
     Credit => credit_enabled,
     AgentTrailers => agent_trailers_enabled,
     InsightBadges => insight_badges_enabled,
+    ReviewBasket => review_basket_enabled,
     ; Api => api_enabled
 }
 
@@ -89,7 +90,12 @@ impl Feature {
     pub const fn is_local_only(self) -> bool {
         matches!(
             self,
-            Self::Worktree | Self::Live | Self::Actions | Self::RepoAdmin | Self::Settings
+            Self::Worktree
+                | Self::Live
+                | Self::Actions
+                | Self::RepoAdmin
+                | Self::Settings
+                | Self::ReviewBasket
         )
     }
 }

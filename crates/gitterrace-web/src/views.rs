@@ -219,7 +219,10 @@ pub(crate) fn day_groups(list: &[CommitSummary], now: i64) -> Vec<crate::routes:
 /// Whether a page offers the review basket: a local server that has an owner to write for. The one
 /// place the condition is written, for a repository page and for the server's own pages alike.
 pub(crate) fn basket_on(app: &crate::app::App) -> bool {
-    crate::gitstate::local_state(app) && app.env.owner().is_some() && app.api().is_some()
+    crate::gitstate::local_state(app)
+        && crate::features::on(gitterrace_config::Feature::ReviewBasket)
+        && app.env.owner().is_some()
+        && app.api().is_some()
 }
 
 pub(crate) fn chrome(app: &crate::app::App, active: &str) -> Chrome {

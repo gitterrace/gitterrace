@@ -64,6 +64,7 @@ pub(crate) const FEATURE_ROUTES: &[(Feature, &[&str])] = &[
         ],
     ),
     (Feature::Live, &["/events"]),
+    (Feature::ReviewBasket, &["/_findings", "/api/v1/findings"]),
     (Feature::InsightBadges, &["/api/insight/{rev}", "/api/insight/{rev}/{*path}"]),
     (
         Feature::Actions,

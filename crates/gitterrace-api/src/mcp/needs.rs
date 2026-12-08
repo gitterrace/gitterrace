@@ -14,7 +14,7 @@ const TOOL_NEEDS: &[(&str, &[Feature], Option<&str>)] = &[
     ("list_checkpoints", &[Feature::Worktree], None),
     ("work_state", &[Feature::Worktree], None),
     ("list_viewed", &[Feature::Worktree], None),
-    ("list_findings", &[Feature::Worktree], None),
+    ("list_findings", &[Feature::Worktree, Feature::ReviewBasket], None),
     ("read_file", &[], None),
     ("resolve_permalink", &[], None),
     ("list_tree", &[], None),

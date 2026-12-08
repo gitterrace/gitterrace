@@ -251,6 +251,10 @@ Exceptions, each on purpose:
 - `insight_badges_enabled` (bool, default `true`): Show the Hot chip on busy
   files and the card of a file or folder on the blob, tree and history pages.
   Off, the pages do not ask for it. Needs `insights_enabled`.
+- `review_basket_enabled` (bool, default `true`): Offer the review basket: its
+  button, Add to review, the marks of its findings in a file, blame and a diff,
+  and its API. Its anchors are read from the working tree, so it also needs
+  `worktree_enabled`. Never on a public server.
 - `api_enabled` (bool, default `unset`): Serve the JSON API (`/api/v1`). Unset
   means on locally and off on a public server. Server-wide.
 

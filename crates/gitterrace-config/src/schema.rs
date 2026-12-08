@@ -449,6 +449,10 @@ settings! {
         /// Show the Hot chip on busy files and the card of a file or folder on the blob, tree
         /// and history pages. Off, the pages do not ask for it. Needs `insights_enabled`.
         insight_badges_enabled: bool = true => Live,
+        /// Offer the review basket: its button, Add to review, the marks of its findings in a
+        /// file, blame and a diff, and its API. Its anchors are read from the working tree, so
+        /// it also needs `worktree_enabled`. Never on a public server.
+        review_basket_enabled: bool = true => Live,
         /// Serve the JSON API (`/api/v1`). Unset means on locally and off on a public server.
         /// Server-wide.
         api_enabled: Option<bool> = None => Live,
