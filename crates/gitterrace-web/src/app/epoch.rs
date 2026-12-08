@@ -108,15 +108,30 @@ mod tests {
         assert!(body.contains(new) && !body.contains(old), "the API reads the new .git");
         let r = Arc::new(router.clone());
         let u = format!("{prefix}/stats/contributors");
-        wait::until("insights of the new history", || {
-            let (r, u) = (Arc::clone(&r), u.clone());
+        // The last answer is kept so a timeout says what the page still waited for: the
+        // indexing notice, or the repo id that was never computed for the new `.git`.
+        let last = Arc::new(std::sync::Mutex::new(String::new()));
+        let ok = wait::within(wait::deadline(), || {
+            let (r, u, last) = (Arc::clone(&r), u.clone(), Arc::clone(&last));
             async move {
                 let (s, body) = get(&r, &u).await;
                 assert_eq!(s, 200, "{u} while the cache rebuilds: {body}");
-                wait::indexed(&body)
+                let done = wait::indexed(&body);
+                if let Ok(mut l) = last.lock() {
+                    *l = format!(
+                        "indexing notice: {}, repo id unknown: {}, state: {:?}",
+                        body.contains("data-progress"),
+                        !wait::identified(&body),
+                        body.find("class=\"badge")
+                            .map(|i| body[i..].chars().take(160).collect::<String>()),
+                    );
+                }
+                done
             }
         })
         .await;
+        let seen = last.lock().map(|l| l.clone()).unwrap_or_default();
+        assert!(ok, "insights of the new history not within {:?}: {seen}", wait::deadline());
         let (_, body) = get(router, &format!("{prefix}/api/v1/repo")).await;
         assert!(body.contains("\"commits\":1"), "the API counts the new history: {body}");
     }
