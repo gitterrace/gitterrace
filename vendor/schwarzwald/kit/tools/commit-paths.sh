@@ -24,6 +24,7 @@ done
 [ $# -gt 0 ] || { echo "commit-paths: no paths given" >&2; exit 2; }
 
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 top=$(git -C "$repo" rev-parse --show-toplevel) || { echo "commit-paths: $repo is not a repository" >&2; exit 2; }
 top=$(cd "$top" && pwd -P)
 gitdir=$(git -C "$top" rev-parse --absolute-git-dir)
@@ -48,7 +49,12 @@ else
 fi
 trap 'rm -f "$idx"' EXIT
 export GIT_INDEX_FILE=$idx
-git -C "$top" read-tree HEAD 2>/dev/null || git -C "$top" read-tree --empty
+if git -C "$top" read-tree HEAD 2>/dev/null; then
+    # Stamp the index as built from HEAD, so the stale-index hook knows it is fresh.
+    [ -f "$here/../hooks/stale-index.sh" ] && (cd "$top" && bash "$here/../hooks/stale-index.sh" --record) || true
+else
+    git -C "$top" read-tree --empty
+fi
 git -C "$top" add -- "${rel[@]}"
 git -C "$top" commit -q -m "$msg"
 git -C "$top" rev-parse --short HEAD

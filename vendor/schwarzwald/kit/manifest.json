@@ -2,7 +2,7 @@
   "version": 2,
   "schwarzwald": null,
   "dirty": false,
-  "date": "2026-12-07T13:17:21Z",
+  "date": "2026-12-07T18:24:16Z",
   "items": [
     "bin",
     "changelog-gen",
@@ -77,7 +77,7 @@
     "tools"
   ],
   "files": {
-    "README.md": "4853e76e66e5301b2984c7d1bc68d30d2dc9663a8f31b9673ab42f21750385d3",
+    "README.md": "d653fdd82d927c209df547c115fb26dbe387a09fe15f75050130909fcc3d2140",
     "check.py": "f2010c9104de3029c23dbee64dc417efbd1ec27ddcbe9f158f118263657c6947",
     "common/Cargo.toml": "2e24d8efea4c1c0d85086ec9fb88207c554efe7992dbf53eec9e052adae498d0",
     "common/rustfmt.toml": "dd70402f4c840303db9ec2afce7480a63198f972d1ae7b4cb07327511b4da4fa",
@@ -158,8 +158,8 @@
     "hooks/commit-msg": "fda42cad749daa70bbb9f884ec97fa69c70be192f3a811d58e80630a8e13e061",
     "hooks/commit-msg_test.sh": "b8c77fade5821bf56651187ca98fb232392286df192f59a7ec88b89a371b5401",
     "hooks/pre-commit": "7a2cde15361ec470f40d95af1d9a3fb4af17dfb52281c58d52b32a3d26e2b0a9",
-    "hooks/stale-index.sh": "3ad33dd0393176c54861be5d2f3b4b885f28ee6aa93063df76797591bf68802c",
-    "hooks/stale-index_test.sh": "6c1fef4739f93be404a3047fc2f742f17810facf7662d9a705b0ddf86f7e1a0e",
+    "hooks/stale-index.sh": "7dab19442d90cd79ee6b4dd752f9f2a4ef8c23491d7bdce87aead7b7189d37e5",
+    "hooks/stale-index_test.sh": "b89bd3c097cd8e31590eab900be06c9a60c903afda299e513e28c78e0082c99a",
     "lint/actions-pin.py": "629084634515e15b6ed5b495c288ec496b67406cccb1ae37aafd91931398d520",
     "lint/changelog.py": "4e22c75bb7bc15d8d00dca249a5e690f1e2a6499156f7ac71798380ef99b538d",
     "lint/commit-dates.py": "2f26bc8253e852ca298fe3875781fc866d6b9de9d5da6f5e07b59b5c2ef426c3",
@@ -393,7 +393,7 @@
     "tools/bin_test.sh": "52e97cc7825c3692126cd25b6f72ec6ee3db7e4e043bf65b0fda3e42ccd7e63b",
     "tools/changelog-gen.sh": "b9aab876265d31419e4a9a9db33c8846311cfa1f040e48ec8de84bfe4855162a",
     "tools/clone.sh": "eecfd9e40ce57f18ee12a17d241a4dda895a5297de03438942fcddc6a33ad4b6",
-    "tools/commit-paths.sh": "9f5a33752e57792afbf0d01ab25c392f6dd6ed46b81fdc0a24a68c90d882c66e",
+    "tools/commit-paths.sh": "64c3402358354a1645b3083be05b29f4ae8b9d037a63bc7170c9a13f4f89d69c",
     "tools/commit-paths_test.sh": "f3b8c31f8b3db8534cdaf81cbe04b11a26312f06b35dd92ba400f90537866bfa",
     "tools/cross-clippy.sh": "327f83ecf1de08f84ec78759a3ddc7a25c1b05bc3c2a5caf5916e8a35a394943",
     "tools/deps-core.sh": "7f8e045ec632ed28ea5a7fd06be62b59fa99b1cba384ac2235ff607f9136cd31",

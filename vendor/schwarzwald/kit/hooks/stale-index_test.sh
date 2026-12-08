@@ -94,4 +94,22 @@ git read-tree HEAD && git rm -q --cached a
 expect "passes an ordinary deletion on a fresh index" 0
 git read-tree HEAD && printf 'l1\nL2 fixed\nl3\nl4\nl5\nl6\nl7\nl8 more\n' >land.sh && git add land.sh
 expect "passes an edit on top of HEAD's land.sh" 0
+
+# Index identity. A -> B -> A: the revert stages an older blob of the path, which is no restore
+# when the index was built from HEAD. Without a record it reads as one, as it always has.
+printf 'A\n' >rv && git add rv && git commit -qm rv-a
+printf 'B\n' >rv && git commit -qam rv-b
+printf 'A\n' >rv && printf 'five\n' >a && git read-tree HEAD && git add rv a
+expect "a revert A -> B -> A on a fresh index with no record falls back to refusing" 1
+bash "${hook}" --record
+expect "a revert A -> B -> A on an index recorded at HEAD passes" 0
+git commit -qam rv-a2
+git read-tree HEAD~1 && bash "${hook}" --record HEAD~1
+printf 'A\n' >rv && git add rv
+expect "a real restore: an index recorded at an older commit is still checked and refused" 1
+git read-tree HEAD && bash "${hook}" --record
+printf 'bogus\n' >.git/demo-index-base
+git read-tree "${stale}"
+expect "an unreadable record falls back to the content checks" 1
+rm -f .git/demo-index-base
 exit "${fail}"
