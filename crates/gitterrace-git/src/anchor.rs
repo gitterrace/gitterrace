@@ -12,6 +12,7 @@
 //! never guessed. Nothing here writes.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use gitterrace_types::AnchorStatus;
 use gix::diff::blob::{Algorithm, Diff, InternedInput};
@@ -54,7 +55,7 @@ enum Side {
 struct Reader<'a> {
     repo: &'a Repo,
     head: Option<String>,
-    view: Option<WorktreeView>,
+    view: Option<Arc<WorktreeView>>,
     memo: HashMap<(String, String), Side>,
     /// Renames from a commit to HEAD, read once per commit.
     renames: HashMap<String, HashMap<String, Option<String>>>,
@@ -243,9 +244,9 @@ pub fn anchors_now(repo: &Repo, queries: &[AnchorQuery]) -> Result<Vec<Anchor>> 
         return Ok(vec![pinned; queries.len()]);
     }
     let head = repo.resolve("HEAD").ok();
-    let view = if repo.is_committed_only() { None } else { WorktreeView::open(repo).ok() };
+    let view = if repo.is_committed_only() { None } else { repo.view_cache.view(repo).ok() };
     let mut r = Reader { repo, head, view, memo: HashMap::new(), renames: HashMap::new() };
-    let live = r.view.as_ref().is_some_and(WorktreeView::is_live);
+    let live = r.view.as_ref().is_some_and(|v| v.is_live());
     let limit = repo.text_limit();
     let mut out = Vec::with_capacity(queries.len());
     for q in queries {

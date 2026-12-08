@@ -39,6 +39,13 @@ impl Repo {
         // Committed rules only: an unreadable or empty HEAD means no rules, which only costs
         // extra scans.
         let ignore = IgnoreSet::at(self, "HEAD").ok();
+        // The kept worktree view lives as long as this callback: each nudge moves its key
+        // before the caller hears of it, and the callback drops with the watcher.
+        let bump = self.view_cache.lease().into_bumper();
+        let on_nudge = move |n: Nudge| {
+            bump(n == Nudge::Degraded);
+            on_nudge(n);
+        };
         self.events(work, ignore, rescan, os_events, on_nudge)
     }
 

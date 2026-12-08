@@ -90,6 +90,8 @@ pub struct Repo {
     refs_memo: Mutex<Option<(u64, Vec<RefInfo>)>>,
     pub(crate) commits_read: AtomicU64,
     pub(crate) tree_walks: AtomicU64,
+    /// The last worktree scan, reused while a tree watcher says nothing moved.
+    pub(crate) view_cache: crate::worktree::ViewCache,
 }
 
 impl Repo {
@@ -120,6 +122,7 @@ impl Repo {
             refs_memo: Mutex::new(None),
             commits_read: AtomicU64::new(0),
             tree_walks: AtomicU64::new(0),
+            view_cache: crate::worktree::ViewCache::default(),
         })
     }
 
@@ -271,6 +274,7 @@ impl Repo {
         if let Ok(mut i) = self.id_cache.lock() {
             *i = None;
         }
+        self.view_cache.clear();
         Ok(())
     }
 

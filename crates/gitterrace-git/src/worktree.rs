@@ -4,6 +4,7 @@
 //! files. Files may change or vanish while we read, so every per-file failure skips that file.
 
 mod beneath;
+mod cache;
 #[cfg(test)]
 mod counters;
 #[cfg(test)]
@@ -23,6 +24,7 @@ use gix::diff::blob::{Algorithm, Diff, InternedInput};
 
 use crate::error::git;
 use crate::worktree::beneath::{open_beneath, read_bounded};
+pub(crate) use crate::worktree::cache::ViewCache;
 #[cfg(test)]
 use crate::worktree::counters::held;
 #[cfg(test)]
