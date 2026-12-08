@@ -339,14 +339,15 @@ def self_test() -> int:
         if f"libcrate-{old_h}.rlib" not in deps():
             fail.append("pruned while cargo was running (busy check ignored)")
 
-        # The real pgrep guard: a process named `cargo` (a copy of sleep) must read as not quiet.
-        fake = root / "fakebin" / "cargo"
-        fake.parent.mkdir()
-        shutil.copy(shutil.which("sleep") or "sleep", fake)
-        proc = subprocess.Popen([str(fake), "30"])
+        # The real pgrep guard: a process named `cargo` must read as not quiet. exec -a renames a
+        # system sleep without copying it (macOS SIGKILLs a copied system binary, code signing).
+        proc = subprocess.Popen(["bash", "-c", "exec -a cargo sleep 30"])
         try:
             time.sleep(0.3)
-            if cargo_quiet():
+            if proc.poll() is not None:
+                # A fake that is already dead would read "quiet" and blame cargo_quiet. Refuse.
+                fail.append(f"fake cargo died before the check (exit {proc.returncode}), test invalid")
+            elif cargo_quiet():
                 fail.append("cargo_quiet said quiet while a process named cargo ran")
         finally:
             proc.kill()

@@ -246,6 +246,7 @@ t ALLOW git_stash "$REPO" bash '{"command":"python3 .runs/sc-stash.py"}' "a pyth
 printf '#!/usr/bin/env bash\npython3 .runs/sc-bigok.py --help\n' >"$REPO/.runs/sc-wrap.sh"
 t ALLOW destructive_class "$REPO" bash '{"command":"python3 .runs/sc-bigok.py --help"}' "a short command naming a 50 KB harmless .py"
 t ALLOW destructive_class "$REPO" bash '{"command":"bash .runs/sc-wrap.sh"}' "a wrapper script of a 50 KB harmless .py"
+t BLOCK destructive_class "$REPO" bash '{"command":"bash .runs/sc-wrap.sh"}' "a judge out of time refuses, never allows unjudged" GUARD_SELFTEST_DEADLINE_S=0
 t BLOCK destructive_class "$REPO" bash '{"command":"python3 .runs/sc-bigbad.py"}' "a 50 KB .py with the class on its last line"
 t BLOCK destructive_class "$REPO" bash '{"command":"python3 .runs/sc-bigtop.py"}' "a 50 KB .py with the class on its first line"
 t BLOCK destructive_class "$REPO" bash "$(jq -cn --arg c "echo $(head -c 40000 "$REPO/.runs/sc-bigok.py" | tr -d "\"'\n")" '{command:$c}')" "a 40 KB inline command is refused"

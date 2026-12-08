@@ -54,7 +54,7 @@ unset GUARD_REPO
 export GUARD_CONFIG="$REPO/schwarzwald/config/guards.env"
 
 # The machine-sensing rules neutralised, so a verdict never depends on who ran the suite.
-NEUTRAL_ENV=(GUARD_SELFTEST_NO_LSOF=1 GUARD_SELFTEST_NO_PROCFS=1 GUARD_SELFTEST_NO_INDEX=1)
+NEUTRAL_ENV=(GUARD_SELFTEST_NO_LSOF=1 GUARD_SELFTEST_NO_PROCFS=1 GUARD_SELFTEST_NO_INDEX=1 GUARD_SELFTEST_DEADLINE_S=60)
 # Every variable the config may set is cleared for each case, so the fixture's config is the
 # only source: an exported GUARD_LANE or GUARD_APP_RE in the caller's shell changes nothing.
 # shellcheck source=/dev/null
@@ -155,7 +155,7 @@ _run_engine() {
     local req="$1" repo="$2"
     shift 2
     local -a neutral=("${NEUTRAL_ENV[@]}")
-    [ -z "${_RUN_LIVE:-}" ] || neutral=(GUARD_ATTRIBUTION=1)
+    [ -z "${_RUN_LIVE:-}" ] || neutral=(GUARD_ATTRIBUTION=1 GUARD_SELFTEST_DEADLINE_S=60)
     _RUN_ERR=$(printf '%s' "$req" |
         env "${UNSET_ENV[@]}" GUARD_REPO="$repo" GUARD_ATTRIBUTION=1 \
             "${neutral[@]}" "$@" bash "$ENGINE" 2>&1 >"$_RUN_VF")

@@ -7,7 +7,8 @@
 # Cherry-picks the commit onto main, stamps author and committer date to now (one second after
 # main's tip if the clock is behind), keeps the message and the author identity. The message gets
 # no trailer: each landed sha is appended to <git-common-dir>/landed, a local file never committed.
-# Refuses a dirty main, a commit since .git/land-tip that is not in that file (opt-in, see below),
+# Refuses a dirty main, a commit since .git/land-tip that is not in that file (opt-in, see below;
+# one that is on the remote's main, fetched with a timeout, is recorded as "via origin" instead),
 # a range, a conflict, and a subject that is a partial step (rules/deny.toml [partial_subject],
 # read from the copy beside this part). A change already on main is skipped.
 # A commit whose parent is not main's tip is refused ("rebase onto main"). The last line printed is
@@ -142,6 +143,21 @@ pats = tomllib.load(open(sys.argv[1], "rb"))["partial_subject"]["patterns"]
 sys.exit(0 if any(re.search(p, sys.argv[2]) for p in pats) else 1)' "$deny" "$1"
 }
 
+# fetch_remote_main <remote>: fetch the remote's main and print its sha. Bounded by
+# LAND_FETCH_TIMEOUT seconds (default 30), never prompts. On failure prints the reason, returns 1.
+fetch_remote_main() {
+  local out pid rc=0 limit=${LAND_FETCH_TIMEOUT:-30} f
+  f=$(mktemp)
+  GIT_TERMINAL_PROMPT=0 git fetch -q --no-tags -- "$1" main >"$f" 2>&1 &
+  pid=$!
+  ( sleep "$limit"; kill "$pid" 2>/dev/null ) >/dev/null 2>&1 &
+  local dog=$!
+  wait "$pid" || rc=$?
+  kill "$dog" 2>/dev/null || true; wait "$dog" 2>/dev/null || true
+  out=$(tr '\n' ' ' <"$f"); rm -f "$f"
+  if [ "$rc" != 0 ]; then echo "git fetch exited $rc within ${limit}s: $out"; return 1; fi
+  git rev-parse --verify -q 'FETCH_HEAD^{commit}' || { echo "no commit fetched"; return 1; }
+}
 # landed_log <git log args...>: sha, author|committer identity, the dates, the subject
 landed_log() { git log --format='%h %an <%ae>|%cn <%ce> %ad|%cd %s' --date=iso "$@"; }
 # landing_cfg <land.toml>: print the [landing] gate commands, a "--" marker, the messages command
@@ -385,9 +401,23 @@ locked=1
 if [ "$lands_only" = 1 ] && [ -f "$tipfile" ]; then
   tip=$(cat "$tipfile")
   if git cat-file -e "$tip^{commit}" 2>/dev/null; then
+    # A commit that reached main another way (a fast-forward, a release fix) is not in the ledger.
+    # It counts as landed when the remote's main holds it: fetched now, bounded by a timeout, and
+    # recorded in the ledger with its reason in <git-common-dir>/landed.log. A local-only commit,
+    # and any failed fetch, stays refused.
+    origin_main="" remote=${LAND_REMOTE:-origin}
     for c in $(git rev-list "$tip..HEAD"); do
-      grep -qx "$c" "$ledger" 2>/dev/null || {
-        echo "refused: $(git rev-parse --short "$c") sits between land-tip and HEAD and is not in the landed ledger. Move it to a worktree, then reset main to $(git rev-parse --short "$tip")." >&2; exit 1; }
+      grep -qx "$c" "$ledger" 2>/dev/null && continue
+      short=$(git rev-parse --short "$c")
+      refuse_unledgered() { echo "refused: $short sits between land-tip and HEAD and is not in the landed ledger$1. Move it to a worktree, then reset main to $(git rev-parse --short "$tip")." >&2; exit 1; }
+      git remote get-url "$remote" >/dev/null 2>&1 || refuse_unledgered " (no remote '$remote' to show it landed)"
+      if [ -z "$origin_main" ]; then
+        origin_main=$(fetch_remote_main "$remote") || refuse_unledgered " (fetching $remote main failed: $origin_main)"
+      fi
+      git merge-base --is-ancestor "$c" "$origin_main" || refuse_unledgered " (and not on $remote's main)"
+      echo "$c" >>"$ledger"
+      printf '%s via %s main, recorded %s\n' "$c" "$remote" "$(date '+%Y-%m-%d %H:%M:%S %z')" >>"$common/landed.log"
+      echo "note: $short is on $remote's main, recorded in the landed ledger (via $remote)" >&2
     done
   fi
 fi

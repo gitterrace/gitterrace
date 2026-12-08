@@ -11,6 +11,14 @@ one entry, with no change to this script.
 
   ratchet-check.py [<repo>] --base REV    compare the working tree of <repo> (default .) with REV
   ratchet-check.py --self-test             prove growth and a dropped entry go red
+
+An owner-approved raise is named in the environment, never in the registry:
+
+  RATCHET_RAISE="<key>=<reason>[;<key>=<reason>]"
+
+Only the named keys may grow (a raised count or a new entry; the key is the entry or count
+name). An empty reason or a key no allowlist or count holds is refused. Every raise used prints
+to stderr with its old value, new value and reason. An unnamed key that grows stays red.
 """
 
 from __future__ import annotations
@@ -28,6 +36,20 @@ if sys.version_info < (3, 11):
 import tomllib
 
 REGISTRY = "schwarzwald/config/ratchet.toml"
+
+
+def parse_raise(text: str) -> dict[str, str]:
+    """RATCHET_RAISE as {key: reason}. An empty key or reason, or a repeated key, is refused."""
+    out: dict[str, str] = {}
+    for part in filter(None, (p.strip() for p in text.split(";"))):
+        name, sep, reason = part.partition("=")
+        name, reason = name.strip(), reason.strip()
+        if not sep or not name or not reason:
+            sys.exit(f"ratchet-check: RATCHET_RAISE needs <key>=<reason> with a reason, got {part!r}")
+        if name in out:
+            sys.exit(f"ratchet-check: RATCHET_RAISE names {name} twice")
+        out[name] = reason
+    return out
 
 
 def parse_registry(text: str) -> dict[str, Any]:
@@ -52,16 +74,28 @@ def entries(value: Any) -> dict[str, int]:
     return {json.dumps(v, sort_keys=True): 1 for v in value or []}
 
 
-def grown(before: dict[str, int], after: dict[str, int], label: str, new_ok: bool = False) -> list[str]:
-    """An allowlist may not gain a key. A [counts] entry may join (new_ok), only a raised one fails."""
+def grown(before: dict[str, int], after: dict[str, int], label: str, new_ok: bool = False,
+          raises: dict[str, str] | None = None, used: list[str] | None = None) -> list[str]:
+    """An allowlist may not gain a key. A [counts] entry may join (new_ok), only a raised one fails.
+
+    A key named in `raises` may grow; each such growth is appended to `used` for the loud report."""
     bad = []
     for k, n in sorted(after.items()):
         if k not in before:
             if new_ok:
                 continue
-            bad.append(f"{label}: gained {k}")
+            msg = f"{label}: gained {k}"
+            old = "absent"
         elif n > before[k]:
-            bad.append(f"{label}: raised {k} from {before[k]} to {n}")
+            msg = f"{label}: raised {k} from {before[k]} to {n}"
+            old = str(before[k])
+        else:
+            continue
+        if raises and k in raises:
+            if used is not None:
+                used.append(f"RATCHET RAISE: {label} {k}: {old} -> {n}, reason: {raises[k]}")
+        else:
+            bad.append(msg)
     return bad
 
 
@@ -113,11 +147,22 @@ def follow(before: dict[str, int], moved: dict[str, str]) -> dict[str, int]:
     return out
 
 
-def check(root: Path, base: str) -> list[str]:
+def check(root: Path, base: str, raises: dict[str, str] | None = None, used: list[str] | None = None) -> list[str]:
+    raises = raises or {}
+    known_keys: set[str] = set()
+    bad = _check(root, base, raises, used, known_keys)
+    unknown = sorted(set(raises) - known_keys)
+    if unknown:
+        sys.exit(f"ratchet-check: RATCHET_RAISE names unknown key(s) {unknown}: no allowlist or count holds them")
+    return bad
+
+
+def _check(root: Path, base: str, raises: dict[str, str], used: list[str] | None, known_keys: set[str]) -> list[str]:
     reg = parse_registry((root / REGISTRY).read_text())
     old_text = at_base(root, base, REGISTRY)
     old = parse_registry(old_text) if old_text else {"ratchet": [], "counts": {}, "retired": []}
-    bad = grown(entries(old["counts"]), entries(reg["counts"]), f"{REGISTRY} [counts]", new_ok=True)
+    known_keys.update(entries(reg["counts"]))
+    bad = grown(entries(old["counts"]), entries(reg["counts"]), f"{REGISTRY} [counts]", new_ok=True, raises=raises, used=used)
     bad += dropped(old, reg)
     known = {key(r) for r in old["ratchet"]}
     moved = renames(root, base)
@@ -127,7 +172,9 @@ def check(root: Path, base: str) -> list[str]:
         before_text = at_base(root, base, r["file"])
         if before_text is None:
             continue
-        bad += grown(follow(load(before_text, r["path"]), moved), load((root / r["file"]).read_text(), r["path"]), key(r))
+        now = load((root / r["file"]).read_text(), r["path"])
+        known_keys.update(now)
+        bad += grown(follow(load(before_text, r["path"]), moved), now, key(r), raises=raises, used=used)
     return bad
 
 
@@ -172,6 +219,36 @@ def rename_cases(root: Path, git: list[str], env: dict[str, str]) -> None:
     assert follow({"a": 5}, {"a": "b"}) == {"b": 5}, "a free target takes the count"
 
 
+def raise_cases(root: Path, git: list[str], env: dict[str, str], reg_text: str) -> None:
+    """RATCHET_RAISE: a named key may grow with a reason, anything else stays red or is refused."""
+    (root / REGISTRY).write_text(reg_text)
+    (root / "g.json").write_text(json.dumps({"a": {"x.rs": 2}}))
+    for args in (["add", "-A"], ["commit", "-q", "-m", "r"]):
+        subprocess.run([*git, *args], check=True, env=env)
+
+    def refused(text: str, why: str) -> None:
+        try:
+            check(root, "HEAD", parse_raise(text), [])
+        except SystemExit:
+            return
+        raise AssertionError(why)
+
+    (root / "g.json").write_text(json.dumps({"a": {"x.rs": 9, "y.rs": 1}}))
+    used: list[str] = []
+    assert check(root, "HEAD", parse_raise("x.rs=owner ok"), used), "an unnamed key that grows stays red"
+    assert any("y.rs" in b for b in check(root, "HEAD", parse_raise("x.rs=owner ok"), [])), "y.rs is still red"
+    refused("x.rs=", "an empty reason is refused")
+    refused("x.rs", "a missing reason is refused")
+    refused("nope.rs=because", "an unknown key is refused")
+    used = []
+    assert check(root, "HEAD", parse_raise("x.rs=owner ok;y.rs=new file"), used) == [], "named keys with reasons pass"
+    assert len(used) == 2 and "2 -> 9" in used[0] and "owner ok" in used[0], "each raise reports old, new, reason"
+    (root / REGISTRY).write_text(reg_text.replace("supers = 5", "supers = 6"))
+    (root / "g.json").write_text(json.dumps({"a": {"x.rs": 2}}))
+    assert check(root, "HEAD", parse_raise("supers=approved"), []) == [], "a named count may be raised"
+    assert check(root, "HEAD", {}, []), "the same raise without a name is red"
+
+
 def self_test() -> None:
     old = {"a": {"x.rs": 2}, "o": {"b": ["p"]}}
     assert grown(load(json.dumps(old), "a"), load(json.dumps(old), "a"), "t") == []
@@ -213,6 +290,7 @@ def self_test() -> None:
         (root / REGISTRY).write_text('[retired]\nentries = ["g.json a"]\n\n[counts]\nsupers = 5\n')
         assert check(root, "HEAD") == [], "a ratchet named in [retired] is a reviewed removal"
         rename_cases(root, git, env)
+        raise_cases(root, git, env, reg_text)
     print("ratchet-check self-test: ok")
 
 
@@ -226,7 +304,11 @@ def main(argv: list[str]) -> int:
     i = argv.index("--base")
     base, rest = argv[i + 1], argv[:i] + argv[i + 2:]
     root = Path(rest[0] if rest else ".").resolve()
-    bad = check(root, base)
+    raises = parse_raise(os.environ.get("RATCHET_RAISE", ""))
+    used: list[str] = []
+    bad = check(root, base, raises, used)
+    for u in used:
+        print(f"!!! {u}", file=sys.stderr)
     for b in bad:
         print(b)
     if bad:

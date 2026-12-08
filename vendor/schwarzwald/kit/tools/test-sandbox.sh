@@ -53,6 +53,8 @@ sandbox_enter() {
     local multi=0
     [ "${1:-}" != "--multi" ] || multi=1
     [ -n "${SANDBOX:-}" ] && [ -d "$SANDBOX_REPO" ] || sandbox_die "sandbox_make has not run"
+    # An inherited GIT_INDEX_FILE would make the throwaway repo read and write the enclosing repo's index.
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
     export GIT_CONFIG_GLOBAL="$SANDBOX/gitconfig"
     export GIT_CONFIG_NOSYSTEM=1
     printf '[user]\n\tname = t\n\temail = t@t\n[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n' \
@@ -85,5 +87,5 @@ sandbox_assert_isolated() {
 # sandbox_real <command...>: run a READ-ONLY command against the real repo (a test that compares
 # against the shipping tree, or asks the real repo's history something).
 sandbox_real() {
-    (cd "$SANDBOX_REAL_ROOT" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_CONFIG_GLOBAL -u GIT_CONFIG_NOSYSTEM "$@")
+    (cd "$SANDBOX_REAL_ROOT" && env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_CONFIG_GLOBAL -u GIT_CONFIG_NOSYSTEM "$@")
 }

@@ -515,7 +515,8 @@ guard_fallback_judge() {
     local had_noglob="" rc LC_ALL=C
     case "$-" in *f*) had_noglob=1 ;; esac
     set -f
-    _GF_DEADLINE=$((SECONDS + 2))
+    _gf_budget 2
+    _GF_DEADLINE=$((SECONDS + _GF_BUDGET))
     _GF_LATE=""
     # Big python bodies (engine.sh, GUARD_SCRIPT_BIGPY) are judged in line chunks of their own, so
     # a command that merely names a big script is not refused for the script's size.
@@ -526,7 +527,8 @@ guard_fallback_judge() {
     if [ "$rc" = 0 ] && [ -n "${GUARD_SCRIPT_BIGPY:-}" ] && [ -n "${GUARD_JUDGE_CMD+x}" ]; then
         # One deadline for all chunks (a fresh one for the big bodies, which are capped by
         # GUARD_SCRIPT_MAX), so a slow body still refuses and the total stays bounded.
-        _GF_DEADLINE=$((SECONDS + 3))
+        _gf_budget 3
+        _GF_DEADLINE=$((SECONDS + _GF_BUDGET))
         while IFS= read -r line || [ -n "$line" ]; do
             chunk+="$line"$'\n'
             [ "${#chunk}" -ge 1024 ] || continue
@@ -587,6 +589,16 @@ guard_fallback_too_big() {
         return 0
     fi
     return 1
+}
+
+# The judge's wall-clock budget in seconds: $1 in a hook, where the harness kills a slow hook at
+# 4 s. The selftest sets GUARD_SELFTEST_DEADLINE_S (a whole number) so a loaded CI runner cannot
+# turn an ALLOW case into a "took too long" BLOCK; 0 makes every judged command late, which is
+# the red case for the refusal itself. Sets _GF_BUDGET without a subshell: the judge must run
+# when the machine cannot fork.
+_gf_budget() {
+    _GF_BUDGET="$1"
+    case "${GUARD_SELFTEST_DEADLINE_S:-x}" in *[!0-9]*) ;; *) _GF_BUDGET="$GUARD_SELFTEST_DEADLINE_S" ;; esac
 }
 
 # Past the judge's deadline? Marks it, so the judge refuses.

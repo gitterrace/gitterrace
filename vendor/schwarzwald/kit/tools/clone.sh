@@ -11,13 +11,18 @@
 # pre-commit never run in it. The guards block a `git commit` in such a clone, and a clone
 # or a `git worktree add` made any other way.
 #
+# A <rev> that is a remote-tracking ref (origin/main) is fetched from its remote first, bounded
+# by CLONE_FETCH_TIMEOUT seconds (default 60), because the checkout's copy of it can lag. The
+# clone then gets that remote's refs too, so its origin/* sees what was pushed. A failed or
+# timed-out fetch refuses rather than starting from a stale tip.
+#
 # Refused: a label that is not lowercase kebab, a path that already exists, a repo that is
 # itself a lane clone (clone the main checkout), and a disk below the floor. The last line
 # printed is the clone's path.
 set -euo pipefail
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-usage() { sed -n '2,16s/^# \{0,1\}//p' "$0" >&2; exit 1; }
+usage() { sed -n '2,20s/^# \{0,1\}//p' "$0" >&2; exit 1; }
 label="${1:-}"
 [ -n "$label" ] && [ "${label#-}" = "$label" ] || usage
 shift
@@ -48,8 +53,29 @@ dest="$repo/$dir/$label"
 . "$here/disk-floor.sh"
 disk_floor "$repo" "$repo" || exit 1
 mkdir -p "$repo/$dir"
+remote=""
+if full="$(git -C "$repo" rev-parse --symbolic-full-name "${rev:-HEAD}" 2>/dev/null)"; then
+    while IFS= read -r r; do
+        [ -n "$r" ] && [[ $full == refs/remotes/"$r"/* ]] && remote="$r" && break
+    done < <(git -C "$repo" remote)
+fi
+if [ -n "$remote" ]; then
+    limit="${CLONE_FETCH_TIMEOUT:-60}"
+    git -C "$repo" fetch -q "$remote" & fpid=$!
+    ( sleep "$limit"; kill "$fpid" 2>/dev/null ) >/dev/null 2>&1 & wpid=$!
+    frc=0; wait "$fpid" || frc=$?
+    kill "$wpid" 2>/dev/null || true
+    wait "$wpid" 2>/dev/null || true
+    [ "$frc" = 0 ] ||
+        { echo "clone.sh: refused: fetching remote '$remote' failed or took over ${limit}s (rc=$frc); '${rev}' may be stale" >&2; exit 1; }
+fi
 git clone -q --no-local "$repo" "$dest"
-start="$(git -C "$repo" rev-parse --verify --end-of-options "${rev:-HEAD}^{commit}")"
+if [ -n "$remote" ]; then
+    git -C "$dest" fetch -q "$repo" "+refs/remotes/$remote/*:refs/remotes/$remote/*"
+fi
+src="$repo"
+[ -z "$remote" ] || src="$dest"
+start="$(git -C "$src" rev-parse --verify --end-of-options "${rev:-HEAD}^{commit}")"
 git -C "$dest" switch -q -c "$label" "$start"
 if [ -d "$dest/scripts/hooks" ]; then
     git -C "$dest" config core.hooksPath scripts/hooks
