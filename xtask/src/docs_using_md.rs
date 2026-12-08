@@ -68,6 +68,32 @@ mod tests {
     use gitterrace_api::McpServer;
 
     /// The source of the shared API types, where a response field is declared.
+    /// Every string an `enum` or `const` of the generated `docs/openapi.json` allows.
+    fn openapi_values(root: &std::path::Path) -> Vec<String> {
+        fn walk(v: &serde_json::Value, out: &mut Vec<String>) {
+            match v {
+                serde_json::Value::Object(m) => {
+                    for (k, x) in m {
+                        match (k.as_str(), x) {
+                            ("enum", serde_json::Value::Array(a)) => {
+                                out.extend(a.iter().filter_map(|s| s.as_str().map(str::to_owned)));
+                            }
+                            ("const", serde_json::Value::String(s)) => out.push(s.clone()),
+                            _ => walk(x, out),
+                        }
+                    }
+                }
+                serde_json::Value::Array(a) => a.iter().for_each(|x| walk(x, out)),
+                _ => {}
+            }
+        }
+        let text = std::fs::read_to_string(root.join("docs/openapi.json")).expect("openapi");
+        let doc: serde_json::Value = serde_json::from_str(&text).expect("openapi json");
+        let mut out = Vec::new();
+        walk(&doc, &mut out);
+        out
+    }
+
     fn types_source(root: &std::path::Path) -> String {
         let mut all = String::new();
         let mut dirs = vec![root.join("crates/gitterrace-types/src")];
@@ -97,6 +123,8 @@ mod tests {
             known.extend(d.params.iter().map(|p| p.name.clone().into_owned()));
         }
         let fields = types_source(&root);
+        // An answer's enum values, as the OpenAPI document generated from the types spells them.
+        known.extend(openapi_values(&root));
         known.extend(gitterrace_api::insight_list().map(|(name, _)| (*name).to_owned()));
         let mut bad = Vec::new();
         for word in page.split('`').skip(1).step_by(2) {

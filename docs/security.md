@@ -15,6 +15,12 @@ folder like the repository. Comparing two checkpoints reads only that
 folder. A damaged marks file is never overwritten:
 writes refuse until you remove it.
 
+With `agents.enabled`, the folder also holds `sessions`, a file derived from
+your agent transcripts: for each one its ids, folder, branch and times, one
+redacted snippet of the first prompt and, per edit, a path, a time and one-way
+hashes of the added lines. Treat it like the transcripts. It is rebuilt from
+them, owner-only, and removed when the feature is switched off.
+
 ## Assets
 
 - Working tree files, including ignored ones such as `.env`. A checkpoint copies
@@ -25,6 +31,8 @@ writes refuse until you remove it.
   `actions.toml` is code execution by design.
 - The per-process owner secret, in a 0600 file under the state folder, and the
   cookie a launched browser derives from it. No page holds either.
+- Agent transcripts (`~/.claude/projects`), which hold pasted secrets and tool
+  output. They are opt-in. Only metadata leaves them, never a body.
 - The user's other repositories and every file outside the served tree.
 
 ## Actors
@@ -75,6 +83,7 @@ codesign stamp their own data. CI runs the check on every push.
 | `open` and `gitterrace://` | the OS | Strict link parse, only known clones, no network for an unknown id |
 | Static export | wherever it is hosted | No local pages, the content security policy in a `_headers` file the host must apply |
 | Action arguments | the runner | A repository name or path that starts with `-` never opens an argv element without a `--` or a literal prefix: refused at load, and again by the runner |
+| Agent transcripts | loopback only, off by default | `agents.enabled` read from `config.toml` alone, so no repository can turn it on. Roots are absolute or `~/` paths with no other expansion. Only the folders computed from the served repository's own directories are read, never listed from the root. No link is followed and only regular `<uuid>.jsonl` files open, under caps on line, file, file count and total bytes. A prompt snippet that looks like a credential is replaced whole, lines under 12 characters are never hashed, and the page asks the API from the browser so no transcript text sits in a cached page. Answered 404 on a public server, absent from an export, and with the feature off nothing is listed or opened |
 | Repository content | rendered pages | Escaped, inline script refused, actions never load from the repository |
 
 Tests walk every route of the built server, so a new route is covered without a
@@ -132,6 +141,12 @@ nothing about who is asking, and a secret in a page is a secret given away.
 
 ## Accepted risks
 
+- A line hash in `sessions` is one-way, but whoever holds the source can
+  confirm a guess. Lines under 12 characters are not hashed, which drops the
+  short ones that are easiest to guess. Redaction of the prompt snippet is by
+  shape (keys, tokens, `NAME=value` secrets, headers, long encoded blobs): a
+  secret written as prose passes it. The `sessions` file needs the care the
+  transcripts themselves do.
 - The working tree reader checks a file and then reads it: a local process could
   swap in a symlink in between, and it already runs as the user. The open itself
   refuses a link (`O_NOFOLLOW` on Unix, the reparse point opened as itself on
