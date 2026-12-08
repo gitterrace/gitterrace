@@ -20,6 +20,9 @@ async fn an_empty_selection_reads_as_empty_on_every_insights_page() {
         let url = format!("{page}?q=author:nobody%40example.com");
         let (status, body) = get(&router, &url).await;
         assert_eq!(status, 200, "{url}");
-        assert!(!body.contains("1970"), "{url} shows a date from an empty set");
+        // The forms fmt renders the epoch in. A bare "1970" also matches random ids on the page.
+        for epoch in ["1970-01-01", "Jan 1, 1970"] {
+            assert!(!body.contains(epoch), "{url} shows a date from an empty set");
+        }
     }
 }
