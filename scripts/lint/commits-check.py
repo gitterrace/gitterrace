@@ -365,6 +365,26 @@ def commits_needing_trailer(rng: str) -> list[str]:
     return hits
 
 
+PROOF_PATHS = ("crates/", "Cargo.toml", "Cargo.lock")
+
+
+def lacks_compile_proof(files: list[str], tip: str, root: Path | None = None) -> bool:
+    """A range that touches the Rust workspace needs a compile-proof record for its tip
+    (scripts/dev/proof-run.py): the lane proved the delivery compiles before handing over."""
+    if not any(f.startswith(PROOF_PATHS) for f in files):
+        return False
+    cwd = str(root or ROOT)
+    return (
+        subprocess.run(
+            [PY, str(ROOT / "scripts/dev/proof-run.py"), "--has", tip],
+            cwd=cwd,
+            capture_output=True,
+            check=False,
+        ).returncode
+        != 0
+    )
+
+
 def self_test() -> int:
     ok = run([PY, "-c", "raise SystemExit(3)"])[0] == 3
     rust = "fn a() {}\nfn b() {}\n\n#[cfg(test)]\nmod tests {\n    fn t() {}\n}\n"
@@ -415,6 +435,17 @@ def self_test() -> int:
         ok = ok and len(hits) == 1 and "'k'" in hits[0]
         ok = ok and [s.split(" ", 1)[1] for s in skipped] == ["b.bin", "c.txt"]
         ok = ok and not removals
+    ok = ok and not lacks_compile_proof(["scripts/x.py"], "HEAD")  # no Rust, no proof needed
+    ok = ok and lacks_compile_proof(["crates/a/src/x.rs"], "no-such-rev")  # red: no record
+    with tempfile.TemporaryDirectory() as d:
+        g = ["git", "-C", d, "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run([*g, "init", "-q"], check=True)
+        subprocess.run([*g, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+        _, sha = run(["git", "-C", d, "rev-parse", "HEAD"])
+        ok = ok and lacks_compile_proof(["crates/a/src/x.rs"], "HEAD", Path(d))
+        Path(d, ".git/compile-proof").mkdir()
+        Path(d, ".git/compile-proof", sha).write_text(sha, encoding="utf-8")
+        ok = ok and not lacks_compile_proof(["crates/a/src/x.rs"], "HEAD", Path(d))  # green
     mk = (ROOT / "Makefile").read_text(encoding="utf-8")
     ok = ok and not ungated(mk)
     ok = ok and ungated(mk, [g for g in GATES if g[0] != "docs-install"]) == [
@@ -491,6 +522,13 @@ def main() -> int:
             fails += bool(code)
         else:
             print(f"SKIP messages: check out {tip} to run them")
+    if a.range:
+        _, tip = a.range.partition("..")[::2]
+        miss = lacks_compile_proof(files, tip or "HEAD")
+        if miss:
+            print("no compile-proof record for the tip: run scripts/dev/proof-run.py in the clone")
+        print(f"{'FAIL' if miss else 'PASS'} compile-proof")
+        fails += miss
     if any(f.endswith(".rs") for f in files):
         print("still needs a build: " + ", ".join(CARGO_ONLY) + " (scripts/land-check.sh)")
     print("Judgement is not checked here: read the diff for comments that earn their place.")
