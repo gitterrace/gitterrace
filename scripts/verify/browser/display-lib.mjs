@@ -18,8 +18,12 @@ export function displayPlan({ platform, browsers, env, hasCaffeinate }) {
 
 /** Applies the plan for this process: re-runs under caffeinate -d, or exits 2 saying why. */
 export function holdDisplay(browsers) {
-  const has = spawnSync('caffeinate', ['-t', '0'], { stdio: 'ignore' }).error === undefined;
   const { platform, env } = process;
+  // Probe only where a plan needs caffeinate, and bounded: `caffeinate -t 0` never returns on
+  // macOS, which hung every run (even chromium alone, even --list) before its first line.
+  const needed = displayPlan({ platform, browsers, env, hasCaffeinate: true }) !== 'run';
+  const has = needed
+    && spawnSync('caffeinate', ['-t', '1'], { stdio: 'ignore', timeout: 5000 }).error === undefined;
   const plan = displayPlan({ platform, browsers, env, hasCaffeinate: has });
   if (plan === 'run') return;
   if (plan === 'refuse') {
