@@ -134,7 +134,7 @@ github-attestations = true
 cargo-auditable = true
 cargo-cyclonedx = true
 # The licence texts of the embedded fonts and script travel in every archive.
-extra-files = ["THIRD-PARTY-NOTICES"]
+include = ["THIRD-PARTY-NOTICES"]
 pr-run-mode = "plan"
 
 # dist builds aarch64-apple-darwin on macos-14, which GitHub retired on 2026-11-02: the job
