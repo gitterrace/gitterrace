@@ -62,14 +62,12 @@
   }
 
   function open(c) {
-    var dlg = el("dialog", "ov-back send-back");
-    var box = el("form", "ov send");
-    dlg.appendChild(box);
+    var w = window.gtUi.dialog({
+      cls: "send", back: "send-back", id: "send-head", tag: "form", title: "Send to", label: "Send",
+      onClose: function () { if (cur && cur.box === dlg) cur = null; } });
+    var dlg = w.dlg, box = w.box;
     // Named fields under a named head: with targets set up the window is a small form, and a
     // bare input and text box gave no hint which was the title and which the notes.
-    var head = el("h2", "send-head", "Send to");
-    head.id = "send-head";
-    dlg.setAttribute("aria-labelledby", "send-head");
     var title = el("input", "send-title");
     title.type = "text";
     title.id = "send-title";
@@ -103,7 +101,6 @@
     foot.appendChild(hint);
     foot.appendChild(cancel);
     foot.appendChild(go);
-    box.appendChild(head);
     box.appendChild(titleLab);
     box.appendChild(title);
     box.appendChild(ctxLab);
@@ -111,7 +108,7 @@
     box.appendChild(err);
     box.appendChild(foot);
     cur = { box: dlg, targets: [] };
-    window.gtOverlay.open("send", dlg, box, { label: "Send", onClose: function () { if (cur && cur.box === dlg) cur = null; } });
+    w.open();
     ctx.focus();
     ctx.setSelectionRange(0, 0);
     // The title follows the note's first line until the user edits the title itself.

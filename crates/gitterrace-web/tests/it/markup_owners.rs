@@ -132,7 +132,7 @@ const RULES: &[Rule] = &[
             "seg_control.html",
             "app.css",
             "buttons.css",
-            "app.js",
+            "nav.js",
             "markdown.js",
         ],
         find: switches,

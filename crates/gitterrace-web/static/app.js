@@ -1,230 +1,353 @@
-// Copy-to-clipboard helpers, the toast that confirms a copy and the flash on a jumped-to line.
+// The one menu, picker and dialog builder, then the lazy script loader and the page wiring.
 // Vanilla JS, no dependencies.
+// The one way to build a menu, picker or dialog (gtUi). Loads before nav.js. Every overlay in the
+// app is made here: gtOverlay (the record of the open one, its roles, Escape, Tab and focus
+// return),
+// gtUi.overlay (a picker's box), gtUi.dialog (a modal window), gtUi.menu (items with a label, a
+// kbd hint, a handler, group heads, roles and arrow/letter keys) and gtUi.picker (a filter over a
+// list), plus the server calls the page scripts share (post, note, run). A new entry, hint or
+// role is added here once; scripts/lint/overlay-one-way-check.py
+// refuses a box or a menu role built anywhere else.
 (function () {
-  var root = document.documentElement;
-  var btn = document.getElementById("theme");
-  var order = ["system", "light", "dark"];
-  function current() {
-    return root.dataset.theme || "system";
+  "use strict";
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
   }
-  function label() {
-    if (btn) btn.setAttribute("data-tip", "Theme: " + current() + " (click to change)");
-  }
-  if (btn) {
-    label();
-    btn.addEventListener("click", function () {
-      var next = order[(order.indexOf(current()) + 1) % 3];
-      if (next === "system") delete root.dataset.theme;
-      else root.dataset.theme = next;
-      try {
-        if (next === "system") localStorage.removeItem("gitterrace-theme");
-        else localStorage.setItem("gitterrace-theme", next);
-      } catch (e) {}
-      label();
+  var baseMeta = document.querySelector('meta[name="gt-base"]');
+  var B = baseMeta ? baseMeta.content : "";
+  // A JSON write to an owner-only route: the parsed reply, or a rejection on a non-2xx status.
+  function post(url, body) {
+    return fetch(B + url, {
+      method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.json();
     });
   }
-  // One rule for every segmented control: when its choices do not fit one row beside the
-  // caption, the native select takes their place.
-  var segBoxes = Array.prototype.slice.call(document.querySelectorAll("[data-seg-select]"));
-  function fitSegs() {
-    segBoxes.forEach(function (box) {
-      box.classList.remove("narrow");
-      // The row of choices, not its box: an inline box at full width lets the row spill.
-      var segs = box.querySelector(".segs");
-      var limit = Math.min(document.documentElement.clientWidth, box.parentElement.getBoundingClientRect().right);
-      var over = box.scrollWidth > box.clientWidth + 1 || segs.scrollWidth > segs.clientWidth + 1;
-      var out = segs.getBoundingClientRect().right > limit + 1;
-      if (over || out) box.classList.add("narrow");
+  // The note line of the checkpoint bar, shared by the scripts that write there.
+  function note(text) {
+    var n = document.querySelector("[data-cpbar] .cpnote");
+    if (n) n.textContent = text;
+  }
+  // Runs an action on the server: always resolves to the reply `{ok, first_line, exit}`, a failed
+  // HTTP status without a JSON body included. Rejects only when the server cannot be reached.
+  function run(payload) {
+    return fetch("/_actions/run", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function (r) {
+      return r.json().catch(function () { return { ok: false, first_line: "HTTP " + r.status }; });
     });
   }
-  segBoxes.forEach(function (box) {
-    var sel = box.querySelector("select");
-    sel.hidden = false;
-    sel.addEventListener("change", function () {
-      var btn = box.querySelector('button[data-show="' + sel.value + '"]');
-      var radio = box.querySelector('input[value="' + sel.value + '"]');
-      if (radio) {
-        radio.checked = true;
-        radio.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-      else if (btn) btn.click();
-      else location.href = sel.value;
-    });
-    box.addEventListener("change", function (e) {
-      if (e.target.type === "radio") sel.value = e.target.value;
-    });
-    // A button switch can change from elsewhere (a keyboard shortcut): keep the select in step.
-    box.querySelectorAll("button[data-show]").forEach(function (b) {
-      b.addEventListener("click", function () { sel.value = b.getAttribute("data-show"); });
-    });
-    // A switch that stays on the page (data-seg-own on an ancestor) is marked here, the one
-    // place a segmented control's state is written; its page listens for the click.
-    if (box.closest("[data-seg-own]")) box.querySelectorAll("button[data-show]").forEach(function (b, _, all) {
-      b.addEventListener("click", function () {
-        all.forEach(function (o) { o.classList.toggle("on", o === b); o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+  // The one record of the open overlay, shared by every script (this file loads first).
+  // `top` enters the top layer: a <dialog> around `box` opens modal, a bare box as a popover.
+  // Tab wraps inside a dialog (the browser would leave for its own chrome) and closes a menu,
+  // as WAI-ARIA menus do. Escape closes. Focus goes back to the opener (`o.from`, else what had
+  // focus) unless a light-dismiss click moved it.
+  var ov = window.gtOverlay = {
+    name: null, top: null, from: null, onClose: null, shut: null,
+    open: function (name, top, box, o) {
+      ov.close();
+      o = o || {};
+      // The click that light-dismissed this anchor's popover does not reopen it.
+      var shut = ov.shut;
+      ov.shut = null;
+      if (shut && o.anchor && shut.anchor === o.anchor && Date.now() - shut.t < 400) return false;
+      var modal = top.tagName === "DIALOG";
+      // A <dialog> is its own role; the box inside it is plain.
+      if (o.menu) box.setAttribute("role", "menu");
+      else if (!modal) box.setAttribute("role", "dialog");
+      if (!top.hasAttribute("aria-labelledby")) top.setAttribute("aria-label", o.label);
+      if (!box.hasAttribute("tabindex")) box.tabIndex = -1;
+      box.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ov.close(); return; }
+        if (e.key !== "Tab") return;
+        e.preventDefault();
+        if (o.menu) { ov.close(); return; }
+        var tabbable = "a[href],button,input,textarea,select,[tabindex]:not([tabindex='-1'])";
+        var f = Array.prototype.filter.call(box.querySelectorAll(tabbable), function (x) {
+          return !x.disabled && x.offsetParent !== null;
+        });
+        if (!f.length) { box.focus(); return; }
+        var i = f.indexOf(document.activeElement);
+        var last = f.length - 1;
+        f[e.shiftKey ? (i <= 0 ? last : i - 1) : (i < 0 || i === last ? 0 : i + 1)].focus();
       });
-    });
-  });
-  fitSegs();
-  addEventListener("resize", fitSegs);
-  // A tab row too wide for the screen scrolls sideways on one line: fade its edge and bring the
-  // open tab into view.
-  var tabRows = Array.prototype.slice.call(document.querySelectorAll(".tabs"));
-  function edge(row) {
-    // Measured on the tabs themselves: WebKit's scrollWidth can run a few pixels past the end.
-    var r = row.getBoundingClientRect();
-    row.classList.toggle("over-l", row.firstElementChild.getBoundingClientRect().left < r.left - 1);
-    row.classList.toggle("over-r", row.lastElementChild.getBoundingClientRect().right > r.right + 1);
-  }
-  function fitTabs() {
-    tabRows.forEach(function (row) {
-      var on = row.querySelector('[aria-current="page"]');
-      if (on) {
-        var r = row.getBoundingClientRect(), o = on.getBoundingClientRect();
-        // Past the open tab by a fade's width, but never past the row's end.
-        if (o.right > r.right) row.scrollLeft += o.right - r.right + 32;
-        else if (o.left < r.left) row.scrollLeft -= r.left - o.left + 32;
+      ov.from = o.from || document.activeElement;
+      ov.onClose = o.onClose || null;
+      ov.name = name; ov.top = top;
+      document.body.appendChild(top);
+      if (modal) {
+        top.addEventListener("cancel", function (e) { e.preventDefault(); ov.close(); });
+        // The dialog fills the window: a press on it, not on its box, is on the backdrop.
+        top.addEventListener("mousedown", function (e) { if (e.target === top) ov.close(); });
+        top.showModal();
+      } else {
+        top.popover = "auto";
+        top.addEventListener("toggle", function (e) {
+          if (e.newState !== "closed" || ov.top !== top) return;
+          ov.shut = { anchor: o.anchor, t: Date.now() };
+          ov.close();
+        });
+        top.showPopover();
       }
-      edge(row);
-    });
-  }
-  tabRows.forEach(function (row) { row.addEventListener("scroll", function () { edge(row); }, { passive: true }); });
-  fitTabs();
-  addEventListener("resize", fitTabs);
-  // Web fonts change the widths once they arrive.
-  if (document.fonts && document.fonts.ready) void document.fonts.ready.then(function () { fitSegs(); fitTabs(); });
-  var boxes = document.querySelectorAll("[data-progress]");
-  if (!boxes.length) return;
-  var timer = setInterval(async function () {
-    try {
-      var p = await (await fetch(window.gtNav.B + "/api/progress")).json();
-      var pct = p.total ? Math.floor((p.done / p.total) * 100) : p.ready ? 100 : 0;
-      boxes.forEach(function (b) {
-        var bar = b.querySelector("progress");
-        // No value until the build reports a total: the bar keeps its indeterminate motion.
-        if (bar && p.total) bar.value = pct;
-        var t = b.querySelector(".pct");
-        if (t && p.total) t.textContent = pct + "%";
-        var s = b.querySelector(".badge.state");
-        if (s && p.state) s.textContent = p.state;
-      });
-      if (p.ready) {
-        clearInterval(timer);
-        location.reload();
+      box.focus();
+      return true;
+    },
+    // Puts a position:fixed box beside `anchor`, using the box's measured size. An anchor that is
+    // scrolled out of view is ignored: the box goes top-center, under a pinned header or at 12vh
+    // like the centered overlays. It flips above the anchor when it would overflow below, and is
+    // clamped inside the viewport. It re-places on resize and on scroll (rather than closing on
+    // scroll) so a box stays glued to a visible trigger and long lists keep their place; a
+    // ResizeObserver covers content that arrives late.
+    place: function (box, anchor) {
+      var M = 8;
+      function go() {
+        if (!box.isConnected) return;
+        var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+        var w = box.offsetWidth, h = box.offsetHeight;
+        var r = anchor && anchor.isConnected ? anchor.getBoundingClientRect() : null;
+        var seen = r && r.width + r.height > 0 && r.bottom > 0 && r.top < vh;
+        seen = seen && r.right > 0 && r.left < vw;
+        var left, top;
+        if (seen) {
+          left = r.left;
+          top = r.bottom + 6;
+          if (top + h > vh - M && r.top - 6 - h >= M) top = r.top - 6 - h;
+        } else {
+          var hd = document.querySelector("header.top");
+          var pinned = hd && /^(sticky|fixed)$/.test(getComputedStyle(hd).position);
+          left = (vw - w) / 2;
+          top = pinned ? hd.getBoundingClientRect().bottom + 8 : vh * 0.12;
+        }
+        box.style.left = Math.max(M, Math.min(left, vw - w - M)) + "px";
+        box.style.top = Math.max(M, Math.min(top, vh - h - M)) + "px";
       }
-    } catch (e) {}
-  }, 1000);
-})();
-
-// One copy path for every script, so every copy shows the same confirmation: the button that
-// asked flips to a check for a moment, and a toast names what landed on the clipboard. A copy
-// that fails says so; a silent clipboard is the bug this exists to prevent.
-(function () {
-  var FLASH_MS = 1200;
-  function toast(msg, sticky) {
-    var old = document.querySelector(".toast");
-    if (old) old.remove();
-    var t = document.createElement("div");
-    t.className = "toast";
-    t.setAttribute("role", "status");
-    t.textContent = msg;
-    document.body.appendChild(t);
-    setTimeout(function () { t.classList.add("out"); }, sticky ? 4000 : 1400);
-    setTimeout(function () { t.remove(); }, sticky ? 4400 : 1800);
-  }
-  function flash(btn) {
-    if (!btn || !btn.classList) return;
-    clearTimeout(btn._gtCopied);
-    btn.classList.add("copied");
-    btn._gtCopied = setTimeout(function () { btn.classList.remove("copied"); }, FLASH_MS);
-  }
-  function fallback(text) {
-    var ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    var ok = false;
-    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-    ta.remove();
-    return ok;
-  }
-  // copy(text, label, button): label is the toast ("Permalink copied"), button the element to
-  // flash; it defaults to the focused button, which is the one clicked or keyed.
-  function copy(text, label, btn) {
-    var target = btn || (document.activeElement && document.activeElement.closest &&
-      document.activeElement.closest("button,[role=menuitem]"));
-    var done = function () { flash(target); toast(label || "Copied"); return true; };
-    var fail = function () { toast("Copy failed"); return false; };
-    if (navigator.clipboard && window.isSecureContext !== false) {
-      return navigator.clipboard.writeText(text).then(done, function () { return fallback(text) ? done() : fail(); });
+      go();
+      window.addEventListener("resize", go);
+      window.addEventListener("scroll", go, { passive: true });
+      var ro = window.ResizeObserver ? new ResizeObserver(go) : null;
+      if (ro) ro.observe(box);
+      ov.unplace = function () {
+        window.removeEventListener("resize", go);
+        window.removeEventListener("scroll", go);
+        if (ro) ro.disconnect();
+        ov.unplace = null;
+      };
+    },
+    unplace: null,
+    close: function () {
+      var top = ov.top;
+      if (!top) return;
+      if (ov.unplace) ov.unplace();
+      var from = ov.from, done = ov.onClose;
+      ov.name = ov.top = ov.from = ov.onClose = null;
+      top.remove();
+      if (done) done();
+      var at = document.activeElement;
+      var lost = !at || at === document.body;
+      if (lost && from && from.focus && document.contains(from)) from.focus();
+    },
+    // The "g" chord: nav.js arms it, and actions.js (capture phase, runs first) leaves the
+    // armed second key to nav.js, so both read one timer.
+    chord: false, chordTimer: null,
+    armChord: function () {
+      ov.chord = true;
+      clearTimeout(ov.chordTimer);
+      ov.chordTimer = setTimeout(function () { ov.chord = false; }, 1200);
+    },
+    takeChord: function () {
+      var c = ov.chord;
+      ov.chord = false;
+      clearTimeout(ov.chordTimer);
+      return c;
     }
-    return Promise.resolve(fallback(text) ? done() : fail());
-  }
-  window.gtCopy = copy;
+  };
 
-  // Pinned heads: a head is stuck while it sits below the top of its box's content, which only
-  // happens when sticky moved it. The CSS draws the line under a pinned page head from it.
-  var heads = document.querySelectorAll(
-    ".dochead,section.file>header,main>.ph.pin,.entries tr.th:first-child th");
-  // A pinned page head's height, so anchors and the symbol rail land below it.
-  var pin = document.querySelector("main>.ph.pin");
-  function stuck() {
-    if (pin) {
-      var h = pin.getBoundingClientRect().height;
-      document.documentElement.style.setProperty("--ph-pin-h", h + "px");
+
+  // ---- boxes ----------------------------------------------------------------
+  // Anchored to a toggle button (`btn`, whose aria-expanded follows it): a popover. Otherwise a
+  // modal dialog.
+  function overlay(cls, label, btn) {
+    var box = el("div", "ov " + cls), top = box;
+    if (!btn) { top = el("dialog", "ov-back"); top.appendChild(box); }
+    var done = btn ? function () { btn.setAttribute("aria-expanded", "false"); } : null;
+    if (!ov.open(cls, top, box, { label: label, anchor: btn, onClose: done })) return null;
+    if (btn) btn.setAttribute("aria-expanded", "true");
+    return box;
+  }
+  // A modal window with a named head: `o` is
+  // {name, cls, back, label, title, id, tag, anchor, onClose}.
+  // `id` names the head and is required as a literal, so the chrome id scan sees it.
+  // The window is a <dialog> labelled by its h2; `open()` shows it and returns false when a
+  // light-dismiss swallowed the click.
+  function dialog(o) {
+    var dlg = el("dialog", "ov-back" + (o.back ? " " + o.back : ""));
+    var box = el(o.tag || "div", "ov " + o.cls);
+    var h = el("h2", o.cls + "-head", o.title);
+    h.id = o.id;
+    dlg.setAttribute("aria-labelledby", h.id);
+    dlg.appendChild(box);
+    box.appendChild(h);
+    return {
+      dlg: dlg, box: box, head: h,
+      open: function () {
+        return ov.open(o.name || o.cls, dlg, box,
+          { label: o.label || o.title, anchor: o.anchor, onClose: o.onClose });
+      }
+    };
+  }
+
+  // ---- menu -----------------------------------------------------------------
+  // `o` is {name, cls, label, anchor, from, onClose, items}. An item is one of
+  //   {label, key, fn, cls, off, tip}  an entry: `key` shows as a kbd and works while the menu
+  //                                    is open; `off` marks it aria-disabled (fn still runs, so
+  //                                    the caller can say why)
+  //   {head: "Copy"}                   a group head
+  //   {sep: true}                      a rule
+  //   {note: "text", cls}              a line that is no entry
+  //   {node: li}                       a ready item (a link)
+  // Returns {box, items} or null when the open was swallowed.
+  function menu(o) {
+    var box = el("div", "ov anchored " + (o.cls || ""));
+    var list = el("ul", "ov-list");
+    list.setAttribute("role", "presentation");
+    box.appendChild(list);
+    var entries = [], fns = [], keys = {};
+    var sel = 0;
+    function focus(i) {
+      sel = Math.max(0, Math.min(entries.length - 1, i));
+      entries.forEach(function (x, j) { x.classList.toggle("on", j === sel); });
+      entries[sel].focus();
     }
-    heads.forEach(function (h) {
-      if (getComputedStyle(h).position !== "sticky") { h.removeAttribute("data-stuck"); return; }
-      var box = h.closest(".card,section.file") || h.parentElement;
-      var natural = box.getBoundingClientRect().top + box.clientTop + parseFloat(getComputedStyle(box).paddingTop);
-      h.toggleAttribute("data-stuck", h.getBoundingClientRect().top > natural + 0.5);
+    o.items.forEach(function (it) {
+      if (it.head != null) {
+        var h = el("li", "grp", it.head);
+        h.setAttribute("role", "presentation");
+        list.appendChild(h);
+      } else if (it.sep) {
+        var s = el("li", "sep");
+        s.setAttribute("role", "separator");
+        list.appendChild(s);
+      } else if (it.note != null) {
+        var n = el("li", it.cls || "", it.note);
+        n.setAttribute("role", "presentation");
+        list.appendChild(n);
+      } else if (it.node) {
+        list.appendChild(it.node);
+      } else {
+        var li = el("li", it.cls || "");
+        li.setAttribute("role", "menuitem");
+        li.tabIndex = -1;
+        li.appendChild(el("span", "name", it.label));
+        if (it.key) li.appendChild(el("kbd", "", it.key));
+        if (it.off) {
+          li.classList.add("off");
+          li.setAttribute("aria-disabled", "true");
+          if (it.tip) li.setAttribute("data-tip", it.tip);
+        }
+        li.addEventListener("click", function (e) { it.fn(e, li); });
+        li.addEventListener("mousemove", function () { focus(entries.indexOf(li)); });
+        list.appendChild(li);
+        if (it.key && !(it.key in keys)) keys[it.key] = entries.length;
+        entries.push(li);
+        fns.push(it.fn);
+      }
     });
+    // The key press itself is handed to the item, so a user action sees a trusted event.
+    box.addEventListener("keydown", function (e) {
+      e.stopPropagation();
+      if (e.key === "Escape" || e.key === "Tab") return;
+      if (e.key === "ArrowDown") focus(sel + 1);
+      else if (e.key === "ArrowUp") focus(sel - 1);
+      else if (e.key === "Enter" || e.key === " ") fns[sel](e, entries[sel]);
+      else if (e.key in keys) { focus(keys[e.key]); fns[keys[e.key]](e, entries[keys[e.key]]); }
+      else return;
+      e.preventDefault();
+    });
+    var opened = ov.open(o.name || "menu", box, box,
+      { menu: true, label: o.label, from: o.from, anchor: o.anchor, onClose: o.onClose });
+    if (!opened) return null;
+    if (o.anchor !== undefined) ov.place(box, o.anchor);
+    focus(0);
+    return { box: box, items: entries };
   }
-  if (heads.length) {
-    var queued = false;
-    var later = function () { if (!queued) { queued = true; requestAnimationFrame(function () { queued = false; stuck(); }); } };
-    window.addEventListener("scroll", later, { passive: true });
-    window.addEventListener("resize", later);
-    stuck();
-  }
-  // A chart of links is one tab stop: the arrow keys move between its marks, Home and End jump
-  // to the ends, Enter follows the focused mark and Tab leaves the chart.
-  document.addEventListener("keydown", function (e) {
-    var svg = e.target.closest && e.target.closest("svg[data-marks]");
-    var step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-    if (!svg || (!step && e.key !== "Home" && e.key !== "End")) return;
-    var marks = Array.prototype.slice.call(svg.querySelectorAll("a[href]"));
-    if (!marks.length) return;
-    var at = marks.indexOf(e.target);
-    var last = marks.length - 1, next;
-    if (e.key === "Home") next = 0;
-    else if (e.key === "End" || (at < 0 && step < 0)) next = last;
-    else next = at < 0 ? 0 : Math.max(0, Math.min(last, at + step));
-    marks[next].focus();
-    e.preventDefault();
-  });
-  window.gtToast = toast;
-  // Image diffs: CSS shows the checked view. The choice is kept per browser; on a phone,
-  // where the sides stack anyway, the overlay is the default.
-  var mediaViews = document.querySelectorAll("[data-media-view]");
-  if (mediaViews.length) {
-    var KEY = "gitterrace-media-view", saved = null;
-    try { saved = localStorage.getItem(KEY); } catch (e) {}
-    var first = saved || (matchMedia("(max-width:600px)").matches ? "overlay" : "sides");
-    mediaViews.forEach(function (box) {
-      var r = box.querySelector('input[value="' + first + '"]');
-      if (r) r.checked = true;
-      box.addEventListener("change", function (e) {
-        if (e.target.type !== "radio") return;
-        try { localStorage.setItem(KEY, e.target.value); } catch (x) {}
+
+  // ---- picker ---------------------------------------------------------------
+  // A filter field over a list inside `box`: arrows or ctrl-n/p move, Enter chooses.
+  function picker(box, placeholder, getItems, render, choose, hint, none) {
+    var input = el("input", "ov-input");
+    input.placeholder = placeholder;
+    input.setAttribute("aria-label", placeholder);
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    var list = el("ul", "ov-list");
+    list.setAttribute("role", "listbox");
+    list.setAttribute("aria-label", placeholder);
+    var foot = el("div", "ov-foot", hint || "");
+    box.appendChild(input);
+    box.appendChild(list);
+    box.appendChild(foot);
+    var shown = [], sel = 0;
+    function paint() {
+      list.textContent = "";
+      shown.forEach(function (it, i) {
+        var li = el("li", i === sel ? "on" : "");
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", i === sel ? "true" : "false");
+        render(li, it, input.value);
+        li.addEventListener("mousedown", function (e) { e.preventDefault(); choose(it); });
+        li.addEventListener("mousemove", function () { if (sel !== i) { sel = i; mark(); } });
+        list.appendChild(li);
       });
-      var cut = box.querySelector("[data-media-cut]");
-      if (cut) cut.addEventListener("input", function () { box.style.setProperty("--cut", cut.value + "%"); });
+      if (!shown.length) {
+        var none_ = el("li", "none", none || "No matches");
+        none_.setAttribute("role", "presentation");
+        list.appendChild(none_);
+      }
+    }
+    function mark() {
+      var kids = list.children;
+      for (var i = 0; i < kids.length; i++) {
+        kids[i].classList.toggle("on", i === sel);
+        if (kids[i].getAttribute("role") === "option") {
+          kids[i].setAttribute("aria-selected", i === sel ? "true" : "false");
+        }
+      }
+      var cur = kids[sel];
+      if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest" });
+    }
+    function refresh() {
+      shown = getItems(input.value.trim().toLowerCase());
+      sel = 0;
+      paint();
+    }
+    input.addEventListener("input", refresh);
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) {
+        sel = Math.min(sel + 1, shown.length - 1);
+        mark();
+        e.preventDefault();
+      } else if (e.key === "ArrowUp" || (e.ctrlKey && e.key === "p")) {
+        sel = Math.max(sel - 1, 0);
+        mark();
+        e.preventDefault();
+      }
+      else if (e.key === "Enter") { if (shown[sel]) choose(shown[sel], e); e.preventDefault(); }
     });
+    input.focus();
+    return { refresh: refresh, input: input };
   }
+
+  window.gtUi = {
+    el: el, overlay: overlay, dialog: dialog, menu: menu, picker: picker,
+    post: post, note: note, run: run,
+  };
 })();
 
 

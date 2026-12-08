@@ -254,12 +254,7 @@
     if (commit) loc.sha = commit;
     if (t.path) loc.path = t.path;
     if (t.lines) loc.lines = t.lines;
-    fetch("/_actions/run", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: a.id, kind: t.kind, locator: loc })
-    }).then(function (r) { return r.json().catch(function () { return { ok: false, first_line: "HTTP " + r.status }; }); })
+    window.gtUi.run({ action: a.id, kind: t.kind, locator: loc })
       .then(function (res) {
         if (res.ok) { if (res.first_line) toast(a.label + ": " + res.first_line, true); }
         else toast(a.label + " failed" + (res.exit != null ? " (exit " + res.exit + ")" : "") + (res.first_line ? ": " + res.first_line : ""), true);
@@ -279,42 +274,23 @@
   function openMenu(t, anchor) {
     closeMenu();
     menuOpener = anchor || null;
-    var box = el("div", "ov anchored actmenu");
-    var list = el("ul", "ov-list");
-    box.appendChild(list);
-    var items = [], fns = [];
-    function add(label, key, fn, cls) {
-      var li = el("li", cls || "", null);
-      li.setAttribute("role", "menuitem");
-      li.tabIndex = -1;
-      li.appendChild(el("span", "name", label));
-      if (key) li.appendChild(el("kbd", "", key));
-      li.addEventListener("click", function (e) { fn(e, li); });
-      li.addEventListener("mousemove", function () { focus(items.indexOf(li)); });
-      list.appendChild(li);
-      items.push(li);
-      fns.push(fn);
-      return li;
-    }
-    function head(text) { var h = el("li", "grp", text); h.setAttribute("role", "presentation"); list.appendChild(h); }
-    head("Copy");
-    add("Copy permalink", "p", function () { copy(permalink(t), "Permalink copied"); closeMenu(); });
-    add("Copy as markdown", "m", function () { copy(markdown(t), "Markdown copied"); closeMenu(); });
-    var keys = { p: 0, m: 1 };
+    var items = [];
+    items.push({ head: "Copy" });
+    items.push({ label: "Copy permalink", key: "p", fn: function () { copy(permalink(t), "Permalink copied"); closeMenu(); } });
+    items.push({ label: "Copy as markdown", key: "m", fn: function () { copy(markdown(t), "Markdown copied"); closeMenu(); } });
     // Send to reads its targets from the actions routes: with actions off it is not offered.
     if (OFF.indexOf("actions") < 0) {
-      head("Share");
-      add("Send to\u2026", "s", function () {
+      items.push({ head: "Share" });
+      items.push({ label: "Send to\u2026", key: "s", fn: function () {
         closeMenu();
         window.gtLazy("send", function () { window.gtSend.open({ kind: t.kind, path: t.path || "", lines: t.lines || null, subject: t.subject || "", sha: commit, link: permalink(t), markdown: markdown(t), text: t.text || "", marked: t.marked || t.quote || "" }); });
-      });
-      keys.s = 2;
+      } });
     }
     // The review basket keeps a note about this selection. Offered only where the server
     // rendered the basket's button (a local server with an owner).
     if (document.getElementById("basketbtn") && commit) {
-      head("Review");
-      add("Add to review\u2026", "r", function () {
+      items.push({ head: "Review" });
+      items.push({ label: "Add to review\u2026", key: "r", fn: function () {
         closeMenu();
         window.gtLazy("basket", function () {
           var label = ref(t) || t.subject || document.title;
@@ -323,31 +299,26 @@
           if (t.lines) c.lines = t.lines;
           window.gtBasket.add(c);
         });
-      });
-      keys.r = items.length - 1;
+      } });
     }
     // A page may name one place its menu opens (compare: the head commit).
     var open = document.querySelector('meta[name="gt-open"]');
     if (open) {
-      head("Open");
-      add(open.dataset.label || "Open", "", function () { closeMenu(); location.href = open.content; });
+      items.push({ head: "Open" });
+      items.push({ label: open.dataset.label || "Open", fn: function () { closeMenu(); location.href = open.content; } });
     }
     // Every view lists the same entries in the same order (the server's one list); an action
     // the selection does not fit stays, disabled, with the server's reason as its tip.
-    if (mine.length) { list.appendChild(el("li", "sep")); head("Your actions"); }
+    if (mine.length) items.push({ sep: true }, { head: "Your actions" });
     mine.forEach(function (a) {
-      if (a.key && !(a.key in keys)) keys[a.key] = items.length;
       var on = fits(a, t);
-      var li = add(a.label, a.key, function (e, li) { if (on) run(a, t, e, li); else toast(a.label + ": " + a.why); });
-      if (!on) { li.classList.add("off"); li.setAttribute("aria-disabled", "true"); li.setAttribute("data-tip", a.why); }
+      items.push({ label: a.label, key: a.key, off: !on, tip: a.why, fn: function (e, li) { if (on) run(a, t, e, li); else toast(a.label + ": " + a.why); } });
     });
     // The server's own settings, offered where the page says the settings page exists.
     var settings = document.querySelector('meta[name="gt-settings"]');
     if (settings) {
-      list.appendChild(el("li", "sep"));
-      head("Server");
-      add("Settings\u2026", ",", function () { closeMenu(); location.href = settings.content; });
-      keys[","] = items.length - 1;
+      items.push({ sep: true }, { head: "Server" });
+      items.push({ label: "Settings\u2026", key: ",", fn: function () { closeMenu(); location.href = settings.content; } });
     }
     if (!mine.length) {
       var hint = el("li", "hint");
@@ -356,39 +327,15 @@
       link.target = "_blank";
       link.rel = "noopener";
       hint.appendChild(link);
-      list.appendChild(hint);
+      items.push({ node: hint });
     }
     // The letters beside the items work only while this menu is open, not as page shortcuts.
-    var note = el("li", "keynote", "Keys work while this menu is open");
-    note.setAttribute("role", "presentation");
-    list.appendChild(note);
+    items.push({ note: "Keys work while this menu is open", cls: "keynote" });
     var rel = document.querySelector('meta[name="gt-release"]');
-    if (rel && rel.content) {
-      var ver = el("li", "version", "gitterrace v" + rel.content);
-      ver.setAttribute("role", "presentation");
-      list.appendChild(ver);
-    }
-    var sel = 0;
-    function focus(i) {
-      sel = Math.max(0, Math.min(items.length - 1, i));
-      items.forEach(function (x, j) { x.classList.toggle("on", j === sel); });
-      items[sel].focus();
-    }
-    // The key press itself is handed to the item, so a user action sees a trusted event.
-    box.addEventListener("keydown", function (e) {
-      e.stopPropagation();
-      if (e.key === "Escape" || e.key === "Tab") return;
-      if (e.key === "ArrowDown") focus(sel + 1);
-      else if (e.key === "ArrowUp") focus(sel - 1);
-      else if (e.key === "Enter" || e.key === " ") fns[sel](e, items[sel]);
-      else if (e.key in keys) { focus(keys[e.key]); fns[keys[e.key]](e, items[keys[e.key]]); }
-      else return;
-      e.preventDefault();
-    });
-    if (!ov.open("actmenu", box, box, { menu: true, label: "Actions", from: anchor, anchor: anchor, onClose: function () { if (menu === box) menu = null; } })) return;
-    menu = box;
-    ov.place(box, anchor);
-    focus(0);
+    if (rel && rel.content) items.push({ note: "gitterrace v" + rel.content, cls: "version" });
+    var m = window.gtUi.menu({ name: "actmenu", cls: "actmenu", label: "Actions", from: anchor, anchor: anchor, items: items,
+      onClose: function () { if (m && menu === m.box) menu = null; } });
+    if (m) menu = m.box;
   }
 
   // ---- triggers -------------------------------------------------------------

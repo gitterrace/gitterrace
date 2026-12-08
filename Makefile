@@ -175,6 +175,8 @@ lines:
 	python3 scripts/lint/browser-wait-check.py
 	python3 scripts/verify/disk-room-check.py --self-test
 	python3 scripts/verify/disk-room-check.py --workflows
+	python3 scripts/lint/overlay-one-way-check.py --self-test
+	python3 scripts/lint/overlay-one-way-check.py
 	python3 scripts/lint/browser-gate-check.py --self-test
 	python3 scripts/lint/browser-gate-check.py
 	python3 scripts/lint/net-timeout-check.py --self-test

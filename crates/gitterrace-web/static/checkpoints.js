@@ -5,20 +5,7 @@
 // server rendered the bar.
 (function () {
   "use strict";
-  var B = window.gtNav.B;
-  function post(url, body) {
-    return fetch(B + url, {
-      method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    }).then(function (r) {
-      if (!r.ok) throw new Error(String(r.status));
-      return r.json();
-    });
-  }
-  function say(text) {
-    var n = document.querySelector("[data-cpbar] .cpnote");
-    if (n) n.textContent = text;
-  }
+  var B = window.gtNav.B, post = window.gtUi.post, say = window.gtUi.note;
   // The Since checkpoint tab opens the newest checkpoint, so a new one moves its link.
   function tab(id) {
     var nav = document.querySelector("header.ph nav.tabs");

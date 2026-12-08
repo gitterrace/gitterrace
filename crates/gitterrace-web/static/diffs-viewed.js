@@ -8,7 +8,7 @@
   "use strict";
   var KEY = "gt-viewed:" + location.pathname + location.search;
   var B = window.gtNav.B;
-  var el = window.gtNav.el;
+  var el = window.gtNav.el, post = window.gtUi.post, note = window.gtUi.note;
   // Server marks by path, the patch id of each. Null until the first read has come back.
   var served = null;
   function server() { return !!document.querySelector("[data-cpbar]"); }
@@ -24,12 +24,6 @@
       else localStorage.removeItem(KEY);
     } catch (e) { /* storage refused: the marks last for this page view only */ }
   }
-  function post(url, body) {
-    return fetch(B + url, {
-      method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    }).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
-  }
   // Every write goes through one queue, so the server applies them in the order the reader made
   // them: a migration that is still in flight can never land after a later click.
   var chain = Promise.resolve();
@@ -37,10 +31,6 @@
     var p = chain.then(fn);
     chain = p.catch(function () { /* the caller sees it, the queue goes on */ });
     return p;
-  }
-  function note(text) {
-    var n = document.querySelector("[data-cpbar] .cpnote");
-    if (n) n.textContent = text;
   }
   // The marks the server holds, then, once, the ones this browser kept for the same address: a
   // local mark whose content tag still matches the file is sent up and the local copy dropped.

@@ -14,124 +14,8 @@
   var offMeta = document.querySelector('meta[name="gt-off"]'), OFF = offMeta ? offMeta.content.split(" ") : [];
   function isOff(f) { return OFF.indexOf(f) >= 0; }
   var STATIC = document.body.dataset.static !== undefined; // an export: no server, no /api
-  // The one record of the open overlay, shared by every script (this file loads first).
-  // `top` enters the top layer: a <dialog> around `box` opens modal, a bare box as a popover.
-  // Tab wraps inside a dialog (the browser would leave for its own chrome) and closes a menu,
-  // as WAI-ARIA menus do. Escape closes. Focus goes back to the opener (`o.from`, else what had
-  // focus) unless a light-dismiss click moved it.
-  var ov = window.gtOverlay = {
-    name: null, top: null, from: null, onClose: null, shut: null,
-    open: function (name, top, box, o) {
-      ov.close();
-      o = o || {};
-      // The click that light-dismissed this anchor's popover does not reopen it.
-      var shut = ov.shut;
-      ov.shut = null;
-      if (shut && o.anchor && shut.anchor === o.anchor && Date.now() - shut.t < 400) return false;
-      var modal = top.tagName === "DIALOG";
-      // A <dialog> is its own role; the box inside it is plain.
-      if (o.menu) box.setAttribute("role", "menu");
-      else if (!modal) box.setAttribute("role", "dialog");
-      if (!top.hasAttribute("aria-labelledby")) top.setAttribute("aria-label", o.label);
-      if (!box.hasAttribute("tabindex")) box.tabIndex = -1;
-      box.addEventListener("keydown", function (e) {
-        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ov.close(); return; }
-        if (e.key !== "Tab") return;
-        e.preventDefault();
-        if (o.menu) { ov.close(); return; }
-        var f = Array.prototype.filter.call(box.querySelectorAll("a[href],button,input,textarea,select,[tabindex]:not([tabindex='-1'])"), function (x) { return !x.disabled && x.offsetParent !== null; });
-        if (!f.length) { box.focus(); return; }
-        var i = f.indexOf(document.activeElement);
-        f[e.shiftKey ? (i <= 0 ? f.length - 1 : i - 1) : (i < 0 || i === f.length - 1 ? 0 : i + 1)].focus();
-      });
-      ov.from = o.from || document.activeElement;
-      ov.onClose = o.onClose || null;
-      ov.name = name; ov.top = top;
-      document.body.appendChild(top);
-      if (modal) {
-        top.addEventListener("cancel", function (e) { e.preventDefault(); ov.close(); });
-        // The dialog fills the window: a press on it, not on its box, is on the backdrop.
-        top.addEventListener("mousedown", function (e) { if (e.target === top) ov.close(); });
-        top.showModal();
-      } else {
-        top.popover = "auto";
-        top.addEventListener("toggle", function (e) {
-          if (e.newState !== "closed" || ov.top !== top) return;
-          ov.shut = { anchor: o.anchor, t: Date.now() };
-          ov.close();
-        });
-        top.showPopover();
-      }
-      box.focus();
-      return true;
-    },
-    // Puts a position:fixed box beside `anchor`, using the box's measured size. An anchor that is
-    // scrolled out of view is ignored: the box goes top-center, under a pinned header or at 12vh
-    // like the centered overlays. It flips above the anchor when it would overflow below, and is
-    // clamped inside the viewport. It re-places on resize and on scroll (rather than closing on
-    // scroll) so a box stays glued to a visible trigger and long lists keep their place; a
-    // ResizeObserver covers content that arrives late.
-    place: function (box, anchor) {
-      var M = 8;
-      function go() {
-        if (!box.isConnected) return;
-        var vw = document.documentElement.clientWidth, vh = window.innerHeight;
-        var w = box.offsetWidth, h = box.offsetHeight;
-        var r = anchor && anchor.isConnected ? anchor.getBoundingClientRect() : null;
-        var seen = r && r.width + r.height > 0 && r.bottom > 0 && r.top < vh;
-        seen = seen && r.right > 0 && r.left < vw;
-        var left, top;
-        if (seen) {
-          left = r.left;
-          top = r.bottom + 6;
-          if (top + h > vh - M && r.top - 6 - h >= M) top = r.top - 6 - h;
-        } else {
-          var hd = document.querySelector("header.top");
-          var pinned = hd && /^(sticky|fixed)$/.test(getComputedStyle(hd).position);
-          left = (vw - w) / 2;
-          top = pinned ? hd.getBoundingClientRect().bottom + 8 : vh * 0.12;
-        }
-        box.style.left = Math.max(M, Math.min(left, vw - w - M)) + "px";
-        box.style.top = Math.max(M, Math.min(top, vh - h - M)) + "px";
-      }
-      go();
-      window.addEventListener("resize", go);
-      window.addEventListener("scroll", go, { passive: true });
-      var ro = window.ResizeObserver ? new ResizeObserver(go) : null;
-      if (ro) ro.observe(box);
-      ov.unplace = function () {
-        window.removeEventListener("resize", go);
-        window.removeEventListener("scroll", go);
-        if (ro) ro.disconnect();
-        ov.unplace = null;
-      };
-    },
-    unplace: null,
-    close: function () {
-      var top = ov.top;
-      if (!top) return;
-      if (ov.unplace) ov.unplace();
-      var from = ov.from, done = ov.onClose;
-      ov.name = ov.top = ov.from = ov.onClose = null;
-      top.remove();
-      if (done) done();
-      var at = document.activeElement;
-      var lost = !at || at === document.body;
-      if (lost && from && from.focus && document.contains(from)) from.focus();
-    },
-    // The "g" chord: nav.js arms it, and actions.js (capture phase, runs first) leaves the
-    // armed second key to nav.js, so both read one timer.
-    chord: false, chordTimer: null,
-    armChord: function () { ov.chord = true; clearTimeout(ov.chordTimer); ov.chordTimer = setTimeout(function () { ov.chord = false; }, 1200); },
-    takeChord: function () { var c = ov.chord; ov.chord = false; clearTimeout(ov.chordTimer); return c; }
-  };
-
-  function el(tag, cls, text) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text != null) e.textContent = text;
-    return e;
-  }
+  // The overlay, menu and picker builders live in app.js (loaded first).
+  var ui = window.gtUi, ov = window.gtOverlay, el = ui.el;
   // The one place JS writes a date: the relative text, with the full date as the hover tip.
   // `w` is a When from the API: {text, datetime, tip}.
   function whenEl(w, cls) {
@@ -181,22 +65,9 @@
     q.addEventListener("blur", function () { if (!q.value) foldSearch(); });
   }
 
-  // ---- overlays -----------------------------------------------------------
-  // Anchored to a toggle button (`btn`, whose aria-expanded follows it): a popover. Otherwise a
-  // modal dialog.
-  function overlay(cls, label, btn) {
-    var box = el("div", "ov " + cls), top = box;
-    if (!btn) { top = el("dialog", "ov-back"); top.appendChild(box); }
-    var done = btn ? function () { btn.setAttribute("aria-expanded", "false"); } : null;
-    if (!ov.open(cls, top, box, { label: label, anchor: btn, onClose: done })) return null;
-    if (btn) btn.setAttribute("aria-expanded", "true");
-    return box;
-  }
-  function closeOverlay() { ov.close(); }
   // What pickers.js builds on; the function declarations below are hoisted.
   window.gtNav = {
-    B: B, STATIC: STATIC, ov: ov, el: el, whenEl: whenEl, inRepo: local, isOff: isOff,
-    overlay: overlay, listPicker: listPicker, closeOverlay: closeOverlay
+    B: B, STATIC: STATIC, ov: ov, el: el, whenEl: whenEl, inRepo: local, isOff: isOff
   };
 
   // Subsequence match with a score favoring file-name hits, word starts and short paths.
@@ -218,50 +89,6 @@
     return s - path.length * 0.05;
   }
 
-  function listPicker(box, placeholder, getItems, render, choose, hint, none) {
-    var input = el("input", "ov-input");
-    input.placeholder = placeholder;
-    input.setAttribute("aria-label", placeholder);
-    input.autocomplete = "off";
-    input.spellcheck = false;
-    var list = el("ul", "ov-list");
-    var foot = el("div", "ov-foot", hint || "");
-    box.appendChild(input);
-    box.appendChild(list);
-    box.appendChild(foot);
-    var shown = [], sel = 0;
-    function paint() {
-      list.textContent = "";
-      shown.forEach(function (it, i) {
-        var li = el("li", i === sel ? "on" : "");
-        render(li, it, input.value);
-        li.addEventListener("mousedown", function (e) { e.preventDefault(); choose(it); });
-        li.addEventListener("mousemove", function () { if (sel !== i) { sel = i; mark(); } });
-        list.appendChild(li);
-      });
-      if (!shown.length) list.appendChild(el("li", "none", none || "No matches"));
-    }
-    function mark() {
-      var kids = list.children;
-      for (var i = 0; i < kids.length; i++) kids[i].classList.toggle("on", i === sel);
-      var cur = kids[sel];
-      if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: "nearest" });
-    }
-    function refresh() {
-      shown = getItems(input.value.trim().toLowerCase());
-      sel = 0;
-      paint();
-    }
-    input.addEventListener("input", refresh);
-    input.addEventListener("keydown", function (e) {
-      if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) { sel = Math.min(sel + 1, shown.length - 1); mark(); e.preventDefault(); }
-      else if (e.key === "ArrowUp" || (e.ctrlKey && e.key === "p")) { sel = Math.max(sel - 1, 0); mark(); e.preventDefault(); }
-      else if (e.key === "Enter") { if (shown[sel]) choose(shown[sel], e); e.preventDefault(); }
-    });
-    input.focus();
-    return { refresh: refresh, input: input };
-  }
-
   // ---- file finder --------------------------------------------------------
   var files = null, filesPending = null;
   function loadFiles() {
@@ -272,8 +99,8 @@
     return filesPending;
   }
   function openFinder() {
-    var box = overlay("finder", "Go to file");
-    var p = listPicker(box, "Go to file", function (q) {
+    var box = ui.overlay("finder", "Go to file");
+    var p = ui.picker(box, "Go to file", function (q) {
       if (!files) return [];
       if (!q) return files.slice(0, 50).map(function (f) { return { f: f, pos: [] }; });
       var parts = q.split(/\s+/).filter(Boolean), out = [];
@@ -319,7 +146,7 @@
     return list.filter(function (a) { return a.key; }).map(function (a) { return ["a " + a.key, a.label]; });
   }
   function openHelp() {
-    var box = overlay("help", "Keyboard shortcuts"), dl = el("dl", "keys");
+    var box = ui.overlay("help", "Keyboard shortcuts"), dl = el("dl", "keys");
     if (!box) return;
     var sw = el("label", "keys-switch"), cb = el("input");
     cb.type = "checkbox";
@@ -411,7 +238,7 @@
   if (isOff("search")) delete goto.s;
   document.addEventListener("keydown", function (e) {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === "Escape") { if (ov.name) closeOverlay(); else if (typing(e.target)) e.target.blur(); return; }
+    if (e.key === "Escape") { if (ov.name) ov.close(); else if (typing(e.target)) e.target.blur(); return; }
     // actions.js handles its "a" chord in the capture phase and marks the key handled; the
     // action menu is its own overlay.
     if (typing(e.target) || ov.name || e.defaultPrevented) return;
@@ -594,4 +421,130 @@
     if (want[1] === "finder") { openFinder(); var qm = /[?&]fq=([^&]*)/.exec(location.search); if (qm) setTimeout(function () { var i = document.querySelector(".ov-input"); if (i) { i.value = decodeURIComponent(qm[1]); i.dispatchEvent(new Event("input")); } }, 300); }
     else openHelp();
   }
+})();
+
+(function () {
+  var root = document.documentElement;
+  var btn = document.getElementById("theme");
+  var order = ["system", "light", "dark"];
+  function current() {
+    return root.dataset.theme || "system";
+  }
+  function label() {
+    if (btn) btn.setAttribute("data-tip", "Theme: " + current() + " (click to change)");
+  }
+  if (btn) {
+    label();
+    btn.addEventListener("click", function () {
+      var next = order[(order.indexOf(current()) + 1) % 3];
+      if (next === "system") delete root.dataset.theme;
+      else root.dataset.theme = next;
+      try {
+        if (next === "system") localStorage.removeItem("gitterrace-theme");
+        else localStorage.setItem("gitterrace-theme", next);
+      } catch (e) {}
+      label();
+    });
+  }
+  // One rule for every segmented control: when its choices do not fit one row beside the
+  // caption, the native select takes their place.
+  var segBoxes = Array.prototype.slice.call(document.querySelectorAll("[data-seg-select]"));
+  function fitSegs() {
+    segBoxes.forEach(function (box) {
+      box.classList.remove("narrow");
+      // The row of choices, not its box: an inline box at full width lets the row spill.
+      var segs = box.querySelector(".segs");
+      var limit = Math.min(
+        document.documentElement.clientWidth, box.parentElement.getBoundingClientRect().right);
+      var over = box.scrollWidth > box.clientWidth + 1 || segs.scrollWidth > segs.clientWidth + 1;
+      var out = segs.getBoundingClientRect().right > limit + 1;
+      if (over || out) box.classList.add("narrow");
+    });
+  }
+  segBoxes.forEach(function (box) {
+    var sel = box.querySelector("select");
+    sel.hidden = false;
+    sel.addEventListener("change", function () {
+      var btn = box.querySelector('button[data-show="' + sel.value + '"]');
+      var radio = box.querySelector('input[value="' + sel.value + '"]');
+      if (radio) {
+        radio.checked = true;
+        radio.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      else if (btn) btn.click();
+      else location.href = sel.value;
+    });
+    box.addEventListener("change", function (e) {
+      if (e.target.type === "radio") sel.value = e.target.value;
+    });
+    // A button switch can change from elsewhere (a keyboard shortcut): keep the select in step.
+    box.querySelectorAll("button[data-show]").forEach(function (b) {
+      b.addEventListener("click", function () { sel.value = b.getAttribute("data-show"); });
+    });
+    // A switch that stays on the page (data-seg-own on an ancestor) is marked here, the one
+    // place a segmented control's state is written; its page listens for the click.
+    var own = box.closest("[data-seg-own]");
+    if (own) box.querySelectorAll("button[data-show]").forEach(function (b, _, all) {
+      b.addEventListener("click", function () {
+        all.forEach(function (o) {
+          o.classList.toggle("on", o === b);
+          o.setAttribute("aria-pressed", o === b ? "true" : "false");
+        });
+      });
+    });
+  });
+  fitSegs();
+  addEventListener("resize", fitSegs);
+  // A tab row too wide for the screen scrolls sideways on one line: fade its edge and bring the
+  // open tab into view.
+  var tabRows = Array.prototype.slice.call(document.querySelectorAll(".tabs"));
+  function edge(row) {
+    // Measured on the tabs themselves: WebKit's scrollWidth can run a few pixels past the end.
+    var r = row.getBoundingClientRect();
+    row.classList.toggle("over-l", row.firstElementChild.getBoundingClientRect().left < r.left - 1);
+    var last = row.lastElementChild.getBoundingClientRect();
+    row.classList.toggle("over-r", last.right > r.right + 1);
+  }
+  function fitTabs() {
+    tabRows.forEach(function (row) {
+      var on = row.querySelector('[aria-current="page"]');
+      if (on) {
+        var r = row.getBoundingClientRect(), o = on.getBoundingClientRect();
+        // Past the open tab by a fade's width, but never past the row's end.
+        if (o.right > r.right) row.scrollLeft += o.right - r.right + 32;
+        else if (o.left < r.left) row.scrollLeft -= r.left - o.left + 32;
+      }
+      edge(row);
+    });
+  }
+  tabRows.forEach(function (row) {
+    row.addEventListener("scroll", function () { edge(row); }, { passive: true });
+  });
+  fitTabs();
+  addEventListener("resize", fitTabs);
+  // Web fonts change the widths once they arrive.
+  if (document.fonts && document.fonts.ready) {
+    void document.fonts.ready.then(function () { fitSegs(); fitTabs(); });
+  }
+  var boxes = document.querySelectorAll("[data-progress]");
+  if (!boxes.length) return;
+  var timer = setInterval(async function () {
+    try {
+      var p = await (await fetch(window.gtNav.B + "/api/progress")).json();
+      var pct = p.total ? Math.floor((p.done / p.total) * 100) : p.ready ? 100 : 0;
+      boxes.forEach(function (b) {
+        var bar = b.querySelector("progress");
+        // No value until the build reports a total: the bar keeps its indeterminate motion.
+        if (bar && p.total) bar.value = pct;
+        var t = b.querySelector(".pct");
+        if (t && p.total) t.textContent = pct + "%";
+        var s = b.querySelector(".badge.state");
+        if (s && p.state) s.textContent = p.state;
+      });
+      if (p.ready) {
+        clearInterval(timer);
+        location.reload();
+      }
+    } catch (e) {}
+  }, 1000);
 })();

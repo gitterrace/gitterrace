@@ -72,21 +72,10 @@
     var moved = a.now_lines ? ", now at " + a.now_lines.start + "-" + a.now_lines.end : "";
     return (f.path || f.query || f.kind) + range(f.lines) + now + moved;
   }
-  function open(name, label, dlg, box) {
-    return ov.open(name, dlg, box, {
-      label: label, anchor: btn,
-      onClose: function () { if (cur === dlg) cur = null; }
-    });
-  }
   function shell(id, title) {
-    var dlg = el("dialog", "ov-back basket-back");
-    var box = el("div", "ov basket");
-    var h = el("h2", "basket-head", title);
-    h.id = id;
-    dlg.setAttribute("aria-labelledby", id);
-    dlg.appendChild(box);
-    box.appendChild(h);
-    return { dlg: dlg, box: box };
+    var w = window.gtUi.dialog({ name: "basket", cls: "basket", title: title, id: id, anchor: btn,
+      onClose: function () { if (cur === w.dlg) cur = null; } });
+    return w;
   }
   function button(text, cls, fn) {
     var b = el("button", cls || "sm", text);
@@ -152,7 +141,7 @@
       form.requestSubmit();
     });
     cur = s.dlg;
-    if (!open("basket", "Add to review", s.dlg, s.box)) return;
+    if (!s.open()) return;
     note.focus();
   }
 
@@ -193,13 +182,7 @@
     var loc = {
       repo: rm ? rm.content : "", rev: document.body.dataset.rev || "HEAD", findings: ids
     };
-    fetch("/_actions/run", {
-      method: "POST", credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: chosen, kind: "review", locator: loc })
-    }).then(function (r) {
-      return r.json().catch(function () { return { ok: false, first_line: "HTTP " + r.status }; });
-    })
+    window.gtUi.run({ action: chosen, kind: "review", locator: loc })
       .then(function (res) {
         var said = res.first_line || (res.ok ? "Sent." : "failed");
         msg.textContent = res.ok ? said : "Not sent: " + said;
@@ -285,7 +268,7 @@
     }
     s.box.addEventListener("keydown", function (e) { e.stopPropagation(); });
     cur = s.dlg;
-    if (!open("basket", "Review basket", s.dlg, s.box)) return;
+    if (!s.open()) return;
     load();
   }
 

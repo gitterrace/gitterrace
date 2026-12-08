@@ -84,9 +84,11 @@ mod tests {
         walk(&root.join("templates"), "html", &mut texts);
         walk(&root.join("static"), "js", &mut texts);
         walk(&root.join("src"), "rs", &mut texts);
-        let re = regex::Regex::new(
-            r#"(?:\bid=\\?"|getElementById\(\s*"|\.id\s*=\s*")([A-Za-z][\w-]*)\\?""#,
-        )
+        // A gtUi.dialog head takes its id from the `id:` option.
+        let re = regex::Regex::new(concat!(
+            r#"(?:\bid=\\?"|getElementById\(\s*"|\.id\s*=\s*"|\.dialog\(\{[^}]*?\bid:\s*")"#,
+            r#"([A-Za-z][\w-]*)\\?""#,
+        ))
         .expect("regex");
         let mut found = BTreeSet::new();
         for t in &texts {

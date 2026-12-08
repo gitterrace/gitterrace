@@ -5,7 +5,7 @@
   var n = window.gtNav;
   if (!n) return;
   var B = n.B, STATIC = n.STATIC, el = n.el, whenEl = n.whenEl, inRepo = n.inRepo, isOff = n.isOff;
-  var overlay = n.overlay, listPicker = n.listPicker, closeOverlay = n.closeOverlay;
+  var overlay = window.gtUi.overlay, listPicker = window.gtUi.picker, closeOverlay = n.ov.close;
 
   // ---- ref switcher -------------------------------------------------------
   var refs = null;

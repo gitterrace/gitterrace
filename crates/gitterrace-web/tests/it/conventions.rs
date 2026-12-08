@@ -17,7 +17,7 @@ fn template_images_have_alt() {
     }
 }
 
-/// Every copy goes through `gtCopy` in app.js, which flashes the button and shows the toast. A
+/// Every copy goes through `gtCopy` in tip.js, which flashes the button and shows the toast. A
 /// script that writes the clipboard itself copies silently, and the user cannot tell it worked.
 #[test]
 fn clipboard_writes_go_through_gt_copy() {
@@ -25,7 +25,7 @@ fn clipboard_writes_go_through_gt_copy() {
     let mut checked = 0;
     for entry in fs::read_dir(&dir).expect("static dir").flatten() {
         let path = entry.path();
-        if path.extension().is_none_or(|e| e != "js") || path.ends_with("app.js") {
+        if path.extension().is_none_or(|e| e != "js") || path.ends_with("tip.js") {
             continue;
         }
         let text = fs::read_to_string(&path).expect("read script");

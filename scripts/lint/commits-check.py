@@ -109,6 +109,11 @@ GATES: list[Gate] = [
         ("scripts/",),
     ),
     (
+        "overlay-one-way",
+        [PY, "scripts/lint/overlay-one-way-check.py"],
+        ("crates/gitterrace-web/static/", "scripts/lint/overlay-one-way-check.py"),
+    ),
+    (
         "disk-room",
         [PY, "scripts/verify/disk-room-check.py", "--workflows"],
         (".github/", "scripts/verify/disk-room-check.py"),
