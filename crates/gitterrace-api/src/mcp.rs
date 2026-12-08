@@ -23,7 +23,7 @@ use crate::error::ApiError;
 use crate::insights::Params;
 use crate::mcp::answer::{answer, joined, ok_json, refuse, tool_error_text};
 pub use crate::mcp::docs::ToolDoc;
-pub use crate::mcp::needs::tool_on;
+pub use crate::mcp::needs::{tool_access, tool_on};
 pub use crate::mcp::repos::McpRepo;
 use crate::mcp::repos::Repos;
 use crate::mcp::schemas::{name_schema, query_schema};

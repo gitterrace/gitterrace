@@ -418,6 +418,15 @@ fn mcp_tools_follow_the_switches_of_the_web_api() {
             doc.name
         );
     }
+    for (tool, route) in TOOL_ROUTES {
+        let path = route.strip_prefix("/api/v1").unwrap_or(route);
+        let endpoint = gitterrace_api::ENDPOINTS.iter().find(|e| e.path == path);
+        assert_eq!(
+            gitterrace_api::tool_access(tool),
+            endpoint.map(|e| e.access),
+            "{tool} and {route} declare different access"
+        );
+    }
     for off in Off::all() {
         let cfg = off.config();
         for (tool, route) in TOOL_ROUTES {
