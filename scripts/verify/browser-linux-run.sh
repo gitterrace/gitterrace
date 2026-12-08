@@ -8,8 +8,9 @@
 # incremental and the host's target/ is untouched.
 # On pass writes .git/browser-pass/<sha>, which act-check.sh runs this for and then requires.
 # BROWSER_LINUX_CHECKS=a,b narrows the run to those cases for debugging: it never writes a record.
-# Needs docker; refuses when the host load is 24 or more (one heavy run at a time).
-# Usage: browser-linux.sh [rev] | --self-test
+# Needs docker; refuses when the host load is 24 or more, and takes the machine-wide heavy-run
+# lock (vendor/schwarzwald/kit/tools/quiet.sh) so one heavy run goes at a time.
+# Usage: browser-linux-run.sh [rev] | --self-test
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 dockerfile=$root/deploy/test/browser.Dockerfile
@@ -41,6 +42,11 @@ if [ "${1:-}" = --self-test ]; then
 fi
 
 rev=${1:-main}
+# Re-run under the lock once, waiting up to 10 minutes for it.
+if [ -z "${BROWSER_LINUX_LOCKED:-}" ]; then
+  BROWSER_LINUX_LOCKED=1 exec bash "$root/vendor/schwarzwald/kit/tools/quiet.sh" --max-load 24 \
+    --timeout 600 -- bash "$0" "$@"
+fi
 command -v docker >/dev/null || die "docker is not installed"
 docker info >/dev/null 2>&1 || die "docker is not running"
 pins_agree
@@ -58,7 +64,7 @@ docker build -q -t "gitterrace-browser:$tag" --build-arg "PLAYWRIGHT_TAG=$tag" \
 cpus=$(($(sysctl -n hw.ncpu 2>/dev/null || nproc) / 2))
 [ "$cpus" -ge 2 ] || cpus=2
 common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)
-mkdir -p "$common/act-logs" || die "cannot make the log dir"
+mkdir -p "$common/act-logs" || die "no log dir"
 log="$common/act-logs/${sha:0:12}-browser.log"
 checks=${BROWSER_LINUX_CHECKS:-}
 # The same steps as the hosted job. --init and --ipc=host as Playwright documents for chromium.
@@ -71,7 +77,8 @@ if ! docker run --rm --init --ipc=host --cpus "$cpus" --memory 8g \
     cargo xtask site
     make browser-deps
     if [ -n "$CHECKS" ]; then
-      node scripts/verify/browser/browser-check.mjs --bin target/release/git-terrace --checks "$CHECKS"
+      node scripts/verify/browser/browser-check.mjs --bin target/release/git-terrace \
+        --checks "$CHECKS"
     else
       make -k browser-check BIN=target/release/git-terrace
     fi' 2>&1 | tee "$log"; then
@@ -79,6 +86,6 @@ if ! docker run --rm --init --ipc=host --cpus "$cpus" --memory 8g \
   die "browser checks failed on ${sha:0:12} in Linux, full log $log"
 fi
 [ -z "$checks" ] || die "narrowed run (BROWSER_LINUX_CHECKS) passed, no pass record written"
-mkdir -p "$common/browser-pass" || die "cannot make the pass dir"
+mkdir -p "$common/browser-pass" || die "no pass dir"
 date -u +%FT%TZ >"$common/browser-pass/$sha" || die "cannot write the pass record"
 echo "browser-linux: pass, recorded $common/browser-pass/$sha"

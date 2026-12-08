@@ -184,7 +184,7 @@ lines:
 	python3 scripts/lint/overlay-one-way-check.py --self-test
 	python3 scripts/lint/overlay-one-way-check.py
 	python3 scripts/lint/browser-gate-check.py --self-test
-	bash scripts/verify/browser-linux.sh --self-test
+	bash scripts/verify/browser-linux-run.sh --self-test
 	python3 scripts/lint/browser-gate-check.py
 	python3 scripts/lint/net-timeout-check.py --self-test
 	python3 scripts/lint/net-timeout-check.py
@@ -310,9 +310,9 @@ browser-err:
 docker-check:
 	bash scripts/verify/docker-check.sh
 
-## browser-linux: The hosted browser job in the Linux Playwright container on REV (default main), needs docker
+## browser-linux: The hosted browser job in the Linux Playwright container on REV, needs docker
 browser-linux:
-	bash scripts/verify/browser-linux.sh $(or $(REV),main)
+	bash scripts/verify/browser-linux-run.sh $(or $(REV),main)
 
 # scripts/hooks/pre-push refuses to push main at a commit without this pass (or a release-gate one).
 ## act-check: ci.yml's push jobs through act on a clean clone of REV (default main), needs docker

@@ -13,7 +13,9 @@ A push is refused when it would make CI read a changelog its tag does not match:
    past its tag with section edits.
 4. main at a commit with no pass record: `make act-check` (.git/act-pass/<sha>, ci.yml's push
    jobs through act) or `make release-gate` (hosted CI). Main stays green only if what lands
-   on it ran CI first.
+   on it ran CI first. An act-check pass also needs the Linux browser record
+   (.git/browser-pass/<sha>, scripts/verify/browser-linux-run.sh); a release-gate pass has the
+   hosted browser job instead.
 5. main pushed while the hosted CI run of the remote's current main (`gh run list`) failed
    (the job is named) or has no verdict yet: it is still running, or every job of it that is
    not green was cancelled before a step started (GitHub gave it no runner), which a re-run
@@ -272,6 +274,13 @@ def problems(repo: Path, remote: str, lines: list[str]) -> list[str]:
                 f"main: {main[:12]} has no CI pass record,"
                 " run make act-check (or make release-gate)"
             )
+        elif not any(
+            (record_dir(repo, d) / main).is_file() for d in ("browser-pass", "release-gate")
+        ):
+            bad.append(
+                f"main: {main[:12]} has no Linux browser pass record,"
+                " run make browser-linux (make act-check runs it)"
+            )
         _, text = git(repo, "show", f"{main}:CHANGELOG.md")
         version, section = top_section(text)
         if version is not None:
@@ -502,8 +511,13 @@ def self_test() -> int:
         check("main without a CI pass record", True, (MAIN, a))
         record_dir(repo, "act-pass").mkdir()
         (record_dir(repo, "act-pass") / a).write_text("t\n")
-        check("main with an act pass record", False, (MAIN, a))
+        check("main with an act pass but no browser record", True, (MAIN, a))
+        record_dir(repo, "browser-pass").mkdir()
+        (record_dir(repo, "browser-pass") / a).write_text("t\n")
+        check("main with an act pass and a browser record", False, (MAIN, a))
         (record_dir(repo, "act-pass") / a).unlink()
+        check("main with a browser record only", True, (MAIN, a))
+        (record_dir(repo, "browser-pass") / a).unlink()
         git(repo, "tag", "v1.0.0")
         check("tag without a pass record", True, (MAIN, a), ("refs/tags/v1.0.0", a))
         record(a, ci="")
@@ -551,6 +565,7 @@ def self_test() -> int:
         git(repo, "commit", "-qm", "d")
         d = git(repo, "rev-parse", "HEAD")[1]
         (record_dir(repo, "act-pass") / d).write_text("t\n")
+        (record_dir(repo, "browser-pass") / d).write_text("t\n")
         check("main past its tag, section unchanged", False, (MAIN, d))
         e = commit(released + "\n- fixed by hand\n- again\n")
         check("main past its tag with section edits", True, (MAIN, e))

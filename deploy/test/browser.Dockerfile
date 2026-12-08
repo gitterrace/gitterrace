@@ -1,7 +1,7 @@
-# Image for scripts/verify/browser-linux.sh: the hosted browser job, runnable locally. The
+# Image for scripts/verify/browser-linux-run.sh: the hosted browser job, runnable locally. The
 # Playwright image carries the three browsers and their system libraries (so no install-deps), and
 # this adds the Rust toolchain pinned like rust-toolchain.toml to build the binary inside it.
-# The tag must equal the exact playwright-core pin in package.json: browser-linux.sh passes it
+# The tag must equal the exact playwright-core pin in package.json: browser-linux-run.sh passes it
 # as PLAYWRIGHT_TAG and checks it. Native arch (arm64 on Apple silicon), never emulated.
 ARG PLAYWRIGHT_TAG=v1.65.1
 # The digest pins the multi-arch index of that tag; a new tag needs a new digest.
