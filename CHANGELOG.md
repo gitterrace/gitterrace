@@ -201,6 +201,7 @@ All notable changes are listed here. The format follows
 - bench: judge foreign CPU by the A/B and accept release-build records
 - deps: take serde_json 1.0.157 for two parser advisories
 - release: install cargo-auditable and cargo-cyclonedx in the release workflow
+- release: ship the third-party notices with the include key dist reads
 
 ### Performance
 
