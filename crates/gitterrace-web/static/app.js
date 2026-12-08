@@ -49,6 +49,10 @@
   // Tab wraps inside a dialog (the browser would leave for its own chrome) and closes a menu,
   // as WAI-ARIA menus do. Escape closes. Focus goes back to the opener (`o.from`, else what had
   // focus) unless a light-dismiss click moved it.
+  var pressed = null;
+  document.addEventListener("pointerdown", function (e) {
+    pressed = e.target && e.target.closest ? e.target.closest("button, a[href], [tabindex]") : null;
+  }, true);
   var ov = window.gtOverlay = {
     name: null, top: null, from: null, onClose: null, shut: null,
     open: function (name, top, box, o) {
@@ -78,7 +82,10 @@
         var last = f.length - 1;
         f[e.shiftKey ? (i <= 0 ? last : i - 1) : (i < 0 || i === last ? 0 : i + 1)].focus();
       });
-      ov.from = o.from || document.activeElement;
+      // WebKit does not focus a button on click, so activeElement is the body: fall back to the
+      // control last pressed, or Escape would leave focus nowhere.
+      var at = document.activeElement;
+      ov.from = o.from || (at && at !== document.body ? at : pressed || at);
       ov.onClose = o.onClose || null;
       ov.name = name; ov.top = top;
       document.body.appendChild(top);
