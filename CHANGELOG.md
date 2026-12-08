@@ -58,6 +58,7 @@ All notable changes are listed here. The format follows
 - verify: refuse a main push without a Linux browser pass record
 - web: return focus to the pressed control when a click leaves none
 - browser: probe caffeinate only when webkit needs it and bound the probe
+- site: name each table column in every cell on a narrow screen
 
 ### Performance
 
