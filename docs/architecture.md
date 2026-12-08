@@ -8,6 +8,7 @@ routes and guards live.
 flowchart TD
   gitterrace["gitterrace: the binary and CLI"]
   actions["actions: actions.toml and Send to"]
+  agents["agents: agent transcripts, read bounded"]
   api["api: JSON API and MCP"]
   config["config: config.toml"]
   git["git: all git reads, via gix"]
@@ -16,10 +17,12 @@ flowchart TD
   web["web: server, pages, guard"]
   gitterrace --> web
   actions --> git
+  agents --> types
   api --> actions
   api --> index
   config --> types
   git --> types
+  index --> agents
   index --> config
   index --> git
   web --> api
@@ -153,6 +156,7 @@ keys lives in `gitterrace_config::naming`.
 | `checkpoints.damaged` | Unreadable bytes after the last whole checkpoint, moved aside byte for byte. Not rebuildable. |
 | `viewed` | Viewed marks per file and patch hash; an unmark is kept as a tombstone so a late migration cannot revive it. Atomic rename. Not rebuildable. |
 | `findings` | The review basket: findings with notes, capped by `review.findings_entries`. Rewritten by atomic rename. Not rebuildable. |
+| `sessions` | Only with `agents.enabled`: each transcript's session, redacted. Checksummed, capped at 16 MiB, owner-only. Rebuilt from the transcripts. |
 
 The format version is `4`, stored as `v4`.
 

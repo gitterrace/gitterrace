@@ -278,6 +278,7 @@ fn cache_folder_holds_the_documented_files() -> io::Result<()> {
         added: 1,
     };
     idx.findings_add(&one.sealed(), 500)?;
+    crate::sessions::tests::seed(&idx);
     let mut have: Vec<String> = std::fs::read_dir(idx.dir())?
         .map(|e| e.map(|e| e.file_name().to_string_lossy().into_owned()))
         .collect::<io::Result<_>>()?;

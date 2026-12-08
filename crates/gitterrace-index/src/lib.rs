@@ -16,6 +16,7 @@ mod phases;
 pub mod query;
 pub mod seg;
 mod select;
+mod sessions;
 mod source;
 mod store;
 mod tip;
@@ -39,6 +40,7 @@ pub use insights::*;
 pub use oracle::reference_time;
 pub use phases::PhaseTime;
 pub use select::Selected;
+pub use sessions::SessionSet;
 pub use source::CommitSource;
 pub use store::{FORMAT_VERSION, USER_FILES};
 pub use viewed::Viewed;
@@ -46,7 +48,7 @@ pub use warm_state::StateFile;
 
 /// Every file the cache keeps in `.git/gitterrace/`, with what it holds. The architecture page is
 /// rendered from this, and a test fails when the folder holds a file not listed here.
-pub const CACHE_FILES: [(&str, &str); 10] = [
+pub const CACHE_FILES: [(&str, &str); 11] = [
     (
         store::VERSION_FILE,
         "The cache format, `v` and the number. A mismatch deletes the cache and rebuilds it. The \
@@ -96,6 +98,11 @@ pub const CACHE_FILES: [(&str, &str); 10] = [
         findings::FILE,
         "The review basket: findings with notes, capped by `review.findings_entries`. Rewritten \
         by atomic rename. Not rebuildable.",
+    ),
+    (
+        sessions::FILE,
+        "Only with `agents.enabled`: each transcript's session, redacted. Checksummed, capped \
+        at 16 MiB, owner-only. Rebuilt from the transcripts.",
     ),
 ];
 

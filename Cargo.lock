@@ -1058,6 +1058,7 @@ dependencies = [
  "gitterrace-testkit",
  "gitterrace-types",
  "libc",
+ "serde",
  "serde_json",
  "tempfile",
 ]
@@ -1117,6 +1118,7 @@ version = "0.2.3"
 dependencies = [
  "cap",
  "crc32fast",
+ "gitterrace-agents",
  "gitterrace-config",
  "gitterrace-git",
  "gitterrace-index",

@@ -328,11 +328,12 @@ fn crate_table(ws: &Workspace) -> String {
 }
 
 /// One short label per crate for the diagram, so a box says what it is.
-const ROLES: [(&str, &str); 9] = [
+const ROLES: [(&str, &str); 10] = [
     ("gitterrace", "the binary and CLI"),
     ("web", "server, pages, guard"),
     ("api", "JSON API and MCP"),
     ("actions", "actions.toml and Send to"),
+    ("agents", "agent transcripts, read bounded"),
     ("config", "config.toml"),
     ("index", "insights cache"),
     ("git", "all git reads, via gix"),

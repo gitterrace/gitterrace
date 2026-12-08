@@ -7,6 +7,7 @@
 
 use std::io::{self, BufRead};
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{jsonl, redact};
@@ -40,7 +41,7 @@ impl Default for Limits {
 }
 
 /// One edit an agent made: where, when and what it added, as hashes.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Edit {
     /// The file as the agent named it, usually absolute.
     pub path: String,
@@ -53,7 +54,7 @@ pub struct Edit {
 }
 
 /// What one transcript says about a session, and nothing of its text but one snippet.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Session {
     pub id: String,
     pub cwd: String,

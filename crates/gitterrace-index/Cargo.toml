@@ -18,6 +18,7 @@ workspace = true
 
 [dependencies]
 gitterrace-types.workspace = true
+gitterrace-agents.workspace = true
 gitterrace-config.workspace = true
 gitterrace-git.workspace = true
 serde.workspace = true
