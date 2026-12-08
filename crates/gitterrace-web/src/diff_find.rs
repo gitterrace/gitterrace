@@ -137,7 +137,7 @@ struct Toolbar {
 /// The bar for a diff of `files` files, `folded` of them behind a Load diff link. Empty when
 /// there is nothing to find in.
 pub(crate) fn toolbar(files: usize, folded: Folded) -> String {
-    if files == 0 {
+    if files == 0 || !crate::features::on(gitterrace_config::Feature::DiffTools) {
         return String::new();
     }
     let label = format!("Viewed 0 of {files}");

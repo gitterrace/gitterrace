@@ -21,7 +21,6 @@ const CORE_ROUTES: &[&str] = &[
     "/log/{rev}",
     "/commit/{id}",
     "/diff/{rev}/{index}",
-    "/diff-find/{rev}",
     "/tree/{rev}",
     "/tree/{rev}/",
     "/tree/{rev}/{*path}",
@@ -260,6 +259,8 @@ async fn features_off_leave_no_trace() {
 const MARKERS: &[(Feature, &str, &str)] = &[
     (Feature::AgentTrailers, "/commit/", "class=\"meta agents\""),
     (Feature::InsightBadges, "/tree/", "data-card="),
+    (Feature::DiffTools, "/commit/", "data-difftools"),
+    (Feature::DiffTools, "/commit/", "data-rail"),
 ];
 
 /// The switches without a route of their own show in the page they change.

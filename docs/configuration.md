@@ -262,6 +262,10 @@ Exceptions, each on purpose:
 - `review_plan_enabled` (bool, default `true`): Order the changed files of the
   working tree and of a comparison by risk, in chapters, in the review panel and
   in `review_plan`. Off, the pages do not compute it. Needs `insights_enabled`.
+- `diff_tools_enabled` (bool, default `true`): Offer the diff toolbar (find in
+  diff, viewed progress, hide viewed, what folds) and the sticky file rail
+  beside a diff. Off, a diff shows its files alone and nothing is built or
+  fetched for them.
 - `api_enabled` (bool, default `unset`): Serve the JSON API (`/api/v1`). Unset
   means on locally and off on a public server. Server-wide.
 

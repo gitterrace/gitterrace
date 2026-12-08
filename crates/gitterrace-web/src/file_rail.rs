@@ -28,7 +28,7 @@ struct Rail {
 /// The rail for `files`, or `""` when there is none to list (the page then keeps one column).
 pub(crate) fn render<'a>(files: impl IntoIterator<Item = &'a FileStatRow>) -> String {
     let all: Vec<&FileStatRow> = files.into_iter().collect();
-    if all.is_empty() {
+    if all.is_empty() || !crate::features::on(gitterrace_config::Feature::DiffTools) {
         return String::new();
     }
     let rows = all.iter().take(DOM_ROWS).map(|f| row(f)).collect();

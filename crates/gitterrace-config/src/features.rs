@@ -75,6 +75,7 @@ features! {
     ReviewBasket => review_basket_enabled,
     Checkpoints => checkpoints_enabled,
     ReviewPlan => review_plan_enabled,
+    DiffTools => diff_tools_enabled,
     ; Api => api_enabled
 }
 

@@ -462,6 +462,10 @@ settings! {
         /// in the review panel and in `review_plan`. Off, the pages do not compute it. Needs
         /// `insights_enabled`.
         review_plan_enabled: bool = true => Live,
+        /// Offer the diff toolbar (find in diff, viewed progress, hide viewed, what folds) and the
+        /// sticky file rail beside a diff. Off, a diff shows its files alone and nothing is
+        /// built or fetched for them.
+        diff_tools_enabled: bool = true => Live,
         /// Serve the JSON API (`/api/v1`). Unset means on locally and off on a public server.
         /// Server-wide.
         api_enabled: Option<bool> = None => Live,

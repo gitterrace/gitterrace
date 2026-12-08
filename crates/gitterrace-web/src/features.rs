@@ -70,6 +70,7 @@ pub(crate) const FEATURE_ROUTES: &[(Feature, &[&str])] = &[
         &["/_checkpoint", "/_viewed", "/_viewed/all", "/api/v1/checkpoints", "/api/v1/viewed"],
     ),
     (Feature::ReviewPlan, &["/api/v1/review_plan"]),
+    (Feature::DiffTools, &["/diff-find/{rev}", "/worktree/find"]),
     (Feature::InsightBadges, &["/api/insight/{rev}", "/api/insight/{rev}/{*path}"]),
     (
         Feature::Actions,
