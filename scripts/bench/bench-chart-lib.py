@@ -60,6 +60,8 @@ SOURCES = {
 # A run recorded the index child's footprint when index.<this> is present. Peak memory of a run
 # without it is a different measure and is never compared with one that has it.
 CHILD_FIELD = "peak_child_footprint_mb"
+# What the child's peak is ("rss", "hwm", "sample"): peaks of two kinds are no one measure.
+CHILD_KIND = "peak_child_kind"
 # A run counted each /events window's working tree scans at their own cost when idle.<this> is
 # present (bench-scan-lib). Its idle CPU is never compared with a plain window's.
 SCAN_FIELD = "events_scan_ms"
@@ -239,7 +241,9 @@ def comparable(key: str, old: Json, new: Json) -> bool:
         return (SCAN_FIELD in old.get("idle", {})) == (SCAN_FIELD in new.get("idle", {}))
     if key != "rss_mb":
         return True
-    return (CHILD_FIELD in old["index"]) == (CHILD_FIELD in new["index"])
+    if (CHILD_FIELD in old["index"]) != (CHILD_FIELD in new["index"]):
+        return False
+    return old["index"].get(CHILD_KIND) == new["index"].get(CHILD_KIND)
 
 
 # Memory metrics where a missed sample reads far too low. A run under this share of the median
@@ -402,9 +406,30 @@ def by_page(run: Json) -> list[str]:
     return L + [""]
 
 
+def kind_test() -> None:
+    """A child peak of kind rss is no measure to set against one of kind hwm: refused as a new
+    measure. The same kind compares."""
+    versus = importlib.import_module("bench-doc-lib").versus
+
+    def run(when: str, value: int, kind: str) -> Json:
+        index = {CHILD_FIELD: 1.0, CHILD_KIND: kind}
+        return {
+            "when": when,
+            "repos": {"a": {"index": index, "budget": {"rss_mb": {"value": value}}}},
+        }
+
+    for was, now, want in (("rss", "hwm", "new measure"), ("rss", "rss", "50% more memory")):
+        got = versus(
+            "rss_mb", "a", run("2026-01-02", 150, now)["repos"]["a"], [run("2026-01-01", 100, was)]
+        )[2]
+        if not got.startswith(want):
+            sys.exit(f"bench-report self-test failed: {was} against {now} read {got}")
+
+
 def slowest_page_test(br: Any) -> None:
     """The page budget names the page that set it, and the per-page table puts one page kind
     of every repo on one row, so a reader compares a page with the same page."""
+    kind_test()
     pg = lambda w: {"warm_total_ms": {"median": w}, "cold": {"total_ms": 1}}  # noqa: E731
     res: Json = {
         "class": "c",

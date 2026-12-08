@@ -129,6 +129,7 @@ def bench_phases(
         res["index"] = {"secs": secs, "ready_secs": ready, "peak_rss_mb": peak}
         res["index"]["peak_footprint_mb"] = srv.peak_footprint
         res["index"]["peak_child_footprint_mb"] = srv.peak_child_footprint
+        res["index"]["peak_child_kind"] = srv.peak_child_kind
         res["index"]["phases"] = bl.phase_table(srv.phases, srv.phase_rss, srv.phase_fp)
         print(
             f"  index {secs:.1f} s, ready {ready:.1f} s, peak footprint "

@@ -317,9 +317,8 @@ class Server:
         # answer named. Footprint leaves out clean mapped pack files, the gated number.
         self.phase_rss: dict[str, float] = {}
         self.phase_fp: dict[str, float] = {}
-        self.peak_footprint = 0.0
-        # The index build runs in a child process, so the server's own footprint leaves it out.
-        self.peak_child_footprint = 0.0
+        # The index child's peak and its kind ("rss", "hwm", "sample"), apart from the server's.
+        self.peak_footprint, self.peak_child_footprint, self.peak_child_kind = 0.0, 0.0, "sample"
         self.phases: list[dict[str, Any]] = []
         # The index child can live shorter than one poll below: its peak comes from a watcher.
         watch = importlib.import_module("bench-mem-lib").Watch(self.pid)
@@ -353,7 +352,7 @@ class Server:
                 if body.get("ready"):
                     watch.stop()
                     self.peak_footprint = max(self.peak_footprint, watch.peak_server)
-                    self.peak_child_footprint = watch.peak_child
+                    self.peak_child_footprint, self.peak_child_kind = watch.reported(body)
                     for k, v in watch.phase_peaks(self.phases).items():
                         self.phase_fp[k] = max(self.phase_fp.get(k, 0.0), v)
                     self.peak_rss, self.ready_at = peak, time.perf_counter()
@@ -368,6 +367,7 @@ class Server:
         return {
             "peak_footprint_mb": self.peak_footprint,
             "peak_child_footprint_mb": self.peak_child_footprint,
+            "peak_child_kind": self.peak_child_kind,
             "peak_rss_mb": self.peak_rss,
         }
 

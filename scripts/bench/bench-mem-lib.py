@@ -6,6 +6,9 @@ The index child of a small repository lives for tens of milliseconds, less than 
 A watcher thread polls fast while the server starts, and on macOS reads the kernel's lifetime
 peak (ri_lifetime_max_phys_footprint), so one read of a live child is its exact peak. Elsewhere
 it samples the footprint, at the same fast rate.
+
+A server that reports `index_peak_bytes` in /api/progress (the child read its own peak at its
+end) is believed over the watcher: that number never depends on timing. See Watch.reported.
 """
 
 from __future__ import annotations
@@ -112,6 +115,17 @@ class Watch:
         self._thread.join()
         self.read()
 
+    def reported(self, body: Json) -> tuple[float, str]:
+        """The index child's peak in MB and its kind: what it reported itself and the server
+        passed on ("rss" or "hwm", index_peak_kind), else this watcher's sample ("sample").
+        A 0, a malformed value or a missing kind is no report. Two kinds are no one measure.
+        Keeps the result as peak_child, which phase_peaks charges."""
+        v, kind = body.get("index_peak_bytes"), body.get("index_peak_kind")
+        if isinstance(v, int) and not isinstance(v, bool) and v > 0 and isinstance(kind, str):
+            self.peak_child = v / 2**20
+            return self.peak_child, kind
+        return self.peak_child, "sample"
+
     def phase_peaks(self, phases: list[Json]) -> dict[str, float]:
         """The child's peak charged to the server's step it was read in, the footprint column
         of the step table."""
@@ -142,6 +156,21 @@ def self_test() -> None:
     w.stop()
     if w.peak_child < 60:
         fail(f"a short child of 64 MB read {w.peak_child:.0f} MB")
+    # The reported peak wins over the sample, and a missing, null, zero or odd one falls back.
+    sampled = w.peak_child
+    rss = {"index_peak_bytes": 5 << 20, "index_peak_kind": "rss"}
+    if w.reported(rss) != (5, "rss") or w.reported({**rss, "index_peak_kind": "hwm"})[1] != "hwm":
+        fail("the reported child peak lost to the sample or lost its kind")
+    for odd in ({"index_peak_bytes": None}, {"index_peak_bytes": 0}, {"index_peak_bytes": "9"}):
+        w.peak_child = sampled
+        if w.reported({**rss, **odd}) != (sampled, "sample") or w.reported({}) != (
+            sampled,
+            "sample",
+        ):
+            fail(f"{odd} did not fall back to the sample")
+    w.peak_child = sampled
+    if w.reported({"index_peak_bytes": 5 << 20}) != (sampled, "sample"):
+        fail("a peak with no kind was believed")
     steps = [{"name": "a", "secs": 0.1}, {"name": "a.sub", "secs": 0.05}, {"name": "b", "secs": 1}]
     got = [phase_at(x, steps) for x in (0.05, 0.5, 9)]
     if got != ["a", "b", "b"] or phase_at(1, []) != "unknown":
