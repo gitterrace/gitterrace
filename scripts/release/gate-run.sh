@@ -15,18 +15,12 @@
 #    ci.yml runs there with full=true, the gate waits for it and deletes the branch. Races that
 #    only show on x86_64 runners never show in act on an arm64 Mac, so act cannot stand in.
 #    ACT=1 also runs the release check's Ubuntu jobs through act, as an extra.
-#    The hosted run is the last step and only the push waits on it: the bench record stays
-#    valid across a fix whose changed paths are all inert (scripts/bench/bench-inert-lib.py),
-#    so a browser fix never re-runs the bench.
-#    bench-match-check.py builds the release as the release workflow does and refuses unless
-#    the newest bench record measured a clean build of HEAD with the same sha256.
-#    The benchmark regression check (bench-report.py --regress) refuses a newest run that is
-#    worse than the previous release's outside the noise band, or that has no same-machine
-#    baseline. Its one override is the waiver below.
-#    BENCH_WAIVER="<reason>" skips exactly those two bench steps for this run. The reason must
-#    be non-empty (an empty value is refused, not read as unset), is printed loudly, and is
-#    written into the pass record as `bench-waiver <reason>`. Every other step still runs. It
-#    is for a release whose performance was shown by another measurement, named in the reason.
+#    The hosted run is the last step and only the push waits on it.
+#    `make work-check` is the performance gate: the counted work (objects read, link-scan steps,
+#    pages) against its baseline and its growth bands. A clock moves with the machine, so the
+#    gate counts. The timed bench is no requirement: bench-match-check.py and
+#    bench-report.py --regress run as `@info` steps, print what they find and never fail the
+#    gate. Run `make bench` when the machine is free, for the record.
 # On pass it writes .git/release-gate/<sha> (the tag and the CI run), which scripts/hooks/pre-push
 # requires, and pushes. On fail it deletes the local tag. RETAG=1 re-tags an unpublished
 # release: the remote tag is moved by the same atomic push. PUSH=0 stops after the pass record.
@@ -36,10 +30,10 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 check_yml=.github/workflows/release-check.yml
 
 # The checks after the changelog, one per line, in order. @tag tags the candidate, @ci runs CI
-# on the hosted runners. The self-test reads this list, so a step dropped from it is red there.
+# on the hosted runners, @info runs the command after it and reports a failure without failing
+# the gate. The self-test reads this list, so a step dropped from it is red there.
 steps() {
-  {
-    cat <<'EOF2'
+  cat <<'EOF2'
 python3 scripts/lint/changelog-check.py
 @tag
 python3 vendor/schwarzwald/kit/lint/changelog.py --repo .
@@ -47,15 +41,11 @@ make -k check CROSS=x86_64-pc-windows-gnu
 bash scripts/release/browser-run.sh
 bash scripts/dev/macos-run.sh
 python3 scripts/verify/ci-budget-check.py
-python3 scripts/release/bench-match-check.py
-python3 scripts/bench/bench-report.py --regress
+make work-check
+@info python3 scripts/release/bench-match-check.py
+@info python3 scripts/bench/bench-report.py --regress
 @ci
 EOF2
-  } | if [ -n "${BENCH_WAIVER:-}" ]; then
-    grep -vE 'bench-match-check\.py|bench-report\.py --regress'
-  else
-    cat
-  fi
   [ "${ACT:-0}" = 1 ] && act_steps
   return 0
 }
@@ -129,11 +119,6 @@ gate() {
     git ls-remote --exit-code -q origin "refs/tags/$tag" >/dev/null 2>&1; then
     [ "${RETAG:-0}" = 1 ] || die "$tag exists; RETAG=1 re-tags an unpublished release"
   fi
-  if [ -n "${BENCH_WAIVER+x}" ]; then
-    [ -n "${BENCH_WAIVER//[[:space:]]/}" ] || die "BENCH_WAIVER is set but empty: give the reason"
-    echo "release-gate: !!! BENCH WAIVER: the bench match and regression steps are SKIPPED !!!"
-    echo "release-gate: !!! reason: $BENCH_WAIVER"
-  fi
   # The checks compare against the local tags: a stale one would be read as the release.
   git tag -d "$tag" >/dev/null 2>&1 || true
   changelog "$version"
@@ -155,6 +140,13 @@ gate() {
       }
       continue
       ;;
+    @info\ *)
+      line=${line#@info }
+      echo "release-gate: info: $line"
+      if [ -n "${TEST_RELEASE_INFO:-}" ]; then line=$TEST_RELEASE_INFO; fi
+      bash -c "$line" || echo "release-gate: info only, the gate goes on: $line" >&2
+      continue
+      ;;
     *) ;;
     esac
     echo "release-gate: $line"
@@ -171,9 +163,6 @@ gate() {
   dir="$(git rev-parse --git-common-dir)/release-gate"
   mkdir -p "$dir" || die "cannot make $dir"
   printf 'tag %s\nci %s\n' "$tag" "$run" >"$dir/$sha" || die "cannot write the pass record"
-  if [ -n "${BENCH_WAIVER:-}" ]; then
-    printf 'bench-waiver %s\n' "$BENCH_WAIVER" >>"$dir/$sha" || die "cannot write the waiver"
-  fi
   echo "release-gate: pass, recorded $dir/$sha"
   [ "${PUSH:-1}" = 1 ] || return 0
   git push --atomic origin main "+refs/tags/$tag:refs/tags/$tag" ||
@@ -181,10 +170,7 @@ gate() {
 }
 
 self_test() {
-  local tmp fails=0 out sha before list jobs job
-  # The gate under test reads the caller's environment: a waiver the real gate runs with would
-  # leave every no-waiver case below with the waived list.
-  unset BENCH_WAIVER
+  local tmp fails=0 out sha before
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' RETURN
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -252,30 +238,24 @@ self_test() {
     fail "RETAG=1 left the remote tag behind"
   [ "$(far main)" = "$(far v1.0.0)" ] || fail "RETAG=1 pushed main and the tag apart"
   grep -q ' - today' "$tmp/r/CHANGELOG.md" && fail "RETAG=1 kept the old date"
-  # The bench waiver: unset runs both bench steps, empty is refused, a reason skips only them.
-  red "an empty BENCH_WAIVER" env BENCH_WAIVER= TEST_RELEASE_STEP=true TEST_RELEASE_CI=true \
-    bash "$0" --in "$tmp/r" 1.0.0
-  red "a blank BENCH_WAIVER" env BENCH_WAIVER=" " TEST_RELEASE_STEP=true TEST_RELEASE_CI=true \
-    bash "$0" --in "$tmp/r" 1.0.0
-  [ "$(steps | grep -cE 'bench-match-check\.py|bench-report\.py --regress')" = 2 ] ||
-    fail "without a waiver the two bench steps do not both run"
-  list=$(BENCH_WAIVER=r steps)
-  grep -qE 'bench-' <<<"$list" && fail "a waiver left a bench step in"
-  [ "$(($(wc -l <<<"$list")))" = "$(($(steps | wc -l) - 2))" ] ||
-    fail "a waiver skipped more than the two"
-  git -C "$tmp/r" tag -d v1.0.0 >/dev/null 2>&1
-  green "a waived gate" pass RETAG=1 BENCH_WAIVER="same-window A/B instead" \
-    bash "$0" --in "$tmp/r" 1.0.0
-  grep -qx 'bench-waiver same-window A/B instead' \
-    "$tmp/r/.git/release-gate/$(git -C "$tmp/r" rev-parse HEAD)" ||
-    fail "the waiver is not recorded"
+  echo c >"$tmp/r/f" && git -C "$tmp/r" commit -qam "fix: c"
+  green "a failing informational step does not fail the gate" env TEST_RELEASE_STEP=true \
+    TEST_RELEASE_INFO=false TEST_RELEASE_CI=true PUSH=0 RETAG=1 bash "$0" --in "$tmp/r" 1.0.0
+  grep -q '^ci ' "$tmp/r/.git/release-gate/$(git -C "$tmp/r" rev-parse HEAD)" 2>/dev/null ||
+    fail "an informational failure left no pass record"
   # Both changelog checks, the macOS gate and smoke test, and hosted CI are steps; act is
   # extra, and with ACT=1 every Ubuntu job of the release check runs through it.
+  local list jobs job
   list=$(steps)
   for want in scripts/lint/changelog-check.py kit/lint/changelog.py "CROSS=x86_64-pc-windows-gnu" \
-    scripts/dev/macos-run.sh scripts/release/browser-run.sh "bench-report.py --regress" @ci @tag; do
+    scripts/dev/macos-run.sh scripts/release/browser-run.sh "make work-check" @ci @tag; do
     grep -qF -- "$want" <<<"$list" || fail "no step runs $want"
   done
+  # The timed bench is informational: both steps stay runnable but none can fail the gate.
+  [ "$(grep -cE '^make work-check$' <<<"$list")" = 1 ] || fail "work-check is not a hard step"
+  grep -E 'bench-match-check|bench-report' <<<"$list" | grep -qv '^@info ' &&
+    fail "a bench step is a hard requirement again"
+  [ "$(grep -c '^@info .*bench-' <<<"$list")" = 2 ] || fail "a bench step is not informational"
   [ "$(sed -n 1p <<<"$list")" = python3\ scripts/lint/changelog-check.py ] &&
     [ "$(sed -n 2p <<<"$list")" = @tag ] ||
     fail "the untagged-section check does not run before @tag"

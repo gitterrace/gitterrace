@@ -349,7 +349,8 @@ domains:
 
 # Regenerates and commits the version's changelog section, tags HEAD, runs both changelog checks,
 # the release check's gate on macOS (memory included), the macOS smoke test and ci.yml full on
-# the hosted runners for the exact commit, then pushes main and the tag in one atomic push.
+# the hosted runners for the exact commit, with `make work-check` as the performance gate (the
+# timed bench checks run as information only), then pushes main and the tag in one atomic push.
 # ACT=1 adds the Ubuntu jobs through act. RETAG=1 re-tags an unpublished release.
 # scripts/hooks/pre-push refuses a tag without its pass record or apart from main.
 ## release-gate: Gate, tag and push a release (VERSION=x.y.z, RETAG=1 to re-tag)

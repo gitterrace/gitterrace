@@ -129,18 +129,27 @@ path. Nothing in the repository installs it:
     /bin/bash <checkout>/.wt/.tools/bench-loud.sh
 ```
 
-### The release regression gate
+### Count in the gate, time when the machine is free
 
-A release goes out only if the numbers get better or do not get worse. `make
-release-gate` runs `bench-report.py --regress`, which compares the newest run
+A clock moves with the machine, the other processes on it and the day, so a
+release cannot wait on one. The release gate holds performance with counted
+work: `make work-check` runs the export and the objects pages on fixture
+repositories at three sizes and compares what they read and scan (objects,
+link-scan steps, pages) with a stored baseline and with how that work grows
+with pages and page size. The count is the same on every machine and every
+run, so a regression fails the gate for the change that made it.
+
+Timed benches inform and do not decide: `make bench` is run when the machine
+is free, and its records are kept and compared. `make release-gate` runs `bench-match-check.py` and
+`bench-report.py --regress` as informational steps. They print what they find
+and never fail the gate, and a release is not held for a missing or older
+record. The rest of this section describes what `bench-report.py --regress`
+reports.
+
+`bench-report.py --regress` compares the newest run
 with the newest run of the previous release (a pre-release run never moves the
 bar, `--against <run>` names another), per repo, per budget metric and per
-page, cold and warm. It never widens its band to let a run pass: a refused
-release needs a faster build. The one exception is a logged waiver,
-`BENCH_WAIVER="<reason>"` on `make release-gate`: it skips only the bench match
-and regression steps for that run, refuses an empty reason, prints the reason
-and writes it into the pass record as `bench-waiver <reason>`. The reason names
-the measurement that stood in for the bench.
+page, cold and warm. It never widens its band to let a run pass.
 
 A run stays valid for HEAD while every path changed since its commit is inert:
 docs, scripts, tests, `static/`, `xtask/` and the workflow files. Any Rust outside

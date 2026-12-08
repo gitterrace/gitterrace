@@ -69,7 +69,7 @@ is a cut, not coverage.
 | Golden | `crates/gitterrace-web/tests/golden/` | rendered markup, byte for byte: the place that owns HTML shape |
 | Conventions | `crates/gitterrace-testkit/tests/conventions.rs`, `crates/gitterrace-web/tests/it/conventions.rs` | tree-wide rules (links, limits, plurals, routes) as one scan each |
 | Browser | `scripts/verify/browser/` | what only a real browser sees: layout, focus, scripts, overlap |
-| Bench | `scripts/bench/`, `make speed-check` | time and memory budgets, never correctness |
+| Bench | `scripts/bench/`, `make speed-check` | time and memory budgets, never correctness; optional and informational, the counted work below is the gate |
 | Counted work | `export/work_tests*`, `make work-check` | deterministic work (objects read, link-scan steps, pages) against a baseline, and its growth with pages and page size |
 
 - A page's markup is asserted by the golden file, so an integration test does
@@ -135,8 +135,10 @@ job, never raise the timeout.
   CSS or `static/` (Playwright). Run `make browser-deps` once per clone first.
   Flags are in `scripts/verify/browser/browser-check.mjs`.
   A same-origin 4xx or 5xx fails a case unless its `EXPECT` entry lists it.
-- `make bench` if you changed how pages, the index or the server do their work
-  (see [benchmarks](docs/benchmarks.md))
+- `make work-check` if you changed how pages, the index or the export do their
+  work: it counts the work and is the performance gate
+- `make bench` when the machine is free and you want times (optional,
+  informational, see [benchmarks](docs/benchmarks.md))
 - Other systems locally: `scripts/dev/wine-run.sh` (Windows),
   `scripts/dev/linux-run.sh` (Docker) and `scripts/dev/macos-run.sh` (clean
   HOME and PATH) build and smoke-test the binary, and `linux-run.sh --full` or
@@ -191,15 +193,14 @@ on http://127.0.0.1:4343.
    security.txt's `Expires` needs no step: `xtask/src/security_expires.rs`
    derives it from the newest changelog release plus a fixed span, and a test
    fails if it has passed or is over a year out.
-2. On the release candidate commit, in a clean clone on a quiet machine,
-   `make bench LARGE=1` and commit the results.
+2. Optional: on the release candidate commit, in a clean clone on a quiet
+   machine, `make bench LARGE=1` and commit the results. No release waits on it.
 3. `make release-gate VERSION=x.y.z` on main: it removes any old x.y.z
    section, writes it with `make changelog` and commits it, so a hand edit or
    an old date never ships. It then runs both changelog checks with the tag on
-   that commit, the gate on macOS, the smoke test, the benchmark regression
-   check (`bench-report.py --regress`: the newest run must not be worse than the
-   previous release's on the same machine, outside the noise band; the only
-   override is a logged `BENCH_WAIVER="<reason>"`, see docs/benchmarks.md), and `ci.yml` with
+   that commit, the gate on macOS, the smoke test, the counted-work gate (`make work-check`),
+   the timed bench checks (`bench-match-check.py`, `bench-report.py --regress`) as
+   informational steps that never fail the gate, and `ci.yml` with
    `full=true` on the hosted runners for that exact commit (pushed to a temporary branch,
    deleted after): some races show only on x86_64 runners, never in `act` on
    an arm64 Mac. `ACT=1` adds the Ubuntu jobs through `act`. On pass it pushes

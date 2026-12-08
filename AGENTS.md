@@ -70,6 +70,9 @@ HTTP. Nothing outside `gitterrace-git` imports `gix`.
   the release gate run them.
   Without `HARNESS_KIT` its link check is skipped with a note.
   `cargo test -p <crate>` while working on one crate.
+- Performance: the counted work (`make work-check`) is the gate, in `make release-gate` too.
+  Timed benches (`make bench`) are optional and informational: run them when the machine is
+  free, never hold a release for one.
 - Landing: `bash scripts/dev/land-run.sh <repo> <clone> <sha>` wraps `land.sh` and then
   sweeps the clone with `scripts/dev/sweep-run.sh`, which moves a `.wt/` clone to `.wt/.trash/`
   (purged after 24 h) only when it is clean, landed, idle and 30 minutes old. `make lint`
