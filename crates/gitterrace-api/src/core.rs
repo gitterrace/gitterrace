@@ -224,6 +224,12 @@ impl ApiState {
         }
     }
 
+    /// Whether the `.git` this state reads was made again since it was opened, see
+    /// [`Repo::is_stale`]. The server checks it before answering and calls [`Self::reopen`].
+    pub fn is_stale(&self) -> bool {
+        self.repo.is_stale()
+    }
+
     /// Opens the repository again and drops everything read from the old one: the server
     /// calls it after a read failed underneath, see `gitterrace_web`'s settle layer.
     pub fn reopen(&self) {
