@@ -172,6 +172,8 @@ pub(crate) struct Effective {
     pages: Vec<&'static str>,
     /// Off by the file rather than by the public policy, for the `gt-off` meta.
     chosen_off: Vec<Feature>,
+    /// The page may ask for agent sessions: `agents.enabled`, not public, and the API on.
+    agents: bool,
 }
 
 impl Effective {
@@ -185,7 +187,8 @@ impl Effective {
             .into_iter()
             .filter_map(|p| INSIGHT_PAGES.iter().copied().find(|q| *q == p))
             .collect();
-        Self { off, pages, chosen_off }
+        let agents = cfg.agents_on() && cfg.feature_on(Feature::Api, repo);
+        Self { off, pages, chosen_off, agents }
     }
 }
 
@@ -212,6 +215,12 @@ pub(crate) fn on(f: Feature) -> bool {
 /// the link only when it is not empty.
 pub(crate) fn href_if(f: Feature, path: &str) -> String {
     if on(f) { crate::fmt::href(path) } else { String::new() }
+}
+
+/// Whether the page being rendered carries the agent sessions row. Off, no markup and no script
+/// for it, and nothing about transcripts reaches the page.
+pub(crate) fn agents_on() -> bool {
+    now(|e| e.is_some_and(|e| e.agents))
 }
 
 pub(crate) fn pages() -> Vec<&'static str> {

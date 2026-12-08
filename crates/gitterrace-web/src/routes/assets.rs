@@ -39,7 +39,7 @@ const CSS: &str = "text/css; charset=utf-8";
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 
 /// Every embedded script and stylesheet: (name under `/static/`, type, body).
-const TABLE: [(&str, &str, &str); 39] = [
+const TABLE: [(&str, &str, &str); 40] = [
     ("loc.js", JS, include_str!("../../static/loc.js")),
     ("tokens.css", CSS, include_str!("../../static/tokens.css")),
     ("app.css", CSS, include_str!("../../static/app.css")),
@@ -79,6 +79,7 @@ const TABLE: [(&str, &str, &str); 39] = [
     ("home.js", JS, include_str!("../../static/home.js")),
     ("settings.css", CSS, include_str!("../../static/settings.css")),
     ("settings.js", JS, include_str!("../../static/settings.js")),
+    ("sessions.js", JS, include_str!("../../static/sessions.js")),
 ];
 
 /// The version every `/static/` URL carries as `?v=`, a hash over all embedded assets.

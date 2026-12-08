@@ -434,6 +434,9 @@ struct CommitPage {
     lookups: Vec<(String, String)>,
     /// Agent hints from the message trailers.
     agents: Vec<crate::agent_trailers::AgentLink>,
+    /// Ask `/api/v1/commits/{id}/sessions` from the browser, so no transcript text is ever in
+    /// the page the server memoizes.
+    sessions: bool,
     diff: String,
 }
 
@@ -497,6 +500,7 @@ pub(super) async fn commit(State(app): Shared, Path(id): Path<String>) -> Result
             } else {
                 Vec::new()
             },
+            sessions: crate::features::agents_on(),
             diff,
             id,
         })

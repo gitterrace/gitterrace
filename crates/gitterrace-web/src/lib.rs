@@ -4,6 +4,8 @@ mod about;
 mod actions;
 mod activity;
 mod add;
+#[cfg(test)]
+mod agent_sessions_web_tests;
 mod agent_trailers;
 mod app;
 mod basket_web;

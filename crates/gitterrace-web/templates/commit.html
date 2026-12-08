@@ -17,6 +17,8 @@
  data-copy-label="session id">Copy id</button>{% endif %}
 {%- if let Some(r) = a.resume %} <code>{{ r }}</code>{% endif %}</li>
 {% endfor %}</ul>
+{% endif %}{% if sessions %}<ul class="meta agents" id="gt-sessions"
+ data-commit="{{ id }}" hidden></ul>
 {% endif %}{% if !lookups.is_empty() %}<p class="meta lookups">Find this commit in {% for (label, url) in lookups %}{% if !loop.first %} · {% endif %}<a href="{{ url }}" rel="noopener noreferrer">{{ label }}</a>{% endfor %}</p>
 {% endif %}<details class="card files" open><summary>{{ files_summary }}<span class="counts">{% call deltas::delta(total_add, total_del) %}{% endcall %}</span></summary>
 <ul>{% for f in files %}<li><a href="#{{ f.anchor }}">{{ f.label }}</a>{% call deltas::file_counts(f.additions, f.deletions) %}{% endcall %}</li>{% endfor %}</ul></details>
@@ -25,3 +27,6 @@
 {{ diff|safe }}
 </div></div>
 {% endblock %}
+{% block scripts %}{% if sessions %}
+<script src="{{ crate::asset_url("sessions.js") }}" defer></script>
+{% endif %}{% endblock %}

@@ -57,6 +57,7 @@ rustix = { version = "1", default-features = false, features = ["std", "process"
 nix = { version = "0.32", default-features = false, features = ["resource"] }
 
 [dev-dependencies]
+gitterrace-agents.workspace = true
 gitterrace-index = { workspace = true, features = ["oracle"] }
 gitterrace-testkit.workspace = true
 tempfile.workspace = true
