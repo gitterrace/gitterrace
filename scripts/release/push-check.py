@@ -26,6 +26,11 @@ A push is refused when it would make CI read a changelog its tag does not match:
 6. any push (main or another branch) of a range that touches crates/ whose tip has no
    land-pass record (.git/land-pass/<sha>, written by scripts/land-check.sh when it passes): the
    gate runs the conventions test and the goldens that a partial test run skips.
+Rule 5 has one narrow, logged exception: a red run passes when every test it failed is named by
+a `Tests: <name>[, <name>] red-then-green` line in the message of a commit in the pushed range
+(main's own range for --hosted-ci), so the commit that fixes the red test is not locked out by
+it. The line is logged to stderr and to .git/red-ci-exceptions.log. A run whose failing tests
+cannot be read from its log, or one test the range does not name, stays red.
 Deletes always pass: re-tagging deletes the remote tag first (make release-gate RETAG=1).
 
   scripts/hooks/pre-push <remote> <url> < refs     the hook
@@ -35,6 +40,7 @@ Deletes always pass: re-tagging deletes the remote tag first (make release-gate 
 
 from __future__ import annotations
 
+import importlib
 import json
 import os
 import re
@@ -43,6 +49,10 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/lib"))
+sys.dont_write_bytecode = True
+lib = importlib.import_module("push-lib")
 
 ZERO = re.compile(r"^0+$")
 HEAD = re.compile(r"^## \[(\d[^\]]*)\]", re.M)
@@ -121,7 +131,9 @@ def never_started(repo: Path, run_id: object) -> bool:
     )
 
 
-def hosted_ci(repo: Path, remote: str) -> tuple[list[str], list[str]]:
+def hosted_ci(
+    repo: Path, remote: str, proof: set[str] | None = None
+) -> tuple[list[str], list[str]]:
     """(refusals, warnings) from the hosted CI runs of the remote's current main commit."""
     sha = peel(repo, f"refs/remotes/{remote}/main")
     if sha is None:
@@ -172,6 +184,13 @@ def hosted_ci(repo: Path, remote: str) -> tuple[list[str], list[str]]:
             file=sys.stderr,
         )
         bad = []
+    elif failed and proof and not allow and lib.run_proven(repo, list(failed), proof):
+        jobs = ", ".join(f"{i}: {', '.join(failed[i])}" for i in sorted(failed))
+        note = f"RED CI EXCEPTION: {remote}/main {sha[:12]} runs {jobs}, fixed by {sorted(proof)}"
+        print(f"pre-push: !!! {note}", file=sys.stderr)
+        with (record_dir(repo, "red-ci-exceptions.log")).open("a") as f:
+            f.write(note + "\n")
+        bad = []
     elif failed and allow:
         named = ", ".join(sorted(failed))
         given = ",".join(sorted(allow))
@@ -218,9 +237,10 @@ def problems(repo: Path, remote: str, lines: list[str]) -> list[str]:
         ref = parts[2] if len(parts) == 4 else ""
         if not ref.startswith("refs/heads/") or ZERO.match(parts[1]):
             continue
-        if touches_crates(repo, remote, parts[3], parts[1]) and not (
-            record_dir(repo, "land-pass") / parts[1]
-        ).is_file():
+        if (
+            touches_crates(repo, remote, parts[3], parts[1])
+            and not (record_dir(repo, "land-pass") / parts[1]).is_file()
+        ):
             bad.append(
                 f"{ref.removeprefix('refs/heads/')}: {parts[1][:12]} touches crates/ and has no"
                 " land-pass record, run scripts/land-check.sh on it"
@@ -305,6 +325,7 @@ def hosted_self_test() -> list[str]:
             pending_ok: bool = False,
             red_id: str = "",
             jobs: str = "not json",
+            proof: set[str] | None = None,
         ):
             if out is None:
                 stub.unlink(missing_ok=True)
@@ -319,7 +340,7 @@ def hosted_self_test() -> list[str]:
                 os.environ["TEST_ALLOW_PENDING_CI"] = "1"
             if red_id:
                 os.environ["TEST_ALLOW_RED_CI"] = red_id
-            bad, warn = hosted_ci(repo, "origin")
+            bad, warn = hosted_ci(repo, "origin", proof)
             os.environ.pop("TEST_ALLOW_PENDING_CI", None)
             os.environ.pop("TEST_ALLOW_RED_CI", None)
             if want_bad not in " ".join(bad) or (not want_bad and bad):
@@ -401,6 +422,34 @@ def hosted_self_test() -> list[str]:
             "",
             pending_ok=True,
         )
+        # The Tests: exception: the failed test must be proven fixed by the pushed range.
+        log = "test web::cache::running_cache_rewritten ... FAILED\ntest other ... ok"
+        fix = {"running_cache_rewritten"}
+        case("a red test the range fixes passes", f"[{red}]", "", "", jobs=log, proof=fix)
+        case(
+            "a red test the range does not name",
+            f"[{red}]",
+            "reproducible",
+            "",
+            jobs=log,
+            proof={"x"},
+        )
+        case("a red run with no proof", f"[{red}]", "reproducible", "", jobs=log, proof=set())
+        case("a red run with no readable test", f"[{red}]", "reproducible", "", proof=fix)
+        two_f = log + "\ntest second ... FAILED"
+        case(
+            "one of two failed tests proven", f"[{red}]", "reproducible", "", jobs=two_f, proof=fix
+        )
+        case("both failed tests proven", f"[{red}]", "", "", jobs=two_f, proof=fix | {"second"})
+        case(
+            "a wrong named id beats the proof",
+            f"[{red}]",
+            "does not match",
+            "",
+            red_id="78",
+            jobs=log,
+            proof=fix,
+        )
         case("no gh only warns", None, "", "gh is not installed")
         case("gh failing only warns", "not json", "", "could not reach")
         for k, v in old.items():
@@ -408,40 +457,6 @@ def hosted_self_test() -> list[str]:
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
-    return fails
-
-
-def land_pass_self_test(repo: Path) -> list[str]:
-    """Rule 6 on a fixture: a crates/ range needs a record for exactly its tip."""
-    fails: list[str] = []
-    branch = "refs/heads/work"
-    base = git(repo, "rev-parse", "HEAD")[1]
-    (repo / "crates").mkdir(exist_ok=True)
-    (repo / "crates" / "lib.rs").write_text("fn x() {}\n")
-    git(repo, "add", "crates")
-    git(repo, "commit", "-qm", "rust")
-    tip = git(repo, "rev-parse", "HEAD")[1]
-    (repo / "docs.md").write_text("d\n")
-    git(repo, "add", "docs.md")
-    git(repo, "commit", "-qm", "docs only")
-    doc_tip = git(repo, "rev-parse", "HEAD")[1]
-
-    def run(name: str, want_red: bool, old: str, new: str, ref: str = branch) -> None:
-        got = [b for b in problems(repo, "origin", [f"x {new} {ref} {old}"]) if "land-pass" in b]
-        if bool(got) != want_red:
-            fails.append(f"{name}: want {'red' if want_red else 'green'}, got {got}")
-
-    run("crates range without a land-pass record", True, base, tip)
-    run("crates range on a new branch without a record", True, "0" * 40, tip)
-    rec = record_dir(repo, "land-pass")
-    rec.mkdir(exist_ok=True)
-    (rec / base).write_text("t\n")
-    run("a record for another sha", True, base, tip)
-    (rec / tip).write_text("t\n")
-    run("crates range with a record for its tip", False, base, tip)
-    # The record names the tip: a later commit on top of a passed one is not covered.
-    run("a tip past the recorded one", True, base, doc_tip)
-    run("a range touching no crates path", False, tip, doc_tip)
     return fails
 
 
@@ -539,8 +554,8 @@ def self_test() -> int:
         check("main past its tag, section unchanged", False, (MAIN, d))
         e = commit(released + "\n- fixed by hand\n- again\n")
         check("main past its tag with section edits", True, (MAIN, e))
-        fails += land_pass_self_test(repo)
-    fails += hosted_self_test()
+        fails += lib.land_pass_self_test(repo, problems, record_dir)
+    fails += hosted_self_test() + lib.proof_self_test()
     for f in fails:
         print(f"push-check self-test: {f}", file=sys.stderr)
     print("push-check self-test: " + ("FAIL" if fails else "ok"))
@@ -555,13 +570,20 @@ def main(argv: list[str]) -> int:
         return 2
     repo = Path(git(Path.cwd(), "rev-parse", "--show-toplevel")[1])
     if argv[1] == "--hosted-ci":
-        bad, warn = hosted_ci(repo, argv[2] if len(argv) > 2 else "origin")
+        rem = argv[2] if len(argv) > 2 else "origin"
+        bad, warn = hosted_ci(repo, rem, lib.proven_tests(repo, f"refs/remotes/{rem}/main..HEAD"))
     else:
         lines = sys.stdin.read().splitlines()
         bad, warn = problems(repo, argv[1], lines), []
         if any(len(x.split()) == 4 and x.split()[2] == MAIN and not ZERO.match(x.split()[1])
                for x in lines):  # fmt: skip
-            more, warn = hosted_ci(repo, argv[1])
+            proof: set[str] = set()
+            for x in lines:
+                f = x.split()
+                if len(f) == 4 and f[2] == MAIN and not ZERO.match(f[1]):
+                    old = f[3] if not ZERO.match(f[3]) else f"refs/remotes/{argv[1]}/main"
+                    proof |= lib.proven_tests(repo, f"{old}..{f[1]}")
+            more, warn = hosted_ci(repo, argv[1], proof)
             bad += more
     for w in warn:
         print(f"pre-push: warning: {w}", file=sys.stderr)
