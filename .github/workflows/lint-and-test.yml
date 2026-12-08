@@ -45,9 +45,8 @@ jobs:
       # The toolchain is pinned once, in rust-toolchain.toml: a floating `stable`
       # turns every new clippy lint into a red build nobody caused.
       # make check cross-checks Windows (clippy-cross); Linux is this runner's host.
-      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/rust-toolchain
         with:
-          components: clippy, rustfmt
           targets: x86_64-pc-windows-gnu
           cache: cargo
       - uses: ./.github/actions/lint-tools
@@ -81,7 +80,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/disk-room
-      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/rust-toolchain
         with:
           cache: cargo
       - run: make work-check
@@ -100,7 +99,7 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
-      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/rust-toolchain
         with:
           targets: x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu
       # The aarch64 build compiles C (zstd-sys) and links with the cross gcc. Without
@@ -179,7 +178,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/disk-room
-      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/rust-toolchain
         with:
           cache: cargo-browser
       - run: cargo build --release --locked -p gitterrace
@@ -222,7 +221,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/disk-room
-      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/rust-toolchain
         with:
           cache: cargo-memory
       - run: make test-memory
@@ -243,9 +242,8 @@ jobs:
           fetch-tags: true
           persist-credentials: false
       - uses: ./.github/actions/disk-room
-      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/rust-toolchain
         with:
-          components: clippy, rustfmt
           cache: cargo
       - uses: ./.github/actions/lint-tools
         timeout-minutes: 10
@@ -266,9 +264,8 @@ jobs:
           fetch-tags: true
           persist-credentials: false
       - uses: ./.github/actions/disk-room
-      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/rust-toolchain
         with:
-          components: clippy, rustfmt
           cache: cargo-test
       - uses: ./.github/actions/lint-tools
         timeout-minutes: 10
@@ -284,7 +281,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/rust-toolchain
         with:
           cache: cargo
       - run: cargo build --locked -p gitterrace

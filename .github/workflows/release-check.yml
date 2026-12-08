@@ -34,9 +34,8 @@ jobs:
           fetch-tags: true
       - uses: ./.github/actions/disk-room
       # As on CI's Linux job: make check cross-checks Windows (clippy-cross).
-      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/rust-toolchain
         with:
-          components: clippy, rustfmt
           targets: x86_64-pc-windows-gnu
       - uses: ./.github/actions/lint-tools
         timeout-minutes: 10
@@ -59,7 +58,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/disk-room
-      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/rust-toolchain
       - run: make test-memory
 
   # The advisory and MSRV checks run on the release commit itself: this workflow is a needs of
@@ -102,7 +101,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/rust
+      - uses: ./.github/actions/rust-toolchain
       # Every test binary runs even after one fails, so a red release lists all it found.
       - run: cargo test --locked --workspace --no-fail-fast
       # The binary dist ships is built with this profile; the smoke test runs it, so a build

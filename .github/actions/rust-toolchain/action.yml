@@ -1,0 +1,46 @@
+# The toolchain rust-toolchain.toml pins, so a new clippy lint arrives in its own bump commit
+# instead of turning a build red that nobody caused. With `cache`, the cargo registry and target.
+#
+# Copy of the kit's action, except that pin.sh runs from the synced kit instead of a second
+# copy next to this file. GitHub reads actions only from inside the repo, so it lives in
+# .github/actions/rust-toolchain/ and is used as `uses: ./.github/actions/rust-toolchain`. The
+# channel comes from
+# rust-toolchain.toml at the repo root. The file's own components and targets lines are read too,
+# and the inputs add to them.
+name: Rust toolchain
+description: Install the toolchain rust-toolchain.toml pins, optionally with a cargo cache
+inputs:
+  components:
+    description: Extra toolchain components, comma separated
+    default: ""
+  targets:
+    description: Extra compile targets, comma separated
+    default: ""
+  cache:
+    description: Cache key prefix, empty for no cache
+    default: ""
+runs:
+  using: composite
+  steps:
+    - id: pin
+      shell: bash
+      run: bash vendor/schwarzwald/kit/configs/actions/rust-toolchain/pin.sh rust-toolchain.toml >> "$GITHUB_OUTPUT"
+      env:
+        EXTRA_COMPONENTS: ${{ inputs.components }}
+        EXTRA_TARGETS: ${{ inputs.targets }}
+    - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      id: toolchain
+      with:
+        toolchain: ${{ steps.pin.outputs.channel }}
+        components: ${{ steps.pin.outputs.components }}
+        targets: ${{ steps.pin.outputs.targets }}
+    - if: inputs.cache != ''
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          target
+        key: ${{ runner.os }}-${{ inputs.cache }}-${{ steps.toolchain.outputs.cachekey }}-${{ hashFiles('**/Cargo.lock') }}
+        restore-keys: |
+          ${{ runner.os }}-${{ inputs.cache }}-${{ steps.toolchain.outputs.cachekey }}-
