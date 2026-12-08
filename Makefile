@@ -10,6 +10,9 @@ TOOLCHAIN := $(shell sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)
 CARGO_OUT := $${CARGO_TARGET_DIR:-target}
 RELEASE_BIN := target/release/git-terrace
 BENCH_REPOS := --repos control,git,rust
+TARGET_PRUNE := vendor/schwarzwald/kit/tools/target-prune.py
+# Scratch output of site-shots and app-icon: pruned by age, with the cargo units.
+GC_ALSO := --also target/site-shots --also target/app-icon
 # The release memory budget, `make test-memory`: about 35 minutes on a 4-core runner.
 MEMORY_TEST := cargo test --release --no-fail-fast -p gitterrace-web --test memory_budget
 
@@ -209,8 +212,8 @@ docs-check:
 
 # gc-guard: Daily silent gc, then the gc self-test on a fixture tree
 gc-guard:
-	@python3 scripts/dev/target-run.py --auto
-	@python3 scripts/dev/target-run.py --self-test
+	@python3 $(TARGET_PRUNE) --auto $(GC_ALSO)
+	@python3 $(TARGET_PRUNE) --self-test
 
 # bench-guard: The bench harness still works, on a tiny generated repo
 bench-guard:
@@ -439,10 +442,11 @@ shipped:
 ##@ Maintenance
 .PHONY: gc
 
-# DRY=1 only reports. BENCH=1 also removes the cached benchmark clones.
+# DRY=1 only reports. BENCH=1 also prunes the cached benchmark clones by age.
 ## gc: Prune cargo units and scratch output unused for DAYS (default 7, DRY=1, BENCH=1)
 gc:
-	python3 scripts/dev/target-run.py --days $(or $(DAYS),7) \
-		$(if $(filter 1,$(DRY)),--dry-run) $(if $(filter 1,$(BENCH)),--bench)
+	python3 $(TARGET_PRUNE) --days $(or $(DAYS),7) $(GC_ALSO) \
+		$(if $(filter 1,$(BENCH)),--also $(or $(GITTERRACE_BENCH_DIR),$(HOME)/.cache/gitterrace-bench)) \
+		$(if $(filter 1,$(DRY)),--dry-run)
 
 include vendor/schwarzwald/kit/configs/help.mk

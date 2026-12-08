@@ -213,7 +213,7 @@ takes one pass: both are in the results above.
 make bench          # control, git, rust: network and about 20 GB of disk
 make bench LARGE=1  # adds linux
 make bench-report   # rewrite the results block from the newest run
-make gc BENCH=1     # remove the clones (DRY=1 only prints path and size)
+make gc BENCH=1     # prune clones unused for 7 days, the newest stays (DRY=1 only reports)
 ```
 
 `make check` runs only `bench-guard`, a smoke run on a tiny repository.
