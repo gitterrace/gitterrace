@@ -18,12 +18,17 @@
 #   --tests-only  run only the tests (and the oracle when it triggers) of the touched crates.
 #                 Without --base the base is the landing base, see landing_base. The landing
 #                 gate runs this, since land.sh gives gate commands no {base}.
+#
+# A full pass of the default run on a clean tree writes .git/land-pass/<sha>, which push-check
+# requires before a range touching crates/ leaves this machine.
 set -euo pipefail
 # Config passed in through the environment (GIT_CONFIG_COUNT, as a lander sets core.hooksPath)
 # would override what the self-test and hook-test fixture repos configure themselves.
 unset GIT_CONFIG_COUNT
 cd "$(dirname "$0")/.."
 VALE_INI=$PWD/.vale.ini
+# shellcheck source=/dev/null  # not followed: shellcheck runs without -x
+source scripts/lib/land-pass-lib.sh
 
 # The shared lints read tomllib: the first python3 that is 3.11 or newer.
 py=""
@@ -361,6 +366,7 @@ self_test() {
     echo "self-test: the windows clippy step is gated on a linker" >&2
     exit 1
   fi
+  land_pass_self_test
   # The landing base: a single landing's base is HEAD^, a plan landing's is FETCH_HEAD.
   empty_commit "$d" "feat(x): base"
   empty_commit "$d" "feat(x): one"
@@ -563,4 +569,9 @@ step make docs-check
 check_subjects "$base"
 # Subject and body of every commit landed: the shared lints the commit-msg hook runs.
 message_lints "$base"
+# The record push-check reads: a pass of the gate on this exact tip. Only a pass that ran the
+# crates' own steps counts, so a run over explicit --paths or a dirty tree writes nothing.
+if ((${#given[@]} == 0)) && [[ -z $(git status --porcelain --untracked-files=no) ]]; then
+  record_land_pass
+fi
 echo "land-check: ok (a full gate is \`scripts/land-check.sh --full\`)"

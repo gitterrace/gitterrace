@@ -23,6 +23,9 @@ A push is refused when it would make CI read a changelog its tag does not match:
    when the failed runs are exactly the ones named (a stale or partial list matches nothing),
    prints a loud line naming each run and its failed jobs, and leaves every other rule running
    (--no-verify skips them all).
+6. any push (main or another branch) of a range that touches crates/ whose tip has no
+   land-pass record (.git/land-pass/<sha>, written by scripts/land-check.sh when it passes): the
+   gate runs the conventions test and the goldens that a partial test run skips.
 Deletes always pass: re-tagging deletes the remote tag first (make release-gate RETAG=1).
 
   scripts/hooks/pre-push <remote> <url> < refs     the hook
@@ -188,6 +191,20 @@ def hosted_ci(repo: Path, remote: str) -> tuple[list[str], list[str]]:
     return bad, []
 
 
+def touches_crates(repo: Path, remote: str, old: str, new: str) -> bool:
+    """Whether the pushed range old..new changes a path under crates/ (a new ref: against main)."""
+    base = old if not ZERO.match(old) and peel(repo, old) else ""
+    if not base:
+        main = peel(repo, f"refs/remotes/{remote}/main")
+        rc, base = git(repo, "merge-base", main, new) if main else (1, "")
+    if base:
+        rc, out = git(repo, "diff", "--name-only", base, new, "--", "crates/")
+    else:
+        # A new ref with no common history: everything it holds is pushed.
+        rc, out = git(repo, "ls-tree", "-r", "--name-only", new, "--", "crates/")
+    return rc != 0 or bool(out)  # an unreadable range counts as touching: fail closed
+
+
 def problems(repo: Path, remote: str, lines: list[str]) -> list[str]:
     pushed: dict[str, str] = {}
     for line in lines:
@@ -196,6 +213,18 @@ def problems(repo: Path, remote: str, lines: list[str]) -> list[str]:
             pushed[parts[2]] = parts[1]
     bad = []
     main = pushed.get(MAIN)
+    for line in lines:
+        parts = line.split()
+        ref = parts[2] if len(parts) == 4 else ""
+        if not ref.startswith("refs/heads/") or ZERO.match(parts[1]):
+            continue
+        if touches_crates(repo, remote, parts[3], parts[1]) and not (
+            record_dir(repo, "land-pass") / parts[1]
+        ).is_file():
+            bad.append(
+                f"{ref.removeprefix('refs/heads/')}: {parts[1][:12]} touches crates/ and has no"
+                " land-pass record, run scripts/land-check.sh on it"
+            )
     for ref, sha in pushed.items():
         if not ref.startswith("refs/tags/v"):
             continue
@@ -382,6 +411,40 @@ def hosted_self_test() -> list[str]:
     return fails
 
 
+def land_pass_self_test(repo: Path) -> list[str]:
+    """Rule 6 on a fixture: a crates/ range needs a record for exactly its tip."""
+    fails: list[str] = []
+    branch = "refs/heads/work"
+    base = git(repo, "rev-parse", "HEAD")[1]
+    (repo / "crates").mkdir(exist_ok=True)
+    (repo / "crates" / "lib.rs").write_text("fn x() {}\n")
+    git(repo, "add", "crates")
+    git(repo, "commit", "-qm", "rust")
+    tip = git(repo, "rev-parse", "HEAD")[1]
+    (repo / "docs.md").write_text("d\n")
+    git(repo, "add", "docs.md")
+    git(repo, "commit", "-qm", "docs only")
+    doc_tip = git(repo, "rev-parse", "HEAD")[1]
+
+    def run(name: str, want_red: bool, old: str, new: str, ref: str = branch) -> None:
+        got = [b for b in problems(repo, "origin", [f"x {new} {ref} {old}"]) if "land-pass" in b]
+        if bool(got) != want_red:
+            fails.append(f"{name}: want {'red' if want_red else 'green'}, got {got}")
+
+    run("crates range without a land-pass record", True, base, tip)
+    run("crates range on a new branch without a record", True, "0" * 40, tip)
+    rec = record_dir(repo, "land-pass")
+    rec.mkdir(exist_ok=True)
+    (rec / base).write_text("t\n")
+    run("a record for another sha", True, base, tip)
+    (rec / tip).write_text("t\n")
+    run("crates range with a record for its tip", False, base, tip)
+    # The record names the tip: a later commit on top of a passed one is not covered.
+    run("a tip past the recorded one", True, base, doc_tip)
+    run("a range touching no crates path", False, tip, doc_tip)
+    return fails
+
+
 def self_test() -> int:
     fails = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -476,6 +539,7 @@ def self_test() -> int:
         check("main past its tag, section unchanged", False, (MAIN, d))
         e = commit(released + "\n- fixed by hand\n- again\n")
         check("main past its tag with section edits", True, (MAIN, e))
+        fails += land_pass_self_test(repo)
     fails += hosted_self_test()
     for f in fails:
         print(f"push-check self-test: {f}", file=sys.stderr)
