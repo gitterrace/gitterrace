@@ -1,0 +1,39 @@
+[package]
+name = "schwarzwald-common"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+publish = false
+description = "Product-neutral code the products share. Every module sits behind its own feature."
+
+[lib]
+name = "common"
+
+[features]
+default = []
+buildinfo = []
+fsx = ["dep:libc", "dep:windows-sys"]
+localtime = []
+chrono = ["localtime", "dep:chrono"]
+log = []
+out = []
+tracing = ["log", "dep:tracing-subscriber"]
+width = ["dep:unicode-width", "dep:unicode-segmentation"]
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["std"], optional = true }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "std"], optional = true }
+unicode-segmentation = { version = "1", optional = true }
+unicode-width = { version = "0.2", optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = { version = "0.2", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"], optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "deny"
