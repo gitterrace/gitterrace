@@ -514,3 +514,31 @@ async fn markers_show_with_the_switch_on() {
         assert!(html.contains(marker), "{f:?}: {at} lacks {marker} with the switch on");
     }
 }
+
+/// Features the crawl proves some other way, each with the test that does: the guard below
+/// accepts a switch that owns no route and leaves no marker only when it is named here.
+const PROVEN_ELSEWHERE: &[(Feature, &str)] = &[
+    (Feature::MarkdownPreview, "check_inline: the README on the overview and its own page"),
+    (Feature::FrontMatter, "check_inline: the fm table of the README"),
+    (Feature::Credit, "the export tests: no credit line at the foot of exported pages"),
+    (Feature::ReviewBasket, "basket_web_tests: the button, the marks and the routes"),
+    (Feature::Checkpoints, "checkpoints_web_tests: the bar and the routes"),
+    (Feature::ReviewPlan, "review_panel: the plan is not rendered with the switch off"),
+    (Feature::McpResources, "mcp::link_tests: lists, reads and resolve answer nothing"),
+];
+
+/// Class guard: a switch with no way to be seen off fails. Every feature owns a route in
+/// `FEATURE_ROUTES`, leaves a marker in `MARKERS` or is named in `PROVEN_ELSEWHERE`, and a
+/// `PROVEN_ELSEWHERE` entry that gained a route or marker is dropped from it.
+#[test]
+fn every_feature_is_observable_off() {
+    for f in Feature::ALL {
+        let routed = FEATURE_ROUTES.iter().any(|(g, rs)| *g == f && !rs.is_empty());
+        let marked = MARKERS.iter().any(|(g, ..)| *g == f);
+        let named = PROVEN_ELSEWHERE.iter().any(|(g, _)| *g == f);
+        assert!(
+            routed || marked || named || f == Feature::Api,
+            "{f:?} has no route, marker or PROVEN_ELSEWHERE entry: its off state is untested"
+        );
+    }
+}
