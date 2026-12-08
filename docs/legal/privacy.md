@@ -5,8 +5,8 @@ and runs no analytics, and everything below is checkable rather than promised.
 
 Effective: 14 November 2026
 
-This policy explains which personal data is processed when you visit this
-website (gitterrace.dev), why, on what legal basis, who receives it, and what
+This policy explains which personal data is processed when you visit
+gitterrace.dev, why, on what legal basis, who receives it, and what
 rights you have.
 
 ## 1. Controller and contact
@@ -25,8 +25,8 @@ no tracking of any kind. We do not run our own web server and never receive
 access logs.
 
 The site is hosted on **Cloudflare** (static assets on Cloudflare Workers).
-Cloudflare processes the connection data your browser necessarily sends in order
-to deliver a page and to defend against attacks: your IP address, the requested
+Cloudflare processes the connection data your browser necessarily sends to
+deliver a page and to defend against attacks: your IP address, the requested
 URL, the referring page, your user agent, and a timestamp.
 
 - **Purpose:** delivering this website and keeping it available and secure.
@@ -67,10 +67,10 @@ We keep correspondence as long as needed to handle the matter, plus any
 statutory retention period, and delete it afterwards. You can ask us to delete
 it sooner at any time.
 
-## 3. The app
+## 3. The program
 
-The gitterrace app runs on your machine and sends nothing anywhere: no telemetry
-and no update check.
+Runs locally, sends nothing: no telemetry, no update check. Actions run your
+programs.
 
 ## 4. Your rights
 
