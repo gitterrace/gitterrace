@@ -38,7 +38,7 @@ export function checks(env) {
       writeFileSync(join(dir, 'a.txt'), 'one\ntwo\n');
       commitAll(dir, 'init');
       const toml = 'version = 1\n[[action]]\nid = "k"\nlabel = "Keep"\n'
-        + 'kinds = ["page", "review"]\nshell = true\ncommand = "true"\nkey = "k"\n';
+        + 'kinds = ["page", "review"]\nshell = true\ncommand = "true"\nkey = "x"\n';
       writeFileSync(join(cfg, 'actions.toml'), toml, { mode: 0o600 });
       const srv = await serve(bin, dir, cfg);
       try {
@@ -48,6 +48,18 @@ export function checks(env) {
           const p = await ctx.newPage({ viewport: { width: 1200, height: 900 } });
           await p.goto(`${srv.base}/blob/main/a.txt`, { waitUntil: 'load' });
           await p.waitForSelector('#basketbtn', WAIT);
+          // A ready flag only comes from a script the page asks for: with the feature off the
+          // wait would run out its timeout, so name the cause at once.
+          const have = await p.evaluate(() => ({
+            basket: !!document.getElementById('basketbtn'),
+            actions: !!document.querySelector('meta[name="gitterrace-actions"]'),
+          }));
+          if (!have.basket || !have.actions) {
+            const gap = [have.basket ? '' : 'the basket button',
+              have.actions ? '' : 'the actions menu (actions.toml rejected or actions off)'];
+            const what = gap.filter(Boolean).join(' and ');
+            throw new Error(`menus-one-way ${name}: page lacks ${what}`);
+          }
           await ready(p, 'basket', 15000);
           await ready(p, 'send', 15000);
           for (const [what, open, opener, kind] of CASES) {
@@ -95,7 +107,7 @@ export function checks(env) {
               `menus-one-way ${name} repo switcher stays open`);
           }
           // Settings: the basket is reachable from the page too, through the same panel.
-          await p.goto(`${srv.base}/_settings`, { waitUntil: 'load' });
+          await p.goto(`${srv.origin}/_settings`, { waitUntil: 'load' });
           await p.waitForSelector('#basketbtn', WAIT);
           await ready(p, 'basket', 15000);
           await p.click('#basketbtn');
