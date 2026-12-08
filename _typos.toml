@@ -11,6 +11,8 @@ extend-ignore-re = [
   'b"fo"',
   # names-check.py: SHA-256 prefixes are hex, not words
   '"[0-9a-f]{16}"',
+  # redact.rs: a base64 test vector, not words
+  '"QUJDREVG[0-9A-Za-z]+"',
 ]
 
 [default.extend-words]

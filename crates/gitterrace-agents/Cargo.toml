@@ -1,0 +1,23 @@
+[package]
+name = "gitterrace-agents"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Agent transcripts read from outside the repository: bounded, redacted, metadata only."
+
+[lints]
+workspace = true
+
+[dependencies]
+gitterrace-types.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[dev-dependencies]
+gitterrace-testkit.workspace = true
+tempfile.workspace = true

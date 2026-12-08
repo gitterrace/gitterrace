@@ -1052,6 +1052,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "gitterrace-agents"
+version = "0.2.3"
+dependencies = [
+ "gitterrace-testkit",
+ "gitterrace-types",
+ "libc",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "gitterrace-api"
 version = "0.2.3"
 dependencies = [
@@ -1128,6 +1139,7 @@ dependencies = [
  "axum",
  "gitterrace-config",
  "http-body-util",
+ "serde_json",
  "tempfile",
  "tokio",
  "tower",

@@ -13,6 +13,7 @@ license = "MIT"
 repository = "https://github.com/gitterrace/gitterrace"
 
 [workspace.dependencies]
+gitterrace-agents = { path = "crates/gitterrace-agents", version = "0.2.3" }
 gitterrace-git = { path = "crates/gitterrace-git", version = "0.2.3" }
 gitterrace-index = { path = "crates/gitterrace-index", version = "0.2.3" }
 gitterrace-web = { path = "crates/gitterrace-web", version = "0.2.3" }

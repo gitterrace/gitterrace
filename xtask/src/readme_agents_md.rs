@@ -304,6 +304,7 @@ fn crate_table(ws: &Workspace) -> String {
     let order = [
         "gitterrace-types",
         "gitterrace-git",
+        "gitterrace-agents",
         "gitterrace-index",
         "gitterrace-config",
         "gitterrace-actions",

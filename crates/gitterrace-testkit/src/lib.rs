@@ -13,6 +13,7 @@ mod renames;
 pub mod scan;
 mod shared;
 pub mod synthetic;
+pub mod transcripts;
 pub mod wait;
 mod web;
 

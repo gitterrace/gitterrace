@@ -12,6 +12,7 @@ Shared rules: `vendor/schwarzwald/kit/rules/rules.md`. They apply here in full.
 | --- | --- |
 | `gitterrace-types` | The types every crate shares: config values, git kinds and the JSON API shapes, each defined once. |
 | `gitterrace-git` | All git reads through gix, pinned to commits. The worktree is read only in worktree.rs. |
+| `gitterrace-agents` | Agent transcripts read from outside the repository: bounded, redacted, metadata only. |
 | `gitterrace-index` | Insights cache in .git/gitterrace/, append-only and rebuildable, and the aggregates over it. |
 | `gitterrace-config` | config.toml: the settings table, loader, validation and where each value came from. |
 | `gitterrace-actions` | User actions: actions.toml, the payload v1 contract and the sandboxed runner. |
