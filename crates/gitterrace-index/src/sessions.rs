@@ -11,6 +11,8 @@
 //! sidecar is capped, so the oldest files drop out when a machine has run many sessions.
 
 use std::collections::HashMap;
+mod link;
+
 use std::io::{self, BufReader};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -19,6 +21,8 @@ use gitterrace_agents::{Found, Limits, Session, SourceFile, read_session};
 use serde::{Deserialize, Serialize};
 
 use crate::{Index, cache};
+
+pub use link::{CommitFacts, CommitFile, SessionMatch, link_sessions};
 
 pub(crate) const FILE: &str = "sessions";
 

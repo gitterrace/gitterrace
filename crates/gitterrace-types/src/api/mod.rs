@@ -16,6 +16,7 @@ mod file_insight;
 mod insights;
 mod review;
 mod review_plan;
+mod sessions;
 mod work_state;
 
 #[cfg(test)]
@@ -46,6 +47,7 @@ pub use review_plan::{
     ChapterKind, PlanChapter, PlanFile, PlanHotspot, PlanOwner, PlanSignal, PlanSkipped,
     PlanSource, PlanTerms, ReviewPlan, SignalKind, SkipReason,
 };
+pub use sessions::{CommitSessions, SessionConfidence, SessionLink};
 pub use work_state::{WorkCommit, WorkFile, WorkFinding, WorkSince, WorkState, WorkTree};
 
 /// Who did something and when.

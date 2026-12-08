@@ -40,7 +40,7 @@ pub use insights::*;
 pub use oracle::reference_time;
 pub use phases::PhaseTime;
 pub use select::Selected;
-pub use sessions::SessionSet;
+pub use sessions::{CommitFacts, CommitFile, SessionMatch, SessionSet, link_sessions};
 pub use source::CommitSource;
 pub use store::{FORMAT_VERSION, USER_FILES};
 pub use viewed::Viewed;
