@@ -143,7 +143,7 @@ keys lives in `gitterrace_config::naming`.
 | `viewed` | Viewed marks per file and patch hash; an unmark is kept as a tombstone so a late migration cannot revive it. Atomic rename. Not rebuildable. |
 | `findings` | The review basket: findings with notes, capped by `review.findings_entries`. Rewritten by atomic rename. Not rebuildable. |
 
-The format version is `3`, stored as `v3`.
+The format version is `4`, stored as `v4`.
 
 <!-- END GENERATED: cache -->
 

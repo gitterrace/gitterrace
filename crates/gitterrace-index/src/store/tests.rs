@@ -6,7 +6,7 @@ use std::io;
 use crate::insights::fixtures::file;
 use crate::seg::format::section;
 
-use super::{LOCK_FILE, VERSION_FILE, ensure_dir, version_stamp};
+use super::{FORMAT_VERSION, LOCK_FILE, VERSION_FILE, ensure_dir, version_stamp};
 
 fn names(dir: &std::path::Path) -> io::Result<Vec<String>> {
     let mut out: Vec<String> = fs::read_dir(dir)?
@@ -33,17 +33,20 @@ fn an_unreadable_cache_is_deleted_whole() -> io::Result<()> {
     Ok(())
 }
 
-/// A newer build's cache stays byte for byte, stray files included.
+/// A newer build's cache stays byte for byte, stray files included. The version is one past
+/// the current, so a format bump never turns this into the current version.
 #[test]
 fn a_newer_cache_stays_untouched() -> io::Result<()> {
+    let newer = (FORMAT_VERSION.parse::<u32>().expect("numeric format") + 1).to_string();
+    let stamp = format!("v{newer}\n");
     let tmp = tempfile::tempdir()?;
     let dir = tmp.path().join("gitterrace");
     fs::create_dir(&dir)?;
-    fs::write(dir.join(VERSION_FILE), "v4\n")?;
+    fs::write(dir.join(VERSION_FILE), &stamp)?;
     fs::write(dir.join("seg-9-0.gts"), "future")?;
-    assert_eq!(ensure_dir(&dir)?.as_deref(), Some("4"));
+    assert_eq!(ensure_dir(&dir)?.as_deref(), Some(newer.as_str()));
     assert_eq!(names(&dir)?, ["VERSION", "seg-9-0.gts"]);
-    assert_eq!(fs::read(dir.join(VERSION_FILE))?, b"v4\n");
+    assert_eq!(fs::read(dir.join(VERSION_FILE))?, stamp.as_bytes());
     assert_eq!(fs::read(dir.join("seg-9-0.gts"))?, b"future");
     Ok(())
 }
@@ -71,9 +74,9 @@ fn the_current_version_opens_normally() -> io::Result<()> {
     let tmp = tempfile::tempdir()?;
     let dir = tmp.path().join("gitterrace");
     assert_eq!(ensure_dir(&dir)?, None);
-    assert_eq!(fs::read_to_string(dir.join(VERSION_FILE))?, "v3\n");
+    assert_eq!(fs::read_to_string(dir.join(VERSION_FILE))?, version_stamp() + "\n");
     assert_eq!(ensure_dir(&dir)?, None);
-    assert_eq!(fs::read_to_string(dir.join(VERSION_FILE))?, "v3\n");
+    assert_eq!(fs::read_to_string(dir.join(VERSION_FILE))?, version_stamp() + "\n");
     Ok(())
 }
 
