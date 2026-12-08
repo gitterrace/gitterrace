@@ -179,7 +179,8 @@ main td code,main th code{overflow-wrap:normal;white-space:nowrap}
    column takes the rest and wraps. */
 main img,main svg{max-width:100%;height:auto}
 /* On a narrow screen a table reads as a list: each row a block, its first cell (the flag,
-   key or route) on a line of its own and the rest under it, the header row left out. */
+   key or route) on a line of its own and the rest under it, each led by its column name
+   (data-label, set by the generator) because the header row is left out. */
 @media (max-width:640px){
 main table{display:block;width:auto;border:0}
 main thead{display:none}
@@ -190,7 +191,8 @@ main td{border:0;padding:0 0 2px;overflow-x:auto}
 main td:first-child{font-weight:var(--weight-semibold)}
 main td:not(:first-child){color:var(--muted);font-size:var(--text-xs)}
 main td:empty{display:none}
-main td::before{display:none}}
+main td:not(:first-child)::before{content:attr(data-label) ": ";color:var(--fg);
+font-weight:var(--weight-semibold)}}
 .diagram{margin:0 0 var(--space-4);overflow-x:auto}
 .diagram svg{display:block;font:var(--text-xs) var(--mono)}
 .diagram rect{fill:var(--soft);stroke:var(--line-strong)}

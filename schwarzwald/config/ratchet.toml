@@ -47,7 +47,9 @@ web_page_bytes = 50657
 # The heaviest built page of each kind in raw bytes (xtask site guard 9). Lower it when a cut
 # lands, never raise it. The changelog page grows with every release, so it is not measured.
 site_bytes_landing = 19000
-site_bytes_docs = 50929
+# Raised once from 50929 by an owner decision on 2026-12-08: a column label on every docs table
+# cell keeps the tables readable on a phone.
+site_bytes_docs = 54162
 site_bytes_other = 17978
 # The most files a page of each kind fetches on load: stylesheets, scripts and images not marked
 # lazy (xtask site guard 10). Lower it when a cut lands, never raise it.

@@ -146,6 +146,18 @@ fn internals_pages_give_every_heading_its_slug_as_id() {
     assert_eq!(docs::page_path("architecture"), "docs/architecture/");
 }
 
+/// Narrow screens hide the header row, so each body cell names its column itself.
+#[test]
+fn a_table_cell_carries_its_column_header_as_data_label() {
+    let text = "| Repo | `Metric` | Value |\n|---|:-:|--:|\n| jq | cold | 1.5 s |\n";
+    let links = docs::Links::new("https://r");
+    let html = docs::body(text, "docs/x.md", &links, &mut |_, h| docs::slug(h)).expect("body");
+    assert!(html.contains("<td data-label=\"Repo\">jq</td>"), "{html}");
+    assert!(html.contains("<td data-label=\"Metric\" style=\"text-align: center\">cold</td>"));
+    assert!(html.contains("<td data-label=\"Value\" style=\"text-align: right\">1.5 s</td>"));
+    assert!(html.contains("<th>Repo</th>"), "headers stay plain");
+}
+
 /// Every relative link, image and `#anchor` of the generated pages that does not resolve to a
 /// generated file or to an id on the page it names. `pages` is (site path, content).
 pub(super) fn unresolved(pages: &[(String, String)], files: &[String]) -> Vec<String> {

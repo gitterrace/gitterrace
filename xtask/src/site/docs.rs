@@ -4,6 +4,8 @@
 //! `/docs/architecture/#cache`. A relative link to another document becomes that page's path, and
 //! one to a file the site does not publish points at the file in the repository.
 
+mod tables;
+
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -192,7 +194,7 @@ pub(super) fn body(
         }
     }
     let mut out = String::new();
-    html::push_html(&mut out, fences(events, from)?.into_iter());
+    html::push_html(&mut out, tables::label_cells(fences(events, from)?).into_iter());
     Ok(wrap_wide(&out))
 }
 
