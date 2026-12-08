@@ -7,6 +7,69 @@ All notable changes are listed here. The format follows
 <!-- BEGIN GENERATED: unreleased -->
 <!-- END GENERATED: unreleased -->
 
+## [0.2.4] - 2026-12-08
+
+### Added
+
+- git: tell a .git made again from one a git command changed
+- api: say when the API's repository handle went stale
+- web: switch the agent session hints off with agent_trailers_enabled
+- web: switch the Hot chip and file card off with insight_badges_enabled
+- web: switch the review basket and its marks off with review_basket_enabled
+- web: switch checkpoints and server-kept viewed marks off with
+  checkpoints_enabled
+- web: switch the review plan off with review_plan_enabled
+- web: switch the diff toolbar and file rail off with diff_tools_enabled
+- web: switch the commit and compare scope switch off with
+  diff_scope_switch_enabled
+- web: switch the Working tree chip off with worktree_chip_enabled
+- api: switch the gitterrace:// resources off with mcp_resources_enabled
+- dev: prune Actions caches only through a script that keeps the newest per
+  prefix
+- verify: act-check runs the browser checks in the Linux Playwright container
+- release: hold a release on counted work, not on a timed bench
+- config: add [agents] enabled and roots, off by default
+- agents: add the crate with a bounded JSONL reader and redaction
+- agents: read a Claude Code transcript into session metadata
+- index: keep the transcript sessions in a checksummed sidecar
+- index: link sessions to a commit by the lines it added
+- api: serve the sessions of a commit over HTTP and MCP
+- web: show the agent sessions of a commit on its page
+
+### Changed
+
+- config: move the repository overrides out of schema.rs
+- web: build every menu, picker and dialog in one module inside app.js
+- api: declare endpoint and tool access in a required typed field
+- verify: move the no-runner job reader of push-check into push-lib
+- xtask: write and check generated output with the kit's common::out
+
+### Fixed
+
+- web: reopen the repository and cache when .git is made again
+- bench: take the index child's peak from its own report
+- release: refuse a push of a crates/ change that land-check has not passed
+- release: let a push through red hosted CI when its range proves the failing
+  test fixed
+- lint: run the shell linters at the versions CI pins
+- bench: hold the /events client on a blocking socket
+- deps: move gix to 0.91 and notify to 9 with the other cargo bumps
+- index: rebuild caches now that large merges pair renames like git
+- verify: refuse a main push without a Linux browser pass record
+- web: return focus to the pressed control when a click leaves none
+- browser: probe caffeinate only when webkit needs it and bound the probe
+
+### Performance
+
+- index: the index child reports its own peak in /api/progress
+- git: keep the worktree view between requests while files are watched
+
+### Changed behavior
+
+- on a merge with more renames than the index's limit, an edited rename that
+  keeps its file name now counts as a rename, as in git log -M, instead of a
+  delete plus an add; the cache rebuilds once on upgrade.
+
 ## [0.2.3] - 2026-12-01
 
 ### Added

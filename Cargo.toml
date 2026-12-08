@@ -6,23 +6,23 @@ exclude = ["vendor/schwarzwald/kit/common", ".wt"]
 resolver = "2"
 
 [workspace.package]
-version = "0.2.3"
+version = "0.2.4"
 edition = "2024"
 rust-version = "1.96"
 license = "MIT"
 repository = "https://github.com/gitterrace/gitterrace"
 
 [workspace.dependencies]
-gitterrace-agents = { path = "crates/gitterrace-agents", version = "0.2.3" }
-gitterrace-git = { path = "crates/gitterrace-git", version = "0.2.3" }
-gitterrace-index = { path = "crates/gitterrace-index", version = "0.2.3" }
-gitterrace-web = { path = "crates/gitterrace-web", version = "0.2.3" }
-gitterrace-api = { path = "crates/gitterrace-api", version = "0.2.3" }
-gitterrace-config = { path = "crates/gitterrace-config", version = "0.2.3" }
-gitterrace-actions = { path = "crates/gitterrace-actions", version = "0.2.3" }
+gitterrace-agents = { path = "crates/gitterrace-agents", version = "0.2.4" }
+gitterrace-git = { path = "crates/gitterrace-git", version = "0.2.4" }
+gitterrace-index = { path = "crates/gitterrace-index", version = "0.2.4" }
+gitterrace-web = { path = "crates/gitterrace-web", version = "0.2.4" }
+gitterrace-api = { path = "crates/gitterrace-api", version = "0.2.4" }
+gitterrace-config = { path = "crates/gitterrace-config", version = "0.2.4" }
+gitterrace-actions = { path = "crates/gitterrace-actions", version = "0.2.4" }
 gitterrace-testkit = { path = "crates/gitterrace-testkit" }
 common = { package = "schwarzwald-common", path = "vendor/schwarzwald/kit/common" }
-gitterrace-types = { path = "crates/gitterrace-types", version = "0.2.3" }
+gitterrace-types = { path = "crates/gitterrace-types", version = "0.2.4" }
 gix = { version = "0.91", default-features = false, features = ["max-performance", "sha1", "blob-diff", "blame", "revision", "index", "mailmap", "status"] }
 axum = "0.8"
 # The accept loop: an HTTP/1.1 header-read deadline axum::serve does not expose.
@@ -106,7 +106,7 @@ inherits = "release"
 # step.
 [workspace.metadata.demo]
 url = "https://demo.gitterrace.dev"
-repos = ["jq jq-1.8.2", "ripgrep 15.2.0", "gitterrace v0.2.3"]
+repos = ["jq jq-1.8.2", "ripgrep 15.2.0", "gitterrace v0.2.4"]
 
 # Release automation (cargo-dist): GitHub releases with prebuilt binaries, a
 # shell installer and a formula in gitterrace/homebrew-tap, which the release job fills. Run `dist plan` to preview.
