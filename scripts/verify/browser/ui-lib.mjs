@@ -2,6 +2,7 @@
 // switcher. Imported by scripts/verify/browser/browser-check.mjs, not run on its own.
 import { readFileSync, writeFileSync, rmSync, mkdtempSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { liveWait } from '../../lib/click-lib.mjs';
 import { tmpdir } from 'node:os';
 import {
   eachBrowser,
@@ -531,14 +532,14 @@ async function liveScroll() {
         await p.evaluate(() => { /** @type {any} */ (window).__refreshed = 0; document.addEventListener('gt:live-refreshed', () => { /** @type {any} */ (window).__refreshed++; }); });
         // Far down: a file the page budget folded, which loads as it comes near.
         await p.evaluate(() => document.getElementById('f70').scrollIntoView());
-        await p.waitForFunction(() => !document.querySelector('#f70 [data-load-diff]'), null, { timeout: 8000 });
+        await liveWait(p, () => !document.querySelector('#f70 [data-load-diff]'), null, { timeout: 8000, what: 'f70 loaded' });
         await domQuiet(p);
         await p.evaluate(() => window.scrollBy(0, -37));
         await scrollSettled(p);
         const read = () => p.evaluate(() => ({ top: document.getElementById('f70').getBoundingClientRect().top, bodies: document.querySelectorAll('#gt-main .diffwrap').length, f3: !document.querySelector('#f3 [data-load-diff]'), y: scrollY }));
         const before = await read();
         writeFileSync(join(repo, 's01.txt'), body('edited again'));
-        await p.waitForFunction(() => /** @type {any} */ (window).__refreshed > 0, null, { timeout: WATCH_BOUND_MS });
+        await liveWait(p, () => /** @type {any} */ (window).__refreshed > 0, null, { timeout: WATCH_BOUND_MS, what: 'a live refresh' });
         await domQuiet(p);
         const after = await read();
         const bad = [];

@@ -56,6 +56,7 @@ export function checks({ r, browsers, bin, cfg, context }) {
           await p.goto(`${srv.base}/worktree`, { waitUntil: 'load' });
           await swapAtPress(p);
           await p.locator(TAB).click(); // plain-click: the red half of this case
+          // raw-wait: the red half, a lost click is what it counts
           const opened = await p.waitForSelector('[data-cp-since]', { timeout: 3000 })
             .then(() => 'opened', () => 'lost');
           if (opened === 'lost') r.ok(`${w}: a swap at the press loses a plain link click`);

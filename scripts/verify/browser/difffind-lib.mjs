@@ -17,7 +17,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { eachBrowser, serve, sh, commitAll, ready } from '../../lib/browser-lib.mjs';
-import { clickSaving } from '../../lib/click-lib.mjs';
+import { clickSaving, liveSee, liveWait } from '../../lib/click-lib.mjs';
 
 const BOX = '.difftools input[type=search]';
 
@@ -145,8 +145,9 @@ export function checks(env) {
     say(await onBox(p), `${w}: f focuses the find box`, `${w}: f did not focus the box`);
     say((await status(p)) === '', `${w}: an empty box shows no status`, `${w}: status shown`);
     await p.keyboard.type('needle');
-    await p.waitForFunction(() => /lines? in/.test(
-      document.querySelector('.find-status').textContent), null, { timeout: 10000 });
+    await liveWait(p, () => /lines? in/.test(
+      document.querySelector('.find-status').textContent), null,
+      { timeout: 10000, what: 'a match count' });
     const first = await status(p);
     say(first === '10 lines in 5 files', `${w}: ${first}`, `${w}: count "${first}"`);
     for (const [key, want] of [['Enter', '1 of'], ['Enter', '2 of'], ['Shift+Enter', '1 of']]) {
@@ -168,8 +169,9 @@ export function checks(env) {
       say(s.startsWith(want), `${w}: ${key} outside the box gives "${s}"`, `${w}: ${key} "${s}"`);
     }
     await p.keyboard.press('Escape');
-    const cleared = await p.waitForFunction(() => document.querySelector('.find-status')
-      .textContent === '', null, { timeout: 5000 }).then(() => true, () => false);
+    const cleared = await liveWait(p, () => document.querySelector('.find-status')
+      .textContent === '', null, { timeout: 5000, what: 'the find status cleared' })
+      .then(() => true, () => false);
     const left = await painted(p);
     say(cleared && left === 0, `${w}: Esc clears the query and the highlights`,
       `${w}: Esc left ${left} ranges, cleared ${cleared}`);
@@ -178,8 +180,9 @@ export function checks(env) {
     await p.keyboard.press('Escape');
     await p.keyboard.press('f');
     await p.keyboard.type('zzzzqqq');
-    const none = await p.waitForFunction(() => document.querySelector('.find-status')
-      .textContent === 'No match', null, { timeout: 10000 }).then(() => true, () => false);
+    const none = await liveWait(p, () => document.querySelector('.find-status')
+      .textContent === 'No match', null, { timeout: 10000, what: 'No match' })
+      .then(() => true, () => false);
     say(none, `${w}: no match says so`, `${w}: no "No match" state`);
     await p.keyboard.press('Escape');
   }
@@ -234,7 +237,7 @@ export function checks(env) {
             } catch { /* no layout-shift entries in this engine */ }
           });
           await p.goto(`${srv.base}/worktree`, { waitUntil: 'load' });
-          await p.waitForSelector('section.file input.viewed', { timeout: 10000 });
+          await liveSee(p, 'section.file input.viewed', { timeout: 10000 });
           // The find keys (f, n, /) are bound by the lazy script, which loads apart from viewed.
           await ready(p, 'diffs-find');
           await settle(p);

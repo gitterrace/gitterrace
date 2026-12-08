@@ -15,7 +15,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { serve, sh, commitAll } from '../../lib/browser-lib.mjs';
-import { clickSaving, keepErrors, liveState } from '../../lib/click-lib.mjs';
+import { clickSaving, keepErrors, liveSee, liveWait, liveState } from '../../lib/click-lib.mjs';
 
 function makeRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'gt-viewedmig-'));
@@ -31,7 +31,6 @@ function makeRepo() {
 export function checks(env) {
   const { r, browsers, bin, cfg, context } = env;
   const say = (ok, good, bad) => (ok ? r.ok(good) : r.fail(bad));
-  const WAIT = { timeout: 15000 };
   const KEY = '/worktree';
 
   /** The local content tag of each file on the page. Runs in the page. */
@@ -44,8 +43,9 @@ export function checks(env) {
     const k = Object.keys(localStorage).find((x) => x.startsWith('gt-viewed:'));
     return k ? JSON.parse(localStorage.getItem(k)) : null;
   });
-  const count = (pg, n) => pg.waitForFunction(
-    (k) => document.querySelectorAll('input.viewed:checked').length === k, n, WAIT);
+  const count = (pg, n) => liveWait(pg,
+    (k) => document.querySelectorAll('input.viewed:checked').length === k, n,
+    { what: `${n} viewed boxes ticked` });
   const ticked = (p) => p.evaluate(() => [...document.querySelectorAll('section.file[data-path]')]
     .filter((x) => /** @type {HTMLInputElement|null} */ (x.querySelector('input.viewed'))?.checked)
     .map((x) => /** @type {HTMLElement} */ (x).dataset.path).sort());
@@ -62,8 +62,8 @@ export function checks(env) {
           await ctx.addCookies([await srv.owner()]);
           const p = await ctx.newPage({ viewport: { width: 1200, height: 900 } });
           await p.goto(`${srv.base}${KEY}`, { waitUntil: 'load' });
-          await p.waitForSelector('[data-cpbar] .cpnote', { ...WAIT, state: 'attached' });
-          await p.waitForSelector('section.file input.viewed', WAIT);
+          await liveSee(p, '[data-cpbar] .cpnote', { state: 'attached' });
+          await liveSee(p, 'section.file input.viewed');
           await body(p, srv, w, ctx);
         } finally { await b.close(); }
       } catch (e) {
@@ -88,7 +88,7 @@ export function checks(env) {
   const reload = async (p) => {
     keepErrors(p);
     await p.reload({ waitUntil: 'load' });
-    await p.waitForSelector('section.file input.viewed', WAIT).catch(async (e) => {
+    await liveSee(p, 'section.file input.viewed').catch(async (e) => {
       throw new Error(`${e.message.split('\n')[0]} after a reload, page ${await liveState(p)}`);
     });
   };
@@ -98,7 +98,7 @@ export function checks(env) {
       const h = await seed(p);
       await p.route('**/_viewed/all', (route) => route.fulfill({ status: 500, body: 'no' }));
       await reload(p);
-      await p.waitForSelector('.cpnote:text("could not be moved")', WAIT);
+      await liveSee(p, '.cpnote:text("could not be moved")');
       const left = await stored(p);
       say(left && left['a.txt'] === h['a.txt'] && left['b.txt'] === h['b.txt'],
         `${w}: a refused save keeps every local mark`,
@@ -175,7 +175,7 @@ export function checks(env) {
       const reloading = p.reload({ waitUntil: 'load' });
       await readDone;
       await q.goto(`${srv.base}${KEY}`, { waitUntil: 'load' });
-      await q.waitForSelector('section.file input.viewed', WAIT);
+      await liveSee(q, 'section.file input.viewed');
       await count(q, 2);
       release();
       await reloading;
@@ -263,7 +263,7 @@ export function checks(env) {
       const q = await ctx.newPage({ viewport: { width: 1200, height: 900 } });
       await q.goto(`${srv.base}${KEY}`, { waitUntil: 'load' });
       const box = 'section.file[data-path="a.txt"] input.viewed';
-      await q.waitForSelector(`${box}:checked`, WAIT);
+      await liveSee(q, `${box}:checked`);
       await clickSaving(q, box, /\/_viewed$/);
       say(!(await q.isChecked(box)), `${w}: tab q unmarked a.txt`, `${w}: tab q left a.txt ticked`);
       release();
@@ -287,7 +287,7 @@ export function checks(env) {
       // Held, so the first migration is still to come when the storage event lands.
       await p.route('**/_viewed/all', (route) => route.abort());
       await p.reload({ waitUntil: 'load' });
-      await p.waitForSelector('section.file input.viewed', WAIT);
+      await liveSee(p, 'section.file input.viewed');
       await p.unroute('**/_viewed/all');
       // Any page of the origin shares the storage: the overview runs no migration of its own.
       const q = await ctx.newPage({ viewport: { width: 1200, height: 900 } });

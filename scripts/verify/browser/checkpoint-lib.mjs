@@ -16,7 +16,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { serve, sh, commitAll, poll, ready, synced } from '../../lib/browser-lib.mjs';
-import { clickSaving, clickOpening } from '../../lib/click-lib.mjs';
+import { clickSaving, clickOpening, liveSee, liveWait } from '../../lib/click-lib.mjs';
 
 function makeRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'gt-checkpoint-'));
@@ -32,7 +32,6 @@ function makeRepo() {
 export function checks(env) {
   const { r, browsers, bin, cfg, context } = env;
   const say = (ok, good, bad) => (ok ? r.ok(good) : r.fail(bad));
-  const WAIT = { timeout: 15000 };
   const VIEWED = /\/_viewed$/;
   const CHECKPOINT = /\/_checkpoint$/;
   const SINCE_TAB = '.tabs a:text-is("Since checkpoint")';
@@ -43,11 +42,11 @@ export function checks(env) {
     .filter((x) => /** @type {HTMLInputElement|null} */ (x.querySelector('input.viewed'))?.checked)
     .map((x) => /** @type {HTMLElement} */ (x).dataset.path).sort();
   const marked = (p) => p.evaluate(ticked);
-  const settled = (p, want) => p.waitForFunction((w) => [...document.querySelectorAll(
+  const settled = (p, want) => liveWait(p, (w) => [...document.querySelectorAll(
     'section.file[data-path]')]
     .filter((x) => /** @type {HTMLInputElement|null} */ (x.querySelector('input.viewed'))?.checked)
     .map((x) => /** @type {HTMLElement} */ (x).dataset.path).sort().join() === w,
-    want.join(), WAIT).then(() => true, () => false);
+    want.join(), { what: 'the viewed marks' }).then(() => true, () => false);
 
   async function checkpointSinceTab() {
     // One repository and server per browser: marks and checkpoints persist in the repository.
@@ -61,27 +60,27 @@ export function checks(env) {
           await ctx.addCookies([await srv.owner()]);
           const p = await ctx.newPage({ viewport: { width: 1200, height: 900 } });
           await p.goto(`${srv.base}/worktree`, { waitUntil: 'load' });
-          await p.waitForSelector('[data-checkpoint]', WAIT);
+          await liveSee(p, '[data-checkpoint]');
           await ready(p, 'checkpoints', 15000);
           say(!(await p.$('.tabs a:text-is("Since checkpoint")')),
             `${w}: no tab before a checkpoint`,
             `${w}: a Since checkpoint tab with no checkpoint`);
           // Viewed first, so the mark has to outlive the checkpoint and a reload.
-          await p.waitForSelector('section.file input.viewed', WAIT);
+          await liveSee(p, 'section.file input.viewed');
           await clickSaving(p, 'section.file[data-path="a.txt"] input.viewed', VIEWED,
             { check: true });
           await p.reload({ waitUntil: 'load' });
-          await p.waitForSelector('section.file input.viewed', WAIT);
+          await liveSee(p, 'section.file input.viewed');
           say(await settled(p, ['a.txt']), `${w}: a viewed mark survives a reload`,
             `${w}: marks after reload: ${await marked(p)}`);
           const tab2 = await ctx.newPage();
           await tab2.goto(`${srv.base}/worktree`, { waitUntil: 'load' });
-          await tab2.waitForSelector('section.file input.viewed', WAIT);
+          await liveSee(tab2, 'section.file input.viewed');
           say(await settled(tab2, ['a.txt']), `${w}: a second tab shows the same mark`,
             `${w}: second tab marks: ${await marked(tab2)}`);
           await tab2.close();
           await clickSaving(p, '[data-checkpoint]', CHECKPOINT);
-          await p.waitForSelector('.cpnote:text("Checkpoint saved")', WAIT);
+          await liveSee(p, '.cpnote:text("Checkpoint saved")');
           const link = p.locator('.tabs a:text-is("Since checkpoint")');
           say((await link.count()) === 1, `${w}: the Since checkpoint tab appears`,
             `${w}: no Since checkpoint tab after saving`);
@@ -103,7 +102,7 @@ export function checks(env) {
           writeFileSync(join(dir, 'a.txt'), 'one\ntwo\nfirst edit\nmore\n');
           await synced(srv, dir);
           await p.goto(`${srv.base}/worktree`, { waitUntil: 'load' });
-          await p.waitForSelector('section.file[data-path="a.txt"] .viewed-changed', WAIT)
+          await liveSee(p, 'section.file[data-path="a.txt"] .viewed-changed')
             .then(() => r.ok(`${w}: an edited marked file reads Changed since viewed`),
               () => r.fail(`${w}: no Changed since viewed badge`));
           // The button is server rendered but its handler comes with a lazy script: a click
@@ -147,10 +146,10 @@ export function checks(env) {
           await ctx.addCookies([await srv.owner()]);
           const p = await ctx.newPage({ viewport: { width: 1200, height: 900 } });
           await p.goto(`${srv.base}/worktree`, { waitUntil: 'load' });
-          await p.waitForSelector('[data-checkpoint]', WAIT);
+          await liveSee(p, '[data-checkpoint]');
           await ready(p, 'checkpoints', 15000);
           await clickSaving(p, '[data-checkpoint]', CHECKPOINT);
-          await p.waitForSelector('.cpnote:text("Checkpoint saved")', WAIT);
+          await liveSee(p, '.cpnote:text("Checkpoint saved")');
           writeFileSync(join(dir, 'c.txt'), 'one\ntwo\nbetween\n');
           await clickSaving(p, '[data-checkpoint]', CHECKPOINT);
           // poll, not waitForFunction with an async predicate: in webkit that returned before
@@ -172,7 +171,7 @@ export function checks(env) {
           await p.goto(new URL(since[1], srv.base).href, { waitUntil: 'load' });
           const until = await links('[data-cp-until-pick]');
           await p.goto(new URL(until[0], srv.base).href, { waitUntil: 'load' });
-          await p.waitForSelector('[data-cp-since]', WAIT);
+          await liveSee(p, '[data-cp-since]');
           const shown = await paths(p);
           say(shown.join() === 'c.txt', `${w}: since the first up to the second lists only c.txt`,
             `${w}: shown ${shown}`);

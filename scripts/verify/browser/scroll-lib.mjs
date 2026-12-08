@@ -14,7 +14,7 @@ import {
   WATCH_BOUND_MS,
   removeAll,
 } from '../../lib/browser-lib.mjs';
-import { clickThrough } from '../../lib/click-lib.mjs';
+import { clickThrough, liveWait } from '../../lib/click-lib.mjs';
 
 /**
  * Installs window.__sectionAt(y): the file section at viewport height y, or in the gap between
@@ -169,14 +169,14 @@ export function checks(env) {
           // A refresh in flight swaps the sections, and for a frame there are none: wait for
           // one at or below the probe before reading where the reader stopped.
           await domQuiet(p);
-          await p.waitForFunction(() => !!(/** @type {any} */ (window).__sectionAt(400)), null, {
-            timeout: 8000,
+          await liveWait(p, () => !!(/** @type {any} */ (window).__sectionAt(400)), null, {
+            timeout: 8000, what: 'a section at the probe',
           });
           const stop = await where();
           const seen = await p.evaluate(() => /** @type {any} */ (window).__refreshed);
           writeFileSync(join(repo, name2(2)), body('last'));
-          await p.waitForFunction((k) => /** @type {any} */ (window).__refreshed > k, seen, {
-            timeout: 8000,
+          await liveWait(p, (k) => /** @type {any} */ (window).__refreshed > k, seen, {
+            timeout: 8000, what: 'a live refresh',
           });
           await domQuiet(p);
           const end = await where();
@@ -194,6 +194,7 @@ export function checks(env) {
           await clickThrough(
             p,
             'section[data-path="s45big.txt"] [data-load-diff]',
+            // raw-wait: the effect of clickThrough, which re-arms on a swap
             (q, t) => q.waitForFunction(
               () => !document.querySelector('section[data-path="s45big.txt"] [data-load-diff]'),
               null,
@@ -211,8 +212,8 @@ export function checks(env) {
           const big0 = await bigTop();
           const seen2 = await p.evaluate(() => /** @type {any} */ (window).__refreshed);
           writeFileSync(join(repo, name2(1)), body('big'));
-          await p.waitForFunction((k) => /** @type {any} */ (window).__refreshed > k, seen2, {
-            timeout: 8000,
+          await liveWait(p, (k) => /** @type {any} */ (window).__refreshed > k, seen2, {
+            timeout: 8000, what: 'a live refresh',
           });
           await domQuiet(p);
           const big1 = await bigTop();
@@ -315,6 +316,7 @@ export function checks(env) {
               if (k % 2) rmSync(extra, { force: true });
               k++;
               const more = (x) => /** @type {any} */ (window).__n > x;
+              // raw-wait: the loop edits again, a swap only makes it edit once more
               // wait-may-time-out: the loop edits again and its 30 s bound reports the miss
               await p.waitForFunction(more, now, { timeout: WATCH_BOUND_MS }).catch(() => {});
             }

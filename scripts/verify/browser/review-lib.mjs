@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { serve, sh, commitAll } from '../../lib/browser-lib.mjs';
+import { liveSee, liveWait } from '../../lib/click-lib.mjs';
 
 function makeRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'gt-review-'));
@@ -23,7 +24,6 @@ function makeRepo() {
 export function checks(env) {
   const { r, browsers, bin, cfg, context } = env;
   const say = (ok, good, bad) => (ok ? r.ok(good) : r.fail(bad));
-  const WAIT = { timeout: 15000 };
 
   async function reviewOrderWalk() {
     for (const name of browsers) {
@@ -36,7 +36,7 @@ export function checks(env) {
           await ctx.addCookies([await srv.owner()]);
           const p = await ctx.newPage({ viewport: { width: 1200, height: 900 } });
           await p.goto(`${srv.base}/worktree`, { waitUntil: 'load' });
-          await p.waitForSelector('[data-rplan] [data-rplan-path]', WAIT);
+          await liveSee(p, '[data-rplan] [data-rplan-path]');
           const order = await p.$$eval('[data-rplan-path]',
             (l) => l.map((x) => /** @type {HTMLElement} */ (x).dataset.rplanPath));
           say(order.length === 2, `${w}: the panel lists both files`, `${w}: rows ${order}`);
@@ -55,7 +55,8 @@ export function checks(env) {
           say(second === order[1], `${w}: "]" goes on in the panel order`,
             `${w}: second "]" focused ${second}, want ${order[1]}`);
           await p.evaluate(() => window.scrollTo(0, 0));
-          await p.waitForFunction(() => document.getAnimations().length === 0, null, WAIT);
+          await liveWait(p, () => document.getAnimations().length === 0, null,
+            { what: 'animations done' });
           await p.screenshot({ path: join(tmpdir(), `gt-review-order-${name}.png`) });
           await p.close();
         } finally { await b.close(); }
@@ -90,7 +91,7 @@ export function checks(env) {
           await ctx.addCookies([await srv.owner()]);
           const p = await ctx.newPage({ viewport: { width: 1200, height: 900 } });
           await p.goto(`${srv.base}/worktree`, { waitUntil: 'load' });
-          await p.waitForSelector('[data-rplan-chapter]', WAIT);
+          await liveSee(p, '[data-rplan-chapter]');
           const titles = await p.$$eval('[data-rplan-chapter]',
             (l) => l.map((x) => /** @type {HTMLElement} */ (x).dataset.rplanChapter));
           say(['app', 'lib', 'Top level'].every((t) => titles.includes(t)),

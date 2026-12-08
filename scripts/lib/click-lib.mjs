@@ -97,3 +97,44 @@ export async function liveState(p) {
   const errors = ERRORS.get(p) ?? [];
   return JSON.stringify({ ...page, swaps, errors: errors.slice(-5) });
 }
+
+/**
+ * Waits on a live page until `probe(left)` holds, then until the page has been quiet and
+ * unswapped since it did. A refresh replaces <main> or a lazy load fills it while a raw wait
+ * polls: the wait passes on the old node, or reads the gap between two. Each round waits for
+ * live quiet first, and a swap during the wait re-arms it. A timeout names `what` and dumps
+ * liveState. Every wait on a live page goes through liveWait or liveSee
+ * (scripts/lint/browser-click-check.py).
+ */
+async function liveRound(p, probe, what, timeout) {
+  const swaps = await swapCount(p);
+  const end = Date.now() + timeout;
+  for (;;) {
+    await domQuiet(p);
+    const before = swaps.n;
+    try {
+      await probe(Math.max(end - Date.now(), 1));
+    } catch (e) {
+      throw new Error(`${what} never held: ${String(e.message).split('\n')[0]}, ` +
+        `page ${await liveState(p)}`);
+    }
+    await domQuiet(p);
+    if (swaps.n === before) return;
+    if (Date.now() > end) {
+      throw new Error(`${what} never held: swapped until the timeout, page ${await liveState(p)}`);
+    }
+  }
+}
+
+/** liveWait: waits until `pred(arg)` is truthy in the page, as page.waitForFunction does. */
+export const liveWait = (
+  p,
+  pred,
+  arg = null,
+  { timeout = 15000, what = 'a page condition' } = {},
+) => liveRound(p, (t) => p.waitForFunction(pred, arg, { timeout: t }), what, timeout);
+
+/** liveSee: waits for `selector` to reach `state` (default visible), re-queried every poll. */
+export const liveSee = (p, selector, { timeout = 15000, state = 'visible' } = {}) =>
+  liveRound(p, (t) => p.locator(selector).first().waitFor({ state, timeout: t }),
+    `${selector} (${state})`, timeout);

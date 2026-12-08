@@ -11,8 +11,14 @@ Two rules over scripts/**/*.mjs:
     in, and in the gap between two file sections it is in none. live-read waited 8 s for a file
     under its probe while the reader had stopped on a gap. Ask by geometry (the first section
     whose bottom is below the point) instead.
-A line carrying `// wait-may-time-out: <reason>` or `// one-point: <reason>`, or the line before
-it, passes (a wait retried by its own loop, a check of what is drawn at a point).
+  - raw wait on a live page: a waitForFunction / waitForSelector in a check function that opens
+    /worktree or watches __refreshed. A live refresh swaps <main> or a lazy load fills it while
+    the raw wait polls, so it passes on the old node or reads the gap. Use liveWait / liveSee
+    (scripts/lib/click-lib.mjs): they wait for live quiet, re-arm on a swap and dump the page
+    state on a timeout.
+A line carrying `// wait-may-time-out: <reason>`, `// one-point: <reason>` or
+`// raw-wait: <reason>`, or the line before it, passes (a wait retried by its own loop, a check of
+what is drawn at a point, the red half of a swap case).
 
   python3 scripts/lint/browser-wait-check.py              check the tree
   python3 scripts/lint/browser-wait-check.py --self-test  prove each case goes red
@@ -31,6 +37,20 @@ SWALLOW = re.compile(
 )
 WAIT = re.compile(r"\.waitFor(?:Function|Selector|URL)\(|\breloadUntil\(|\bpoll\(|\bready\(")
 PAIRS = {")": 1, "]": 1, "}": 1, "(": -1, "[": -1, "{": -1}
+# The libs converted to liveWait/liveSee. basket-lib and pages-lib still hold raw waits: add them
+# here as they are converted.
+LIVE_LIBS = {
+    "checkpoint-lib.mjs",
+    "viewedmigrate-lib.mjs",
+    "clickswap-lib.mjs",
+    "difffind-lib.mjs",
+    "review-lib.mjs",
+    "scroll-lib.mjs",
+    "ui-lib.mjs",
+}
+RAW = re.compile(r"\.waitFor(?:Function|Selector)\(")
+LIVE = re.compile(r"/worktree\b|__refreshed")
+FUNC = re.compile(r"^\s*(?:export\s+)?(?:async function \w+|const \w+ = (?:async )?\()", re.M)
 POINT = re.compile(r"elementFromPoint\([^)]*\)\s*\??\s*\.closest\(\s*['\"`]section", re.S)
 
 
@@ -63,6 +83,15 @@ def problems(files: dict[str, str]) -> list[str]:
             no = text.count("\n", 0, m.start()) + 1
             if WAIT.search(stmt) and not _marked(lines, no, "wait-may-time-out:"):
                 bad.append(f"{name}:{no}: a wait whose timeout is swallowed, let it fail")
+        if Path(name).name in LIVE_LIBS:
+            starts = [m.start() for m in FUNC.finditer(text)]
+            for a, b in zip([0, *starts], [*starts, len(text)]):
+                if not LIVE.search(text[a:b]):
+                    continue
+                for m in RAW.finditer(text, a, b):
+                    no = text.count("\n", 0, m.start()) + 1
+                    if not _marked(lines, no, "raw-wait:"):
+                        bad.append(f"{name}:{no}: a raw wait on a live page, use liveWait/liveSee")
         for m in POINT.finditer(text):
             no = text.count("\n", 0, m.start()) + 1
             if not _marked(lines, no, "one-point:"):
@@ -85,6 +114,9 @@ def check_tree() -> int:
         return 1
     print(f"browser-wait-check: ok ({len(files)} files)")
     return 0
+
+
+RAWPAGE = "async function c() {{\n  await p.goto(`${{b}}/worktree`);\n  {}\n}}\n"
 
 
 def self_test() -> int:
@@ -114,6 +146,17 @@ def self_test() -> int:
             "// wait-may-time-out: the loop retries\nawait p.waitForFunction(f).catch(() => {});\n",
             False,
         ),
+        "raw-live": (RAWPAGE.format("await p.waitForSelector('.x');"), True),
+        "raw-fn": (RAWPAGE.format("await p.waitForFunction(() => 1);"), True),
+        "raw-helper": (RAWPAGE.format("await liveSee(p, '.x');"), False),
+        "raw-marked": (
+            RAWPAGE.format("await p.waitForSelector('.x'); // raw-wait: red half"),
+            False,
+        ),
+        "raw-quiet": (
+            RAWPAGE.format("await p.waitForSelector('.x');").replace("/worktree", "/log"),
+            False,
+        ),
         "point": (
             "const s = document.elementFromPoint(5, 4)?.closest('section[data-path]');\n",
             True,
@@ -129,7 +172,7 @@ def self_test() -> int:
         ),
         "point-other": ("const a = document.elementFromPoint(5, 4)?.closest('a');\n", False),
     }
-    failed = [n for n, (c, red) in cases.items() if bool(problems({"c.mjs": c})) != red]
+    failed = [n for n, (c, red) in cases.items() if bool(problems({"review-lib.mjs": c})) != red]
     print("browser-wait-check self-test", "FAILED: " + ", ".join(failed) if failed else "ok")
     return 1 if failed else 0
 
