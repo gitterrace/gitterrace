@@ -479,6 +479,15 @@ settings! {
         /// names, besides every repository served before.
         roots: Vec<String> = Vec::new() => Live,
     }
+    agents: Agents {
+        /// Match the agent session transcripts on this machine to the commits they produced and
+        /// show the session on a commit page. Off, no transcript folder is listed or opened.
+        /// Read from this file only, never from a served repository. Never on a public server.
+        enabled: bool = false => Live,
+        /// Folders holding the transcripts, each an absolute path or one starting with `~/`.
+        /// No other expansion is done and a relative path is refused.
+        roots: Vec<String> = vec!["~/.claude/projects".to_owned()] => Live,
+    }
 }
 
 impl Config {
@@ -541,6 +550,9 @@ impl Config {
         }
         if let Some(p) = pages.iter().enumerate().find(|(i, p)| pages[..*i].contains(p)) {
             return bad("insights.pages", &format!("{} is listed twice", p.1));
+        }
+        if let Some(r) = self.agents.roots.iter().find_map(|r| crate::agents::root_problem(r)) {
+            return bad("agents.roots", &r);
         }
         if self.multi.depth == 0 || self.multi.depth > 6 {
             return bad("multi.depth", "must be between 1 and 6");

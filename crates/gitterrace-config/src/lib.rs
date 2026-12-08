@@ -4,6 +4,7 @@
 //! The settings are declared once in the `settings!` call in `schema.rs`. Its doc comments are
 //! the descriptions in `docs/configuration.md`, so the file, the loader and the page cannot drift.
 
+mod agents;
 mod budget;
 mod edit;
 mod features;

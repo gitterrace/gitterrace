@@ -320,3 +320,13 @@ Exceptions, each on purpose:
 - `roots` (list of strings, default `[]`): Folders `git terrace open` searches,
   `multi.depth` levels deep, for a clone a link names, besides every repository
   served before.
+
+## `[agents]`
+
+- `enabled` (bool, default `false`): Match the agent session transcripts on this
+  machine to the commits they produced and show the session on a commit page.
+  Off, no transcript folder is listed or opened. Read from this file only, never
+  from a served repository. Never on a public server.
+- `roots` (list of strings, default `["~/.claude/projects"]`): Folders holding
+  the transcripts, each an absolute path or one starting with `~/`. No other
+  expansion is done and a relative path is refused.
