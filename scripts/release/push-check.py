@@ -59,8 +59,7 @@ lib = importlib.import_module("push-lib")
 ZERO = re.compile(r"^0+$")
 HEAD = re.compile(r"^## \[(\d[^\]]*)\]", re.M)
 MAIN = "refs/heads/main"
-# Conclusions that are a pass, for a run and for a job.
-GREEN = ("success", "skipped", "neutral")
+GREEN = lib.GREEN
 
 
 def git(repo: Path, *args: str) -> tuple[int, str]:
@@ -107,32 +106,6 @@ def record_dir(repo: Path, name: str = "release-gate") -> Path:
     return (repo / common / name).resolve()
 
 
-def never_started(repo: Path, run_id: object) -> bool:
-    """Whether every job of the run that is not green was cancelled before any step started.
-
-    A run's conclusion is `failure` as soon as one job is not green, also when GitHub cancelled
-    that job for lack of a runner. Such a job tested nothing, so the run has no verdict. Anything
-    unreadable (no job list, a job without a step list) keeps the run's own conclusion.
-    """
-    p = subprocess.run(
-        ["gh", "run", "view", str(run_id), "--json", "jobs"],
-        cwd=repo, capture_output=True, text=True, check=False,
-    )  # fmt: skip
-    try:
-        jobs = json.loads(p.stdout)["jobs"] if p.returncode == 0 else None
-    except (ValueError, KeyError, TypeError):
-        jobs = None
-    if not isinstance(jobs, list) or not all(isinstance(j, dict) for j in jobs):
-        return False
-    rest = [j for j in jobs if j.get("conclusion") not in GREEN]
-    return bool(rest) and all(
-        j.get("status") == "completed"
-        and j.get("conclusion") == "cancelled"
-        and j.get("steps") == []
-        for j in rest
-    )
-
-
 def hosted_ci(
     repo: Path, remote: str, proof: set[str] | None = None
 ) -> tuple[list[str], list[str]]:
@@ -169,7 +142,7 @@ def hosted_ci(
         elif (
             "databaseId" in r
             and str(r["databaseId"]) not in allow
-            and never_started(repo, r["databaseId"])
+            and lib.never_started(repo, r["databaseId"])
         ):
             unstarted.append(f"{name} ({r['databaseId']})")
         else:

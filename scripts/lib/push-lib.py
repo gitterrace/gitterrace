@@ -5,16 +5,46 @@ has a dash) by push-check.py, never run."""
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
+# Conclusions that are a pass, for a run and for a job.
+GREEN = ("success", "skipped", "neutral")
+
 
 def git(repo: Path, *args: str) -> tuple[int, str]:
     p = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True)
     return p.returncode, p.stdout.strip()
+
+
+def never_started(repo: Path, run_id: object) -> bool:
+    """Whether every job of the run that is not green was cancelled before any step started.
+
+    A run's conclusion is `failure` as soon as one job is not green, also when GitHub cancelled
+    that job for lack of a runner. Such a job tested nothing, so the run has no verdict. Anything
+    unreadable (no job list, a job without a step list) keeps the run's own conclusion.
+    """
+    p = subprocess.run(
+        ["gh", "run", "view", str(run_id), "--json", "jobs"],
+        cwd=repo, capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    try:
+        jobs = json.loads(p.stdout)["jobs"] if p.returncode == 0 else None
+    except (ValueError, KeyError, TypeError):
+        jobs = None
+    if not isinstance(jobs, list) or not all(isinstance(j, dict) for j in jobs):
+        return False
+    rest = [j for j in jobs if j.get("conclusion") not in GREEN]
+    return bool(rest) and all(
+        j.get("status") == "completed"
+        and j.get("conclusion") == "cancelled"
+        and j.get("steps") == []
+        for j in rest
+    )
 
 
 def failed_tests(repo: Path, run_id: object) -> set[str]:
