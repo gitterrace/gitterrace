@@ -158,8 +158,11 @@ Main stays green on the hosted runners, so what is pushed has run CI first.
 `make act-check` runs `ci.yml`'s push jobs through `act` (needs Docker) on a
 clean clone of main and records the pass in `.git/act-pass/<sha>`.
 `scripts/hooks/pre-push` refuses to push main at a commit without that record
-or a `make release-gate` one. Run it after the last land, never before it:
-the record names one commit.
+or a `make release-gate` one. `make act-check` also runs the browser checks in
+the pinned Linux Playwright container (`make browser-linux`) and records that
+pass in `.git/browser-pass/<sha>`, which the hook demands too (a release-gate
+pass has the hosted browser job instead). Run it after the last land, never
+before it: the record names one commit.
 
 Both `make act-check` and the hook also ask the host (`gh run list`) for the hosted
 CI result of the remote's current main. A failed job (named in the message) or a
