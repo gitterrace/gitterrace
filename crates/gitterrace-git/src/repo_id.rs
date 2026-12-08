@@ -6,18 +6,56 @@ use gitterrace_types::REPO_ID_LEN;
 use crate::error::git;
 use crate::{Repo, Result};
 
+/// What the id cache holds for the handle open now.
+enum Known {
+    /// Not computed yet for this `.git`.
+    No,
+    /// Computed: `None` for a repository without commits.
+    Yes(Option<String>),
+}
+
 impl Repo {
     /// The repo id: the first 12 hex of the oldest parentless commit reachable from HEAD.
     /// Several roots (a merged-in history) tie-break on the smaller id, so every clone agrees.
-    /// `None` for a repository without commits. Computed once per process, it walks history.
+    /// `None` for a repository without commits. Computed once per opened `.git`: it walks
+    /// history, and a [`Repo::reopen`] on a `.git` made again computes it anew.
     pub fn id(&self) -> Option<String> {
-        self.id_cache.get_or_init(|| self.root_id().ok().flatten()).clone()
+        if let Known::Yes(id) = self.id_now() {
+            return id;
+        }
+        let _walk = self.id_walk.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Known::Yes(id) = self.id_now() {
+            return id;
+        }
+        let epoch = self.opened_epoch();
+        let id = self.root_id().ok().flatten();
+        // A reopen during the walk moved the epoch: this id is of the old `.git`, so not kept.
+        if self.opened_epoch() == epoch
+            && let Ok(mut g) = self.id_cache.lock()
+        {
+            *g = Some((epoch, id.clone()));
+        }
+        id
     }
 
     /// [`Repo::id`] when it is already known, else `None` at once: never walks and never
     /// waits for a walk another thread is running. For a page, which must not stall behind it.
     pub fn id_if_known(&self) -> Option<String> {
-        self.id_cache.get().cloned().flatten()
+        match self.id_now() {
+            Known::Yes(id) => id,
+            Known::No => None,
+        }
+    }
+
+    /// The id kept for the handle open now, if it was computed for this `.git`.
+    fn id_now(&self) -> Known {
+        let Ok(g) = self.id_cache.lock() else {
+            return Known::No;
+        };
+        match g.as_ref() {
+            Some((epoch, id)) if *epoch == self.opened_epoch() => Known::Yes(id.clone()),
+            _ => Known::No,
+        }
     }
 
     fn root_id(&self) -> Result<Option<String>> {

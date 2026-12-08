@@ -10,7 +10,7 @@ use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, Weak};
+use std::sync::{Arc, Mutex, Weak};
 
 use gix::bstr::ByteSlice;
 
@@ -57,6 +57,8 @@ pub struct Repo {
     inner: std::sync::RwLock<gix::ThreadSafeRepository>,
     /// Where `inner` was found: the same folder after a reopen.
     git_dir: PathBuf,
+    /// [`Repo::epoch`] when `inner` was opened, so a caller can tell the handle went stale.
+    opened_epoch: AtomicU64,
     work_dir: Option<PathBuf>,
     blame_cache: Mutex<BlameCache>,
     /// Largest blob read as text by this handle, see [`Repo::with_limits`].
@@ -70,8 +72,11 @@ pub struct Repo {
     budget: Option<crate::Budget>,
     /// Ahead and behind per (branch tip, base): immutable for a pair of commits.
     pub(crate) divergence: Mutex<HashMap<(gix::ObjectId, gix::ObjectId), (usize, usize)>>,
-    /// The root-commit id, see `repo_id.rs`.
-    pub(crate) id_cache: OnceLock<Option<String>>,
+    /// The root-commit id and the [`Repo::epoch`] of the handle it was read through, see
+    /// `repo_id.rs`. A reopen on another `.git` makes it stale.
+    pub(crate) id_cache: Mutex<Option<(u64, Option<String>)>>,
+    /// Held for one root walk, so callers of [`Repo::id`] wait for it rather than walk twice.
+    pub(crate) id_walk: Mutex<()>,
     committed_only: AtomicBool,
     /// The commits a committed-only handle may name by full id, see `visible.rs`.
     visible: Mutex<Visible>,
@@ -92,6 +97,10 @@ impl Repo {
         let inner = gix::ThreadSafeRepository::discover(path)
             .map_err(|e| crate::Error::NotARepo(e.to_string()))?;
         Ok(Self {
+            opened_epoch: AtomicU64::new(crate::watch::epoch_of(
+                inner.git_dir(),
+                common_dir(&inner),
+            )),
             git_dir: inner.git_dir().to_path_buf(),
             work_dir: inner.work_dir().map(Path::to_path_buf),
             inner: std::sync::RwLock::new(inner),
@@ -102,7 +111,8 @@ impl Repo {
             workers: 0,
             budget: None,
             divergence: Mutex::new(HashMap::new()),
-            id_cache: OnceLock::new(),
+            id_cache: Mutex::new(None),
+            id_walk: Mutex::new(()),
             committed_only: AtomicBool::new(false),
             visible: Mutex::new(Visible::default()),
             changes: Mutex::new(Weak::new()),
@@ -238,12 +248,17 @@ impl Repo {
     /// the lock is held only while one is made, never across a read. Such a read finishes over
     /// the old store, at worst with an error the server already answers as settling.
     pub fn reopen(&self) -> Result<()> {
+        // Taken before the open: a re-init racing it leaves the handle behind the disk, so the
+        // next [`Repo::is_stale`] reopens again rather than trusting a half-made `.git`.
+        let epoch = self.epoch();
         let fresh = gix::ThreadSafeRepository::open(&self.git_dir)
             .map_err(|e| crate::Error::NotARepo(e.to_string()))?;
         match self.inner.write() {
             Ok(mut g) => *g = fresh,
             Err(poisoned) => *poisoned.into_inner() = fresh,
         }
+        // After the swap: a caller that sees the handle current reads the fresh store.
+        self.opened_epoch.store(epoch, Ordering::Release);
         if let Ok(mut m) = self.refs_memo.lock() {
             *m = None;
         }
@@ -253,7 +268,31 @@ impl Repo {
         if let Ok(mut b) = self.blame_cache.lock() {
             *b = BlameCache::with_limit(BLAME_CACHE_BYTES);
         }
+        if let Ok(mut i) = self.id_cache.lock() {
+            *i = None;
+        }
         Ok(())
+    }
+
+    /// Which git directory is at this handle's path now, see [`crate::Parts::epoch`]: two
+    /// `stat` calls, cheap enough for every request.
+    pub fn epoch(&self) -> u64 {
+        let common = match self.inner.read() {
+            Ok(g) => common_dir(&g).to_path_buf(),
+            Err(poisoned) => common_dir(&poisoned.into_inner()).to_path_buf(),
+        };
+        crate::watch::epoch_of(&self.git_dir, &common)
+    }
+
+    /// Whether the `.git` at this handle's path was made again since it was opened: its reads
+    /// would go to the old object store. [`Repo::reopen`] makes it current.
+    pub fn is_stale(&self) -> bool {
+        self.epoch() != self.opened_epoch()
+    }
+
+    /// The epoch the handle was last opened at.
+    pub(crate) fn opened_epoch(&self) -> u64 {
+        self.opened_epoch.load(Ordering::Acquire)
     }
 
     /// Path of the `.git` directory, where gitterrace keeps its cache.
@@ -413,6 +452,12 @@ pub(crate) fn hash_ref(reference: &gix::Reference<'_>, h: &mut impl std::hash::H
 /// Whether a full ref name is under one of [`PUBLIC_PREFIXES`].
 pub(crate) fn is_public_ref(name: &[u8]) -> bool {
     PUBLIC_PREFIXES.iter().any(|p| name.starts_with(p.as_bytes()))
+}
+
+/// The common git directory of a linked worktree, else the git directory itself, as
+/// `gix::Repository::common_dir` reads it: the thread-safe handle keeps only the field.
+fn common_dir(repo: &gix::ThreadSafeRepository) -> &Path {
+    repo.common_dir.as_deref().unwrap_or_else(|| repo.git_dir())
 }
 
 /// [`Repo::committed_only`]'s resolver: a base (`HEAD`, a full id, a branch, tag or remote ref,

@@ -42,6 +42,11 @@ const REF_FILES: [&str; 2] = ["packed-refs", "reftable/tables.list"];
 /// The stash ref and its reflog, which `git stash drop` rewrites without touching the ref.
 const STASH_FILES: [&str; 2] = ["refs/stash", "logs/refs/stash"];
 
+/// Folders whose identity is the repository's, under the git directory (`""` is that folder)
+/// and the common one: a `.git` made again (`rm -rf .git && git init`, or a fresh clone moved
+/// in) gets new ones, while no git command replaces them in place.
+const IDENTITY_DIRS: [&str; 2] = ["", "objects"];
+
 /// What one `stat` says about a path. `None` fields mean the path is absent.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct Stamp {
@@ -77,6 +82,42 @@ const fn inode(_: &Metadata) -> u64 {
     0
 }
 
+/// Which folder this is: device, inode and birth time. The birth time tells a folder made again
+/// apart when the filesystem hands the freed inode number straight back.
+type Identity = (u64, u64, u128);
+
+/// [`Identity`] of the folder at `path`, `None` when it is absent.
+fn identity_at(path: &Path) -> Option<Identity> {
+    let m = fs::symlink_metadata(path).ok()?;
+    let born = m
+        .created()
+        .ok()
+        .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_nanos());
+    let (dev, ino) = device_and_file(path, &m);
+    Some((dev, ino, born))
+}
+
+#[cfg(unix)]
+fn device_and_file(_: &Path, m: &Metadata) -> (u64, u64) {
+    (std::os::unix::fs::MetadataExt::dev(m), std::os::unix::fs::MetadataExt::ino(m))
+}
+
+/// Windows keeps the birth time of a name made again within seconds ("file tunneling"), and
+/// `std` has no stable file index, so the volume serial and file index come from an open
+/// handle (shared with deleters, so it never blocks a removal). A failed open gives zeros.
+#[cfg(windows)]
+fn device_and_file(path: &Path, _: &Metadata) -> (u64, u64) {
+    winapi_util::Handle::from_path_any(path)
+        .and_then(|h| winapi_util::file::information(&h))
+        .map_or((0, 0), |i| (i.volume_serial_number(), i.file_index()))
+}
+
+#[cfg(not(any(unix, windows)))]
+fn device_and_file(_: &Path, _: &Metadata) -> (u64, u64) {
+    (0, 0)
+}
+
 struct Listed {
     stamp: Stamp,
     children: Vec<PathBuf>,
@@ -107,6 +148,10 @@ pub struct Parts {
     pub worktrees: u64,
     /// The main index: staging, and most commands that touch files.
     pub index: u64,
+    /// Which git directory this is: moves only when `.git` or its object store was made again
+    /// under the same path, never on a git command. A handle opened before reads another
+    /// repository's objects, so a server reopens on it.
+    pub epoch: u64,
 }
 
 impl Parts {
@@ -118,6 +163,7 @@ impl Parts {
             ("stash", self.stash != before.stash),
             ("worktrees", self.worktrees != before.worktrees),
             ("index", self.index != before.index),
+            ("epoch", self.epoch != before.epoch),
         ]
         .into_iter()
         .filter_map(|(n, moved)| moved.then_some(n))
@@ -127,7 +173,7 @@ impl Parts {
     /// One value for all parts: it differs whenever any part does.
     pub fn digest(&self) -> u64 {
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        (self.head, self.refs, self.stash, self.worktrees, self.index).hash(&mut h);
+        (self.head, self.refs, self.stash, self.worktrees, self.index, self.epoch).hash(&mut h);
         h.finish()
     }
 }
@@ -147,6 +193,25 @@ impl Repo {
     pub fn watcher(&self) -> Watcher {
         Watcher::new(self.git_dir().to_path_buf(), self.repo().common_dir().to_path_buf())
     }
+}
+
+/// [`Parts::epoch`] of the repository at `git_dir` with `common_dir`: two `stat` calls.
+pub(crate) fn epoch_of(git_dir: &Path, common_dir: &Path) -> u64 {
+    epoch_by(git_dir, common_dir, identity_at)
+}
+
+/// [`epoch_of`] with the identity source injected, so a test can stand in for a filesystem.
+fn epoch_by(
+    git_dir: &Path,
+    common_dir: &Path,
+    identity: impl Fn(&Path) -> Option<Identity>,
+) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    for name in IDENTITY_DIRS {
+        let root = if name.is_empty() { git_dir } else { common_dir };
+        identity(&root.join(name)).hash(&mut h);
+    }
+    h.finish()
 }
 
 impl Watcher {
@@ -202,12 +267,20 @@ impl Watcher {
             self.hash_tree(&root, now, &mut refs);
         }
         self.hash_worktrees(&mut worktrees);
+        #[cfg(test)]
+        {
+            for _ in IDENTITY_DIRS {
+                self.cost.stats += 1;
+            }
+        }
+        let epoch = epoch_of(&self.git_dir, &self.common_dir);
         Parts {
             head: head.finish(),
             refs: refs.finish(),
             stash: stash.finish(),
             worktrees: worktrees.finish(),
             index: index.finish(),
+            epoch,
         }
     }
 
@@ -340,8 +413,20 @@ mod tests {
     use std::fs;
     use std::path::Path;
 
-    use super::Watcher;
+    use super::{Watcher, epoch_by};
     use crate::Repo;
+
+    /// The class "a `.git` made again looks unchanged": a filesystem that keeps the birth time
+    /// of a name made again (Windows file tunneling) and has no device number must still tell
+    /// the folders apart by the file index the identity source reports.
+    #[test]
+    fn a_folder_made_again_with_the_same_birth_time_has_another_epoch() {
+        let at = |index: u64| move |_: &Path| Some((0, index, 1_000_u128));
+        let (git, common) = (Path::new("g"), Path::new("c"));
+        assert_ne!(epoch_by(git, common, at(1)), epoch_by(git, common, at(2)));
+        assert_eq!(epoch_by(git, common, at(1)), epoch_by(git, common, at(1)));
+        assert_ne!(epoch_by(git, common, at(1)), epoch_by(git, common, |_: &Path| None));
+    }
 
     fn commit(dir: &Path, file: &str, body: &str) {
         fs::write(dir.join(file), body).expect("write");
@@ -465,6 +550,37 @@ mod tests {
         git(&dir, &["branch", "two"]);
         let c = w.fingerprint();
         assert!(a != b && b != c, "back to back ref changes are all seen");
+    }
+
+    /// The epoch moves when `.git` is made again under the same path and on nothing a git
+    /// command does. Red when the epoch hashes only stamps a commit also moves (a server would
+    /// reopen on every commit) or misses the git directory's identity (a re-init with a
+    /// same-sized HEAD and refs reads as no change). Second catch: a `.git` replaced by a
+    /// fresh clone moved into place, the `rm -rf .git && git clone` case.
+    #[test]
+    fn the_epoch_moves_on_a_git_dir_made_again_and_on_nothing_else() {
+        let (tmp, dir) = base();
+        let repo = Repo::discover(&dir).expect("open");
+        let mut w = quiet(&repo);
+        let first = w.parts();
+        commit(&dir, "a", "two");
+        git(&dir, &["gc", "-q"]);
+        git(&dir, &["pack-refs", "--all"]);
+        let after_git = w.parts();
+        assert_eq!(after_git.epoch, first.epoch, "git commands keep the epoch");
+        assert!(!after_git.changed_since(&first).contains(&"epoch"));
+
+        fs::remove_dir_all(dir.join(".git")).expect("rm .git");
+        git(&dir, &["init", "-q", "-b", "main"]);
+        commit(&dir, "a", "one");
+        let reinit = w.parts();
+        assert!(reinit.changed_since(&after_git).contains(&"epoch"), "a re-init moves it");
+
+        let other = tmp.path().join("other");
+        git(tmp.path(), &["clone", "-q", dir.to_str().expect("utf8"), "other"]);
+        fs::remove_dir_all(dir.join(".git")).expect("rm .git");
+        fs::rename(other.join(".git"), dir.join(".git")).expect("move the clone in");
+        assert_ne!(w.parts().epoch, reinit.epoch, "a clone moved into place moves it");
     }
 
     #[test]
