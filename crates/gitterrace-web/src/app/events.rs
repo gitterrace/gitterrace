@@ -131,6 +131,15 @@ impl Watch {
         self.start(app, os, move |a, on| scope.start(&a.repo, Duration::from_secs(secs), os, on));
     }
 
+    /// Stops the watch so the next [`Watch::follow`] starts it again with the same settings:
+    /// for a `.git` made again, whose folders the running watches do not see.
+    pub(crate) fn restart(&mut self) {
+        if let Some(r) = self.run.take() {
+            r.stop();
+        }
+        self.started = None;
+    }
+
     /// Runs `start` on a blocking thread. With OS events (`os`) the watch polls until it is
     /// up and looks once more then; without, the safety timer is the only check, as before.
     fn start<F>(&mut self, app: &Arc<App>, os: bool, start: F)

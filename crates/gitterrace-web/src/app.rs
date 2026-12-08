@@ -28,6 +28,7 @@ pub(crate) const RECORDS_IDLE: Duration = Duration::from_secs(30);
 
 mod child;
 mod dirty;
+mod epoch;
 mod events;
 mod history;
 mod jobs;
@@ -351,6 +352,8 @@ pub(crate) struct App {
     releases: AtomicU64,
     /// Read faults in a row, see `settle.rs`.
     pub(crate) settle: crate::settle::Settle,
+    /// Held while the handles move to a `.git` made again, see `epoch.rs`.
+    reopening: Mutex<()>,
     /// Ranges read from git for a compare, so a test can tell a memo hit from a read.
     pub(crate) git_ranges: AtomicU64,
     memo: Mutex<crate::bounded::Bounded<(Instant, Arc<memo::Packed>)>>,
@@ -418,6 +421,7 @@ impl App {
             warming: std::sync::atomic::AtomicUsize::new(0),
             releases: AtomicU64::new(0),
             settle: crate::settle::Settle::default(),
+            reopening: Mutex::new(()),
             git_ranges: AtomicU64::new(0),
             memo: Mutex::new(crate::bounded::Bounded::new(cfg.cache_bytes(Cache::Pages))),
             rendering: Mutex::new(std::collections::HashMap::new()),

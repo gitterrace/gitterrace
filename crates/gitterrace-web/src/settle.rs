@@ -75,7 +75,24 @@ impl Settle {
 }
 
 pub(crate) async fn settle(State(app): State<Arc<App>>, req: Request, next: Next) -> Response {
-    let mut res = next.run(req).await;
+    // Two `stat` calls per handle: a `.git` made again is followed before this request reads,
+    // so no read reaches the old object store. A swap that fails (the `.git` still half made)
+    // is the transient state below.
+    if app.epoch_moved() {
+        let a = Arc::clone(&app);
+        let swapped = tokio::task::spawn_blocking(move || a.follow_epoch()).await;
+        if !matches!(swapped, Ok(Ok(_))) {
+            tracing::warn!("following a .git made again failed: {swapped:?}");
+            let mut res = Response::default();
+            if !app.settle.fault(Instant::now()) {
+                tracing::error!("the .git stayed unreadable for {SETTLE_FOR:?}, answering 500");
+                *res.status_mut() = StatusCode::INTERNAL_SERVER_ERROR;
+                return res;
+            }
+            return unavailable(res);
+        }
+    }
+    let res = next.run(req).await;
     if res.extensions().get::<gitterrace_api::TransientFault>().is_none() {
         if res.status().is_success() {
             app.settle.ok();
@@ -102,6 +119,11 @@ pub(crate) async fn settle(State(app): State<Arc<App>>, req: Request, next: Next
             a.settle.repaired();
         });
     }
+    unavailable(res)
+}
+
+/// `res` as a 503 with `Retry-After`.
+fn unavailable(mut res: Response) -> Response {
     *res.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
     res.headers_mut()
         .insert(header::RETRY_AFTER, HeaderValue::from_static(gitterrace_api::RETRY_AFTER_SECS));

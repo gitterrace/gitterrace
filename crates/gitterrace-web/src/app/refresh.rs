@@ -151,11 +151,48 @@ pub(crate) async fn keep_index_fresh(app: Arc<App>) {
                 kinds.push("worktree");
             }
         }
+        add_epoch_kinds(&app, &mut kinds);
         if !kinds.is_empty() {
+            if kinds.contains(&"epoch") {
+                follow_epoch_off_worker(&app).await;
+                git_events.restart();
+                events.restart();
+                watcher = None;
+                check_head = true;
+                last = None;
+            }
             check_head |= kinds.iter().any(|k| matches!(*k, "head" | "refs"));
             app.changed(kinds, now.digest()).await;
         }
         seen = Some(now);
+    }
+}
+
+/// The handle's own check too: a watcher rebuilt after the swap took the new `.git` as its
+/// baseline and never names the move. Another repository means, for an open tab, HEAD and the
+/// refs moved, whatever the stamps say.
+fn add_epoch_kinds(app: &App, kinds: &mut Vec<&'static str>) {
+    if !kinds.contains(&"epoch") && app.epoch_moved() {
+        kinds.push("epoch");
+    }
+    if kinds.contains(&"epoch") {
+        for k in ["head", "refs"] {
+            if !kinds.contains(&k) {
+                kinds.push(k);
+            }
+        }
+    }
+}
+
+/// The handles move to the new `.git` before anyone is told; a request may have done it
+/// already, then this finds them current. The caller restarts the OS watches, which sit on the
+/// old folders.
+async fn follow_epoch_off_worker(app: &Arc<App>) {
+    let a = Arc::clone(app);
+    match tokio::task::spawn_blocking(move || a.follow_epoch()).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(e)) => tracing::warn!("following a .git made again failed: {e}"),
+        Err(e) => tracing::warn!("following a .git made again panicked: {e}"),
     }
 }
 
