@@ -184,6 +184,7 @@ lines:
 	python3 scripts/lint/overlay-one-way-check.py --self-test
 	python3 scripts/lint/overlay-one-way-check.py
 	python3 scripts/lint/browser-gate-check.py --self-test
+	bash scripts/verify/browser-linux.sh --self-test
 	python3 scripts/lint/browser-gate-check.py
 	python3 scripts/lint/net-timeout-check.py --self-test
 	python3 scripts/lint/net-timeout-check.py
@@ -254,7 +255,7 @@ work-guard:
 
 ##@ Slow checks, not in check
 .PHONY: memory-check speed-check browser-deps browser-check browser-behavior browser-pixel \
-	browser-reap browser-disk browser-err docker-check coverage-check act-check
+	browser-reap browser-disk browser-err docker-check coverage-check act-check browser-linux
 
 ## memory-check: An idle server's memory stays flat as history and tree grow (about 5 minutes)
 memory-check: build
@@ -308,6 +309,10 @@ browser-err:
 ## docker-check: Build the Docker image and serve a mounted repository with it (needs docker)
 docker-check:
 	bash scripts/verify/docker-check.sh
+
+## browser-linux: The hosted browser job in the Linux Playwright container on REV (default main), needs docker
+browser-linux:
+	bash scripts/verify/browser-linux.sh $(or $(REV),main)
 
 # scripts/hooks/pre-push refuses to push main at a commit without this pass (or a release-gate one).
 ## act-check: ci.yml's push jobs through act on a clean clone of REV (default main), needs docker

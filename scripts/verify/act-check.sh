@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # make act-check [REV=main]: run ci.yml's fast tier (the Linux gate, deny, MSRV and the Docker
-# check) through act on a clean clone of one commit, and on pass write .git/act-pass/<sha>,
+# check) through act on a clean clone of one commit, then the browser checks in the Linux
+# Playwright container (browser-linux.sh), and on pass write .git/act-pass/<sha>,
 # which scripts/hooks/pre-push requires to push main.
 # A clean clone, so an uncommitted file can neither fix nor break the run. Needs act and docker.
 # Every job's full output goes to .git/act-logs/<sha>-<job>.log; a red job prints its error lines
@@ -47,6 +48,10 @@ done
 # same check runs on the host against the same clone.
 (cd "$tmp/r" && bash scripts/verify/docker-check.sh) ||
   die "ci.yml failed on ${sha:0:12}, main stays unpushed"
+# The hosted browser job in the Linux Playwright container, after the act jobs and never beside
+# them (one heavy run at a time). It writes its own record, .git/browser-pass/<sha>.
+bash "$root/scripts/verify/browser-linux.sh" "$sha" ||
+  die "browser checks failed on ${sha:0:12} in Linux, main stays unpushed"
 dir="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)/act-pass"
 mkdir -p "$dir" || die "cannot make $dir"
 date -u +%FT%TZ >"$dir/$sha" || die "cannot write the pass record"
