@@ -171,7 +171,7 @@ fn fixture() -> tempfile::TempDir {
 
 /// Parses `git log --numstat -z -M` into id to path to `(add, del, old_path)`.
 #[expect(clippy::type_complexity, reason = "test reference shape, a named type adds nothing")]
-fn reference(
+pub(super) fn reference(
     dir: &std::path::Path,
 ) -> BTreeMap<String, BTreeMap<String, (u32, u32, Option<String>)>> {
     let raw =

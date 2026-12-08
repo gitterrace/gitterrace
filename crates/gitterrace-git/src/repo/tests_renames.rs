@@ -1,12 +1,13 @@
-//! The index's merge rename limit: which renames a large merge pairs, and that every other
-//! commit reads exactly as pages read it.
+//! The index's merge rename limit: which renames a large merge pairs (as git does), and that
+//! every other commit reads exactly as pages read it.
 
 use gitterrace_testkit::git_at;
+use std::collections::BTreeMap;
 use std::fs;
 
 use crate::Repo;
 use crate::diff::{MERGE_RENAME_LIMIT, Renames};
-use crate::repo::tests::{T0, commit, numbered, write};
+use crate::repo::tests::{T0, commit, numbered, reference, write};
 
 /// A side branch that moves `n` files into `moved/`, the first `edited` of them also edited,
 /// and is merged back, so the merge's first-parent diff adds and deletes `n` files each. Then
@@ -93,30 +94,63 @@ fn non_merge_commits_diff_the_same_for_the_index_and_for_pages() {
     assert_eq!(checked, 4);
 }
 
-/// A merge past the limit pairs only renames of identical content: each edited move is a
-/// delete plus an add for the index, while pages still pair it. A merge under the limit pairs
-/// the edited moves too.
+/// A merge past the limit pairs renames as `git diff -M -l<limit>` does: identical content,
+/// then unique basenames at git's stricter similarity, and nothing more. Every move here keeps
+/// its basename, so the edited ones pair too, on both sides of the limit.
 #[test]
-fn a_large_merge_pairs_only_identical_renames_for_the_index() {
+fn a_large_merge_pairs_renames_as_git_does_at_the_limit() {
     let over = MERGE_RENAME_LIMIT + 1;
-    for (n, edited, paired_edit) in [(over + 2, over, false), (4_usize, 2_usize, true)] {
+    for (n, edited) in [(over + 2, over), (4_usize, 2_usize)] {
         let tmp = tempfile::tempdir().expect("tmp");
         let d = tmp.path();
         merged_moves(d, n, edited);
         let repo = Repo::discover(d).expect("repo");
         let merge = git_at(d, T0, &["rev-parse", "HEAD^"]);
         let merge = merge.trim();
+        let limit = format!("-l{MERGE_RENAME_LIMIT}");
+        let parent = format!("{merge}^1");
+        let raw = git_at(d, T0, &["diff", "--name-status", "-M", &limit, &parent, merge]);
+        let mut want: Vec<String> = raw
+            .lines()
+            .map(|l| {
+                let f: Vec<&str> = l.split('\t').collect();
+                match f[0].chars().next() {
+                    Some('R') => format!("Renamed {} Some({:?})", f[2], f[1]),
+                    Some('A') => format!("Added {} None", f[1]),
+                    Some('D') => format!("Deleted {} None", f[1]),
+                    _ => format!("Modified {} None", f[1]),
+                }
+            })
+            .collect();
+        want.sort();
         let index = kinds(&repo, merge, Renames::Index);
-        let pages = kinds(&repo, merge, Renames::Full);
-        let first = "Renamed moved/000.txt Some(\"a/000.txt\")".to_owned();
-        assert!(pages.contains(&first), "pages pair the edited move: {pages:?}");
-        assert_eq!(index.contains(&first), paired_edit, "n {n}: {index:?}");
-        let renamed = |v: &[String]| v.iter().filter(|k| k.starts_with("Renamed")).count();
-        assert_eq!(renamed(&pages), n);
-        assert_eq!(renamed(&index), if paired_edit { n } else { n - edited });
-        if !paired_edit {
-            assert!(index.contains(&"Added moved/000.txt None".to_owned()));
-            assert!(index.contains(&"Deleted a/000.txt None".to_owned()));
-        }
+        assert_eq!(index, want, "n {n}");
+        assert!(index.contains(&"Renamed moved/000.txt Some(\"a/000.txt\")".to_owned()));
+        assert_eq!(kinds(&repo, merge, Renames::Full), want, "n {n}");
     }
+}
+
+/// Guard class: the rename tracker's notion of identical content drifting from ours. A rename
+/// read as a pure move skips the blob diff and counts nothing changed, so an edited rename
+/// misread that way loses its added line. Both kinds count exactly as `git log --numstat -M`.
+#[test]
+fn edited_and_identical_renames_count_lines_as_git_does() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    let d = tmp.path();
+    // One edited move on the side branch: the later edit of moved/001.txt is then its only one.
+    merged_moves(d, 4, 1);
+    let repo = Repo::discover(d).expect("repo");
+    let head = git_at(d, T0, &["rev-parse", "HEAD"]).trim().to_owned();
+    let want = &reference(d)[&head];
+    assert_eq!(want["moved/one.txt"], (1, 0, Some("moved/001.txt".to_owned())));
+    assert_eq!(want["other2.txt"], (0, 0, Some("other.txt".to_owned())));
+    let got: BTreeMap<_, _> = repo
+        .numstat_many(std::slice::from_ref(&head))
+        .expect("numstat")
+        .remove(0)
+        .expect("readable")
+        .into_iter()
+        .map(|f| (f.path, (f.additions, f.deletions, f.old_path)))
+        .collect();
+    assert_eq!(&got, want);
 }

@@ -313,30 +313,31 @@ then its `#!` line. Text over `limits.highlight_kb` shows plain. These are the
 languages:
 
 <!-- BEGIN GENERATED: languages -->
-182 languages: ActionScript, Ada, Apache Conf, AppleScript, ARM Assembly,
+187 languages: ActionScript, Ada, Apache Conf, AppleScript, ARM Assembly,
 AsciiDoc (Asciidoctor), ASP, Authorized Keys, AWK, Batch File, BibTeX, Bourne
-Again Shell (bash), C, C#, C++, Cabal, CFML, Clojure, CMake, CMake C Header,
-CMake C++ Header, CMakeCache, CoffeeScript, Command Help, CpuInfo, Crontab,
-Crystal, CSS, D, Dart, debsources, Diff, Dockerfile, DotENV, Elixir, Elm, Email,
-Erlang, F#, Fish, Fortran (Fixed Form), Fortran (Modern), Fortran Namelist,
-fstab, GDScript (Godot Engine), Git Attributes, Git Commit, Git Config, Git
-Ignore, Git Link, Git Log, Git Mailmap, Git Rebase Todo, GLSL, gnuplot, Go,
-Gomod, Gosum, GraphQL, Graphviz (DOT), Groff/troff, Groovy, group, Haskell,
-Highlight non-printables, Hosts File, HTML, HTML (ASP), HTML (EEx), HTML
-(Erlang), HTML (Jinja2), HTML (Rails), HTML (Tcl), HTML (Twig), HTTP Request and
-Response, Idris, INI, Java, Java Properties, Java Server Page (JSP), JavaScript,
-JavaScript (Babel), JavaScript (Rails), Jinja2, JQ, JSON, jsonnet, Julia, Known
-Hosts, Kotlin, LaTeX, Lean 4, Less, Lisp, Literate Haskell, LiveScript, LLVM,
-log, Lua, Makefile, Manpage, Markdown, MATLAB, MediaWiki, MemInfo, NAnt Build
-File, nginx, Nim, Ninja, Nix, NSIS, Objective-C, Objective-C++, OCaml, OCamllex,
-OCamlyacc, Odin, orgmode, Pascal, passwd, Perl, PHP, PowerShell, Protocol
-Buffer, Protocol Buffer (TEXT), Puppet, PureScript, Python, QML, R, Racket, Rd
-(R Documentation), Rego, Regular Expression, Requirements.txt, resolv,
-reStructuredText, Robot Framework, Ruby, Ruby Haml, Ruby on Rails, Ruby Slim,
-Rust, Salt State (SLS), Sass, Scala, SCSS, Separated Values, SML, Solidity, SQL,
-SQL (Rails), SSH Config, SSHD Config, Strace, Stylus, Svelte, Swift, syslog,
-SystemVerilog, Tab Separated Values, Tcl, Terraform, TeX, Textile, Todo.txt,
-TOML, TypeScript, TypeScriptReact, Typst, varlink, Verilog, VHDL, VimHelp, VimL,
-Vue Component, Vyper, WGSL, x86_64 Assembly, XML, YAML, Zig.
+Again Shell (bash), C, C#, C++, Cabal, Caddyfile, CFML, Clojure, CMake, CMake C
+Header, CMake C++ Header, CMakeCache, COBOL, CoffeeScript, Command Help,
+CpuInfo, Crontab, Crystal, CSS, CUE, D, Dart, debsources, Diff, dir, Dockerfile,
+DotENV, Elixir, Elm, Email, Erlang, F#, Fish, Fortran (Fixed Form), Fortran
+(Modern), Fortran Namelist, fstab, GDScript (Godot Engine), Git Attributes, Git
+Commit, Git Config, Git Ignore, Git Link, Git Log, Git Mailmap, Git Rebase Todo,
+GLSL, gnuplot, Go, Gomod, Gosum, GraphQL, Graphviz (DOT), Groff/troff, Groovy,
+group, Haskell, Highlight non-printables, Hosts File, HTML, HTML (ASP), HTML
+(EEx), HTML (Erlang), HTML (Jinja2), HTML (Rails), HTML (Tcl), HTML (Twig), HTTP
+Request and Response, Idris, INI, Java, Java Properties, Java Server Page (JSP),
+JavaScript, JavaScript (Babel), JavaScript (Rails), jcl, Jinja2, JQ, JSON,
+jsonnet, Julia, Known Hosts, Kotlin, LaTeX, Lean 4, Less, Lisp, Literate
+Haskell, LiveScript, LLVM, log, Lua, Makefile, Manpage, Markdown, MATLAB,
+MediaWiki, MemInfo, NAnt Build File, nginx, Nim, Ninja, Nix, NSIS, Objective-C,
+Objective-C++, OCaml, OCamllex, OCamlyacc, Odin, orgmode, Pascal, passwd, Perl,
+PHP, PowerShell, Protocol Buffer, Protocol Buffer (TEXT), Puppet, PureScript,
+Python, QML, R, Racket, Rd (R Documentation), Rego, Regular Expression,
+Requirements.txt, resolv, reStructuredText, Robot Framework, Ruby, Ruby Haml,
+Ruby on Rails, Ruby Slim, Rust, Salt State (SLS), Sass, Scala, SCSS, Separated
+Values, SML, Solidity, SQL, SQL (Rails), SSH Config, SSHD Config, Strace,
+Stylus, Svelte, Swift, syslog, SystemVerilog, Tab Separated Values, Tcl,
+Terraform, TeX, Textile, Todo.txt, TOML, TypeScript, TypeScriptReact, Typst,
+varlink, Verilog, VHDL, VimHelp, VimL, Vue Component, Vyper, WGSL, x86_64
+Assembly, XML, YAML, Zig.
 
 <!-- END GENERATED: languages -->

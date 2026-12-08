@@ -23,8 +23,9 @@ thread_local! {
 /// Same probe window as git: a NUL in the first 8000 bytes marks a blob binary.
 const BINARY_PROBE: usize = 8000;
 /// Rename limit of a merge commit's diff against its first parent, as git's
-/// `diff.renameLimit`: with more than this many added times deleted files, only renames with
-/// identical content are paired, and an edited rename stays a delete plus an add. A merge of a
+/// `diff.renameLimit`: identical content and then unique basenames (at git's stricter
+/// similarity) pair first, as git does, and if the added times deleted files left exceed this
+/// squared, no other rename is paired and an edited one stays a delete plus an add. A merge of a
 /// long-lived branch can bring thousands of both, and pairing them by similarity was 97% of the
 /// tree-diff time on linux. Other commits keep gix's default (1000). Not configurable: it
 /// decides which rows the cache stores.
@@ -256,10 +257,9 @@ fn file_diff(
     if is_tree(&change) {
         return Ok(None);
     }
-    let rewrite_stats = match &change {
-        ChangeDetached::Rewrite { diff, .. } => Some(diff.as_ref().map(|_| ())),
-        _ => None,
-    };
+    // gix scores only inexact matches: no similarity on a file rename means identical content.
+    let pure_move =
+        matches!(&change, ChangeDetached::Rewrite { similarity, .. } if similarity.is_none());
     let modes = mode_change(&change);
     let (path, old_path, kind, old_id, new_id, diffable) = match change {
         ChangeDetached::Addition { location, entry_mode, id, .. } => {
@@ -299,15 +299,8 @@ fn file_diff(
             !entry_mode.is_commit() && !source_entry_mode.is_commit(),
         ),
     };
-    let counted = counts(
-        repo,
-        (old_id, new_id),
-        diffable,
-        rewrite_stats == Some(None),
-        with_hunks,
-        text_limit,
-        memo,
-    )?;
+    let counted =
+        counts(repo, (old_id, new_id), diffable, pure_move, with_hunks, text_limit, memo)?;
     Ok(Some(FileDiff {
         path: path.to_str_lossy().into_owned(),
         kind,
