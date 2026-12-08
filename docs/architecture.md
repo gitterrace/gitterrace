@@ -73,6 +73,17 @@ keys lives in `gitterrace_config::naming`.
   `gitterrace-web/src/routes/assets.rs`). At the current version it is
   immutable for a year, otherwise `no-cache`. Exports keep `/static/*` a year,
   and the site versions `/assets/*` by content sha.
+- **Work is counted, not timed, on every push.** A clock moves with the
+  runner, so a time budget needs a band wide enough to miss a slow scan.
+  `make work-check` exports small fixture repositories at three sizes and
+  reads counters (`gitterrace-types/src/work.rs`): objects pages read, bytes
+  the link scan examined, pages written. Counts hold no clock, so they are
+  compared exactly with `schwarzwald/config/work-baseline.json`, which
+  `make work-baseline` rewrites, and the work per added page and per byte of
+  one growing page must stay flat. The counters exist only under the
+  `count-work` feature, and `make work-guard` fails when a normal build would
+  enable it. Instruction counts (valgrind) are left out: they differ by
+  machine and add a tool to every runner.
 - **One guard** (`gitterrace-web/src/guard.rs`): loopback Host, no cross-site
   requests, hashed inline script CSP.
 - **Live.** A watcher pushes changes over `/events`, and config files reload on

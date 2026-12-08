@@ -1,0 +1,38 @@
+{
+  "links-1x": {
+    "bytes_scanned": 17887,
+    "link_scan_steps": 71891,
+    "objects_read": 0,
+    "pages_rendered": 0
+  },
+  "links-2x": {
+    "bytes_scanned": 35851,
+    "link_scan_steps": 144090,
+    "objects_read": 0,
+    "pages_rendered": 0
+  },
+  "links-4x": {
+    "bytes_scanned": 72008,
+    "link_scan_steps": 289404,
+    "objects_read": 0,
+    "pages_rendered": 0
+  },
+  "pages-24": {
+    "bytes_scanned": 5603143,
+    "link_scan_steps": 12271944,
+    "objects_read": 103,
+    "pages_rendered": 82
+  },
+  "pages-72": {
+    "bytes_scanned": 13300452,
+    "link_scan_steps": 29034059,
+    "objects_read": 295,
+    "pages_rendered": 178
+  },
+  "pages-8": {
+    "bytes_scanned": 2971725,
+    "link_scan_steps": 6540075,
+    "objects_read": 39,
+    "pages_rendered": 50
+  }
+}

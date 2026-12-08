@@ -54,6 +54,11 @@ rustix = { version = "1", default-features = false, features = ["std", "process"
 name = "git-terrace"
 path = "src/main.rs"
 
+[features]
+# The work counters behind `make work-check`: the export's link scan and the objects pages
+# read. Never on in a shipped build (`make work-guard`).
+count-work = ["gitterrace-types/count-work", "gitterrace-git/count-work"]
+
 [dev-dependencies]
 gitterrace-testkit.workspace = true
 tempfile.workspace = true

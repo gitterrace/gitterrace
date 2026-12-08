@@ -1,6 +1,7 @@
 //! The export's one page budget, diff fragments included.
 
 use anyhow::bail;
+use gitterrace_types::work::{self, Counter};
 
 use crate::export::Scope;
 
@@ -30,6 +31,7 @@ impl Caps {
             );
         }
         self.pages += 1;
+        work::bump(Counter::PagesRendered, 1);
         Ok(())
     }
 }

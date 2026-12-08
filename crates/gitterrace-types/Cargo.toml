@@ -18,6 +18,9 @@ schemars.workspace = true
 [features]
 # The codec round-trip check, for other crates' tests; never on in a production build.
 test-utils = []
+# The work counters of `work.rs`, read by `make work-check` alone; `make work-guard` keeps it
+# out of a shipped build.
+count-work = []
 
 [dev-dependencies]
 serde_json.workspace = true

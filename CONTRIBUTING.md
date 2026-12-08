@@ -70,6 +70,7 @@ is a cut, not coverage.
 | Conventions | `crates/gitterrace-testkit/tests/conventions.rs`, `crates/gitterrace-web/tests/it/conventions.rs` | tree-wide rules (links, limits, plurals, routes) as one scan each |
 | Browser | `scripts/verify/browser/` | what only a real browser sees: layout, focus, scripts, overlap |
 | Bench | `scripts/bench/`, `make speed-check` | time and memory budgets, never correctness |
+| Counted work | `export/work_tests*`, `make work-check` | deterministic work (objects read, link-scan steps, pages) against a baseline, and its growth with pages and page size |
 
 - A page's markup is asserted by the golden file, so an integration test does
   not grep the same HTML. It asserts the number or the link the page computes.

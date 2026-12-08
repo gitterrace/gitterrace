@@ -1,5 +1,6 @@
 //! Trees and blobs at a revision.
 
+use gitterrace_types::work::{self, Counter};
 use gix::bstr::ByteSlice;
 
 use crate::error::git;
@@ -31,6 +32,7 @@ impl Repo {
         let repo = self.repo();
         let tip = self.resolve_id(&repo, rev)?;
         let root = repo.find_commit(tip).map_err(git)?.tree().map_err(git)?;
+        work::bump(Counter::ObjectsRead, 1);
         let path = path.trim_matches('/');
         let tree = if path.is_empty() {
             root
@@ -57,6 +59,7 @@ impl Repo {
             };
             let size = match kind {
                 TreeEntryKind::File | TreeEntryKind::Symlink => {
+                    work::bump(Counter::ObjectsRead, 1);
                     repo.find_header(entry.oid()).ok().map(|h| h.size())
                 }
                 _ => None,
@@ -81,11 +84,13 @@ impl Repo {
         let repo = self.repo();
         let tip = self.resolve_id(&repo, rev)?;
         let id = Self::blob_id_at(&repo, tip, path.trim_matches('/'))?;
+        work::bump(Counter::ObjectsRead, 1);
         let size = repo.find_header(id).map_err(git)?.size();
         let id_hex = id.to_string();
         let bytes = if skip(&id_hex, size) {
             None
         } else {
+            work::bump(Counter::ObjectsRead, 1);
             Some(repo.find_object(id).map_err(git)?.detach().data)
         };
         Ok(RawBlob { id: id_hex, size, bytes })
@@ -96,6 +101,7 @@ impl Repo {
         let repo = self.repo();
         let tip = self.resolve_id(&repo, rev)?;
         let id = Self::blob_id_at(&repo, tip, path.trim_matches('/'))?;
+        work::bump(Counter::ObjectsRead, 1);
         Ok(repo.find_object(id).map_err(git)?.detach().data)
     }
 
@@ -123,9 +129,11 @@ impl Repo {
         let tip = self.resolve_id(&repo, rev)?;
         let path = path.trim_matches('/');
         let id = Self::blob_id_at(&repo, tip, path)?;
+        work::bump(Counter::ObjectsRead, 1);
         let size = repo.find_header(id).map_err(git)?.size();
         let limit = self.text_limit();
         let data = if size <= limit.max(max_bytes) {
+            work::bump(Counter::ObjectsRead, 1);
             repo.find_object(id).map_err(git)?.detach().data
         } else {
             Vec::new()
@@ -146,11 +154,13 @@ impl Repo {
         let tip = self.resolve_id(&repo, rev)?;
         let path = path.trim_matches('/');
         let id = Self::blob_id_at(&repo, tip, path)?;
+        work::bump(Counter::ObjectsRead, 1);
         let size = repo.find_header(id).map_err(git)?.size();
         let limit = self.text_limit();
         if size > limit {
             return Ok(Blob { path: path.to_string(), size, text: None, head: Vec::new() });
         }
+        work::bump(Counter::ObjectsRead, 1);
         let data = repo.find_object(id).map_err(git)?.detach().data;
         Ok(blob_of(path, &data, limit))
     }

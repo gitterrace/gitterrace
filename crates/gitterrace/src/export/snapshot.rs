@@ -37,11 +37,17 @@ pub(super) fn snapshot_label(repo: &gitterrace_git::Repo, head: &str) -> anyhow:
     Ok(tag.unwrap_or_else(|| gitterrace_git::short_id(head).to_owned()))
 }
 
+/// The version the banner names. The build stamps it from the checkout (a tag, a short sha, a
+/// `-dirty` suffix), so its length differs between a laptop and a CI clone: a counted run names
+/// a fixed one, or every page's byte count would depend on where it was built.
+const BANNER_VERSION: &str =
+    if cfg!(feature = "count-work") { "v0.0.0" } else { env!("GITTERRACE_VERSION") };
+
 /// The banner every exported page carries, so nobody mistakes a frozen copy for a live view:
 /// it says what it is, which revision it froze, and what made it. Inserted
 /// right after `<body ...>`, outside the app's chrome, so no template has to know about export.
 pub(super) fn mark_snapshot(html: &[u8], label: &str, project: Option<&Project>) -> Vec<u8> {
-    mark_snapshot_as(html, label, project, env!("GITTERRACE_VERSION"))
+    mark_snapshot_as(html, label, project, BANNER_VERSION)
 }
 
 /// [`mark_snapshot`] naming `version`, escaped like every other value: it comes from the

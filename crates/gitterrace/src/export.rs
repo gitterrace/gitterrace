@@ -593,3 +593,6 @@ mod budget_tests;
 mod svg_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[cfg(feature = "count-work")]
+mod work_tests;

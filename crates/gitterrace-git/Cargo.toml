@@ -24,6 +24,10 @@ rustix.workspace = true
 [target.'cfg(windows)'.dependencies]
 winapi-util.workspace = true
 
+[features]
+# Counts the objects pages read (`gitterrace-types` work counters). Test runs only.
+count-work = ["gitterrace-types/count-work"]
+
 [dev-dependencies]
 gitterrace-testkit.workspace = true
 tempfile.workspace = true

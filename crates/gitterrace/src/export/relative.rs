@@ -5,6 +5,8 @@
 
 use std::ops::Range;
 
+use gitterrace_types::work::{self, Counter};
+
 /// Paths that are files as exported, not pages: they take no `index.html`. Matched after the
 /// `/r/<name>` prefix of a multi-repository export, where every repository's raw files sit.
 const FILE_PREFIXES: [&str; 3] = ["/static/", "/raw/", "/snapshot.css"];
@@ -43,6 +45,7 @@ pub(super) fn link_spans<'a>(
     html: &'a str,
     markers: &'a [&'static str],
 ) -> impl Iterator<Item = Range<usize>> + 'a {
+    work::bump(Counter::BytesScanned, html.len() as u64);
     let mut next = Hits::new(html, markers);
     std::iter::from_fn(move || {
         let (at, marker) = next.first()?;
@@ -51,6 +54,7 @@ pub(super) fn link_spans<'a>(
         let quoted = &html[value..];
         let start = value + quoted.len() - quoted.trim_start_matches(['"', '\'']).len();
         let end = html[start..].find(['"', ')', '\'']).map_or(html.len(), |e| start + e);
+        work::bump(Counter::LinkScanSteps, (end - start + 1) as u64);
         next.skip_to(end);
         Some(start..end)
     })
@@ -66,7 +70,7 @@ pub(super) struct Hits<'a> {
 
 impl<'a> Hits<'a> {
     pub(super) fn new(hay: &'a str, needles: &'a [&'static str]) -> Self {
-        let at = needles.iter().map(|n| hay.find(n)).collect();
+        let at = needles.iter().map(|n| find_counted(hay, 0, n)).collect();
         Self { hay, needles, at }
     }
 
@@ -83,10 +87,20 @@ impl<'a> Hits<'a> {
     pub(super) fn skip_to(&mut self, pos: usize) {
         for (a, n) in self.at.iter_mut().zip(self.needles) {
             if a.is_some_and(|a| a < pos) {
-                *a = self.hay.get(pos..).and_then(|r| r.find(n)).map(|i| pos + i);
+                *a = find_counted(self.hay, pos, n);
             }
         }
     }
+}
+
+/// The first `needle` in `hay` at or after `pos`. Counts the bytes the search examined as link
+/// scan steps, so a page read again counts again.
+fn find_counted(hay: &str, pos: usize, needle: &str) -> Option<usize> {
+    let rest = hay.get(pos..)?;
+    let hit = rest.find(needle);
+    let steps = hit.map_or(rest.len(), |i| i + needle.len());
+    work::bump(Counter::LinkScanSteps, steps as u64);
+    hit.map(|i| pos + i)
 }
 
 /// A link to this site: rooted, and not a `//host` one.

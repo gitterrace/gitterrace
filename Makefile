@@ -228,6 +228,30 @@ bench-guard:
 	python3 scripts/bench/speed-check.py --self-test
 	python3 scripts/release/bench-match-check.py --self-test
 
+##@ Counted work
+.PHONY: work-check work-baseline work-guard
+
+# The counted-work tests build with the count-work feature of gitterrace: the export's link scan
+# and the objects pages read count into process-wide counters (gitterrace-types/src/work.rs).
+WORK_TEST := cargo test -p gitterrace --features count-work --bin git-terrace \
+	--no-fail-fast work_tests::
+
+## work-check: Counted work against schwarzwald/config/work-baseline.json and its scaling bands
+work-check: work-guard
+	$(WORK_TEST)
+
+## work-baseline: Rewrite the counted-work baseline (refused while the work scales badly)
+work-baseline:
+	TEST_WORK_UPDATE=1 $(WORK_TEST)
+
+## work-guard: Fails when a build of the workspace would turn count-work on
+work-guard:
+	@if cargo tree --workspace --locked -e normal,build,features --prefix none \
+		| grep -q 'count-work'; then \
+		echo "count-work is on in a normal build of the workspace: a shipped binary would count"; \
+		exit 1; \
+	fi
+
 ##@ Slow checks, not in check
 .PHONY: memory-check speed-check browser-deps browser-check browser-behavior browser-pixel \
 	browser-reap browser-disk browser-err docker-check coverage-check act-check

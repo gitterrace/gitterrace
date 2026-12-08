@@ -13,6 +13,7 @@ pub mod home;
 pub mod markup;
 pub mod repo_id;
 pub mod spawn;
+pub mod work;
 
 #[cfg(test)]
 mod registry_tests;
