@@ -429,6 +429,13 @@ struct ProgressBody {
     phases: Vec<gitterrace_index::PhaseTime>,
     /// The step running now, so a sampler can charge memory to it.
     phase: Option<&'static str>,
+    /// Peak resident set in bytes of the last index child, read by the child itself at its
+    /// end. `null` before one finished, for an in-process update, or where the system cannot
+    /// say (neither macOS nor Linux).
+    index_peak_bytes: Option<u64>,
+    /// What `index_peak_bytes` is: "rss" (macOS peak resident set), "hwm" (Linux `VmHWM`),
+    /// `null` when the bytes are. Never the physical footprint, so never compare across kinds.
+    index_peak_kind: Option<&'static str>,
 }
 
 async fn progress(State(app): Shared) -> Json<ProgressBody> {
@@ -443,6 +450,8 @@ async fn progress(State(app): Shared) -> Json<ProgressBody> {
         state,
         ready: state == crate::app::RepoState::Ready,
         releases: app.releases(),
+        index_peak_bytes: app.index_peak(),
+        index_peak_kind: app.index_peak_kind(),
     })
 }
 

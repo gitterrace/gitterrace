@@ -1185,6 +1185,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "nix",
  "proptest",
  "pulldown-cmark",
  "quick-xml",

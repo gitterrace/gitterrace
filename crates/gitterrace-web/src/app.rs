@@ -340,6 +340,8 @@ pub(crate) struct App {
     pub(crate) progress: Mutex<Progress>,
     /// The index child running now, so `App::halt` (child.rs) can end it.
     pub(crate) index_child: Mutex<Option<std::process::Child>>,
+    /// The last index child's own peak resident set in bytes, see `App::index_peak`.
+    index_peak: Mutex<Option<u64>>,
     /// Held for a whole child update, so at most one child per repository runs (child.rs).
     pub(crate) index_run: Mutex<()>,
     /// Queued, indexing, warming, ready or failed, see `state.rs`.
@@ -415,6 +417,7 @@ impl App {
             actions: None,
             progress: Mutex::new(Progress::default()),
             index_child: Mutex::new(None),
+            index_peak: Mutex::new(None),
             index_run: Mutex::new(()),
             state: state::StateCell::default(),
             records_used: Mutex::new(Instant::now()),

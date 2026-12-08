@@ -38,6 +38,13 @@ const TAG: &str = "gitterrace-index";
 /// pid there, holding its cache folder, then waits forever, so a test can stop a repository
 /// while its child is mid-build.
 const HOLD_VAR: &str = "TEST_INDEX_CHILD_HOLD";
+/// The kind of number `own_peak` reads on this system, served beside it as `index_peak_kind`.
+#[cfg(target_os = "macos")]
+const PEAK_KIND: Option<&str> = Some("rss");
+#[cfg(target_os = "linux")]
+const PEAK_KIND: Option<&str> = Some("hwm");
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+const PEAK_KIND: Option<&str> = None;
 
 /// Whether this process may start index children, see [`index_child`].
 static CHILDREN: AtomicBool = AtomicBool::new(false);
@@ -101,7 +108,40 @@ fn run(dir: &std::path::Path, budget: gitterrace_git::Budget) -> io::Result<()> 
     let steps: Vec<String> =
         index.phases().0.iter().map(gitterrace_index::PhaseTime::encode).collect();
     report(&format!("phases {}", steps.join(" ")));
+    // Read last, after every step: the server cannot sample a child that lives 60 ms.
+    if let Some(bytes) = own_peak() {
+        report(&format!("peak {bytes}"));
+    }
     Ok(())
+}
+
+/// This process's peak resident set in bytes, `None` where the system cannot say. The
+/// lifetime peak physical footprint (`proc_pid_rusage`) has no safe wrapper, and unsafe
+/// code is refused here, so macOS reads `getrusage`'s `ru_maxrss`, in bytes there.
+#[cfg(target_os = "macos")]
+fn own_peak() -> Option<u64> {
+    let usage = nix::sys::resource::getrusage(nix::sys::resource::UsageWho::RUSAGE_SELF).ok()?;
+    u64::try_from(usage.max_rss()).ok().filter(|b| *b > 0)
+}
+
+/// Linux: the `VmHWM` line of `/proc/self/status`, in kB.
+#[cfg(target_os = "linux")]
+fn own_peak() -> Option<u64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    parse_hwm(&status)
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+const fn own_peak() -> Option<u64> {
+    None
+}
+
+/// Bytes of the `VmHWM:` line of a Linux `/proc/<pid>/status`, `None` without one.
+#[cfg(any(target_os = "linux", test))]
+fn parse_hwm(status: &str) -> Option<u64> {
+    let line = status.lines().find_map(|l| l.strip_prefix("VmHWM:"))?;
+    let kb: u64 = line.trim().strip_suffix("kB")?.trim().parse().ok()?;
+    kb.checked_mul(1024).filter(|b| *b > 0)
 }
 
 /// See [`HOLD_VAR`]. The file appears whole: written atomically.
@@ -157,6 +197,8 @@ pub(crate) fn update(app: &App, rev: &str) -> io::Result<()> {
     // and `App::halt` would then kill only the second while the first, its handle dropped,
     // exits on its closed stdin and stays a zombie nobody reaps.
     let _one = app.index_run.lock().map_err(|_| halted())?;
+    // A peak belongs to the update that reported it: none until this child reports its own.
+    app.set_index_peak(None);
     let cfg = app.cfg();
     // The scheduler sets the workers the build starts with and sends the changes after.
     let (start, _lease, budgets) = app.env.sched.enter();
@@ -204,6 +246,7 @@ pub(crate) fn update(app: &App, rev: &str) -> io::Result<()> {
                 }
             }
             "phases" => app.index.adopt_phases(gitterrace_index::PhaseTime::decode(body)),
+            "peak" => app.set_index_peak(body.parse().ok()),
             "unreadable" => {
                 failure =
                     Some(io::Error::other(gitterrace_index::feed::SourceError(body.to_owned())));
@@ -253,6 +296,24 @@ impl App {
         }
     }
 
+    fn set_index_peak(&self, bytes: Option<u64>) {
+        if let Ok(mut g) = self.index_peak.lock() {
+            *g = bytes;
+        }
+    }
+
+    /// Peak resident set in bytes of the last index child, as it read its own at the end.
+    /// `None` before one finished, for an in-process update, or where the system cannot say.
+    pub(crate) fn index_peak(&self) -> Option<u64> {
+        self.index_peak.lock().ok().and_then(|g| *g)
+    }
+
+    /// What `index_peak` measures, `None` exactly when it is `None`: macOS reads the peak
+    /// resident set, Linux the `VmHWM` high-water mark. Neither is the lifetime footprint.
+    pub(crate) fn index_peak_kind(&self) -> Option<&'static str> {
+        self.index_peak().and(PEAK_KIND)
+    }
+
     /// Stops every index write for this repository, for one taken off the server: the
     /// in-process update returns at its next record, and the index child is killed and
     /// reaped before this returns, so nothing writes into the cache afterwards. Both leave
@@ -289,5 +350,14 @@ mod tests {
         assert_eq!(budget.get(), 5);
         assert_eq!(super::parse_budget("budget 3"), Some(3));
         assert_eq!(super::parse_budget("budget -1"), None);
+    }
+
+    /// Catches a peak read in kB as bytes, a missing line read as 0, and a match on `VmHWMx`.
+    #[test]
+    fn the_high_water_mark_reads_in_bytes_and_a_missing_one_reads_none() {
+        let status = "Name:\tx\nVmPeak:\t  900 kB\nVmHWM:\t    1234 kB\nVmRSS:\t 1000 kB\n";
+        assert_eq!(super::parse_hwm(status), Some(1234 * 1024));
+        assert_eq!(super::parse_hwm("VmRSS:\t 1000 kB\n"), None);
+        assert_eq!(super::parse_hwm("VmHWM:\t 0 kB\n"), None);
     }
 }

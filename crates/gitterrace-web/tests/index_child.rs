@@ -68,6 +68,18 @@ async fn the_server_builds_its_index_without_a_worker_of_its_own() {
     #[cfg(unix)]
     assert!(stream["cpu_secs"].as_f64().is_some(), "no CPU seconds from the child: {body}");
     assert_eq!(WORKERS.load(Ordering::Relaxed), 0, "index workers ran in the server");
+    // The child reads its own peak at its end, so a child too short to sample still has one.
+    // Also catches the line arriving after the server already answered ready: the state
+    // turns ready only once the child's stdout is read to the end.
+    let (peak, kind) = (&v["index_peak_bytes"], &v["index_peak_kind"]);
+    if cfg!(any(target_os = "macos", target_os = "linux")) {
+        assert!(peak.as_u64().is_some_and(|b| b > 0), "no peak from the child: {body}");
+        let want = if cfg!(target_os = "macos") { "rss" } else { "hwm" };
+        assert_eq!(kind, want, "the peak is labelled with the wrong kind: {body}");
+    } else {
+        assert!(peak.is_null(), "a peak where the system cannot say: {body}");
+        assert!(kind.is_null(), "a kind without a peak: {body}");
+    }
 }
 
 /// Set in the re-executed test: it is the server whose index children hold.
