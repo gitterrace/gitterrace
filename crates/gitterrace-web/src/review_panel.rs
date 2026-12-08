@@ -57,7 +57,7 @@ struct Panel {
 /// The panel for `source`, or `""` when there is nothing to order or the plan is unavailable
 /// (insights off, index still building, a public server for the working tree).
 pub(crate) fn render(a: &App, source: &Source<'_>) -> String {
-    if !a.insights_open() {
+    if !crate::features::on(gitterrace_config::Feature::ReviewPlan) || !a.insights_open() {
         return String::new();
     }
     let Some(api) = a.api() else {

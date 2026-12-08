@@ -259,6 +259,9 @@ Exceptions, each on purpose:
   work: the Checkpoint button, the Since tab and pickers, and viewed marks kept
   on the server. Off, the working tree page keeps viewed marks in the browser
   and takes no copies. Needs `worktree_enabled`. Never on a public server.
+- `review_plan_enabled` (bool, default `true`): Order the changed files of the
+  working tree and of a comparison by risk, in chapters, in the review panel and
+  in `review_plan`. Off, the pages do not compute it. Needs `insights_enabled`.
 - `api_enabled` (bool, default `unset`): Serve the JSON API (`/api/v1`). Unset
   means on locally and off on a public server. Server-wide.
 

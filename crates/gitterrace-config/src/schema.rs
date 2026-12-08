@@ -458,6 +458,10 @@ settings! {
         /// marks in the browser and takes no copies. Needs `worktree_enabled`. Never on a public
         /// server.
         checkpoints_enabled: bool = true => Live,
+        /// Order the changed files of the working tree and of a comparison by risk, in chapters,
+        /// in the review panel and in `review_plan`. Off, the pages do not compute it. Needs
+        /// `insights_enabled`.
+        review_plan_enabled: bool = true => Live,
         /// Serve the JSON API (`/api/v1`). Unset means on locally and off on a public server.
         /// Server-wide.
         api_enabled: Option<bool> = None => Live,

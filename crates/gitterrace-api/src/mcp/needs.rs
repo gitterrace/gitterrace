@@ -21,7 +21,7 @@ const TOOL_NEEDS: &[(&str, &[Feature], Option<&str>)] = &[
     ("blame", &[Feature::Blame], None),
     ("contributors", &[Feature::Insights], Some("contributors")),
     ("file_insight", &[Feature::Insights], None),
-    ("review_plan", &[Feature::Insights], None),
+    ("review_plan", &[Feature::Insights, Feature::ReviewPlan], None),
     ("insight", &[Feature::Insights], None),
     ("list_insights", &[Feature::Insights], None),
 ];
