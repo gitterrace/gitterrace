@@ -55,18 +55,20 @@ fn no_file_has_two_writers() {
         .expect("outs")
         .iter()
         .map(|o| match o {
-            Out::File { path, .. } | Out::Bytes { path, .. } | Out::Block { path, .. } => {
-                path.clone()
-            }
+            Out::File { path, .. }
+            | Out::Bytes { path, .. }
+            | Out::Block { path, .. }
+            | Out::Dir { path, .. } => path.clone(),
         })
         .collect();
     let theirs: Vec<String> = crate::logo::outs(&root)
         .expect("logo outs")
         .iter()
         .map(|o| match o {
-            Out::File { path, .. } | Out::Bytes { path, .. } | Out::Block { path, .. } => {
-                path.clone()
-            }
+            Out::File { path, .. }
+            | Out::Bytes { path, .. }
+            | Out::Block { path, .. }
+            | Out::Dir { path, .. } => path.clone(),
         })
         .collect();
     let both: Vec<&String> = theirs.iter().filter(|p| ours.contains(p)).collect();

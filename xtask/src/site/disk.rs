@@ -210,7 +210,7 @@ pub fn check(root: &Path, site: &Path, outs: &[Out], repo: &str) -> Result<Vec<S
             Out::File { path, .. } | Out::Bytes { path, .. } => {
                 path.strip_prefix(SITE_DIR)?.strip_prefix('/')
             }
-            Out::Block { .. } => None,
+            Out::Block { .. } | Out::Dir { .. } => None,
         })
         .map(str::to_owned)
         .collect();

@@ -1,88 +1,30 @@
 //! The one way generated output reaches the tree.
 //!
-//! A generator returns [`Out`] values and never touches the file system. [`apply`] writes them
-//! (`generate`) or compares them with the tree (`check`), so both commands run the same code and
-//! a check cannot mutate the tree.
+//! The write and check logic is the kit's `common::out`: a generator returns [`Out`] values and
+//! never touches the file system, and [`apply`] writes them (`generate`) or compares them with
+//! the tree (`check`), so both commands run the same code and a check cannot mutate the tree.
+//! This module adds what is gitterrace's own: generated markdown is wrapped at the prose width
+//! before the compare or the write, and a block marker no generator fills is reported.
 
 use std::path::Path;
 
 use anyhow::{Context as _, Result};
+pub use common::out::{Mode, Out, files_in};
 
-/// One piece of generated output. Paths are relative to the repo root.
-pub enum Out {
-    /// A whole file.
-    File { path: String, body: String },
-    /// A whole binary file (a vendored font).
-    Bytes { path: String, body: Vec<u8> },
-    /// The text between `<!-- BEGIN GENERATED: <id> -->` and `<!-- END GENERATED: <id> -->` in a
-    /// hand-written file.
-    Block { path: String, id: String, body: String },
-}
-
-impl Out {
-    pub fn file(path: impl Into<String>, body: impl Into<String>) -> Self {
-        Self::File { path: path.into(), body: body.into() }
-    }
-
-    pub fn bytes(path: impl Into<String>, body: Vec<u8>) -> Self {
-        Self::Bytes { path: path.into(), body }
-    }
-
-    pub fn block(path: impl Into<String>, id: impl Into<String>, body: impl Into<String>) -> Self {
-        Self::Block { path: path.into(), id: id.into(), body: body.into() }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Mode {
-    Write,
-    Check,
-}
-
-/// Write `outs` or compare them with the tree. Returns what differed (a file, or `file#block`);
-/// in [`Mode::Write`] those are the ones rewritten. A missing file, a missing or unclosed marker
-/// is an error.
+/// Write `outs` or compare them with the tree, with generated markdown wrapped at the prose
+/// width. Returns what differed (a file, or `file#block`); in [`Mode::Write`] those are the
+/// ones rewritten. A missing file, a missing or unclosed marker is an error.
 pub fn apply(root: &Path, outs: Vec<Out>, mode: Mode) -> Result<Vec<String>> {
-    let mut stale = Vec::new();
-    for out in outs {
-        let (path, label, next, same) = match out {
-            Out::Bytes { path, body } => {
-                let same = std::fs::read(root.join(&path)).ok().as_deref() == Some(body.as_slice());
-                (path.clone(), path, body, same)
-            }
-            Out::File { path, body } => {
-                let current = read(&root.join(&path))?;
-                let next = wrap_if_md(&path, body);
-                let same = current.as_deref() == Some(next.as_str());
-                (path.clone(), path, next.into_bytes(), same)
-            }
-            Out::Block { path, id, body } => {
-                let current =
-                    read(&root.join(&path))?.with_context(|| format!("{path} does not exist"))?;
-                let next = splice(&current, &id, &wrap_if_md(&path, body))
-                    .with_context(|| path.clone())?;
-                let same = current == next;
-                (path.clone(), format!("{path}#{id}"), next.into_bytes(), same)
-            }
-        };
-        if same {
-            continue;
-        }
-        if mode == Mode::Write {
-            let file = root.join(&path);
-            if let Some(parent) = file.parent() {
-                std::fs::create_dir_all(parent).with_context(|| format!("creating {path}"))?;
-            }
-            std::fs::write(&file, &next).with_context(|| format!("writing {path}"))?;
-        }
-        stale.push(label);
-    }
-    Ok(stale)
+    Ok(common::out::apply_with(root, outs, mode, Some(wrap_if_md))?)
 }
 
 /// Generated markdown is wrapped at the prose width, every other file is written as it is.
-fn wrap_if_md(path: &str, body: String) -> String {
-    if Path::new(path).extension().is_some_and(|e| e == "md") { wrap_markdown(&body) } else { body }
+fn wrap_if_md(path: &str, body: &str) -> String {
+    if Path::new(path).extension().is_some_and(|e| e == "md") {
+        wrap_markdown(body)
+    } else {
+        body.to_owned()
+    }
 }
 
 fn read(path: &Path) -> Result<Option<String>> {
@@ -91,19 +33,6 @@ fn read(path: &Path) -> Result<Option<String>> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),
     }
-}
-
-/// Replace the body of block `id`. A blank line always closes a non-empty block, so a block
-/// ending in a list cannot absorb the END marker as a lazy continuation.
-fn splice(text: &str, id: &str, body: &str) -> Result<String> {
-    let begin = format!("<!-- BEGIN GENERATED: {id} -->\n");
-    let end = format!("<!-- END GENERATED: {id} -->");
-    let start = text.find(&begin).with_context(|| format!("no `{}` marker", begin.trim_end()))?
-        + begin.len();
-    let stop = start + text[start..].find(&end).with_context(|| format!("no `{end}` marker"))?;
-    let body = body.trim_end_matches('\n');
-    let filled = if body.is_empty() { String::new() } else { format!("{body}\n\n") };
-    Ok(format!("{}{filled}{}", &text[..start], &text[stop..]))
 }
 
 /// Prose column limit for generated markdown, the same one the kit's markdownlint prose-length
@@ -195,19 +124,6 @@ fn fill(text: &str, initial: &str, subsequent: &str) -> String {
     textwrap::fill(&guarded, &opts).replace('\u{a0}', " ")
 }
 
-/// The sorted names of the files directly in `dir` with extension `ext`.
-pub fn files_in(dir: &Path, ext: &str) -> Result<Vec<String>> {
-    let mut names = Vec::new();
-    for entry in std::fs::read_dir(dir).with_context(|| format!("reading {}", dir.display()))? {
-        let name = entry?.file_name().to_string_lossy().into_owned();
-        if Path::new(&name).extension().is_some_and(|e| e == ext) {
-            names.push(name);
-        }
-    }
-    names.sort();
-    Ok(names)
-}
-
 /// Markers in the hand-written markdown that no generator fills. A block nobody generates would
 /// rot silently, so this is a staleness finding like any other.
 pub fn unowned_blocks(root: &Path, outs: &[Out]) -> Result<Vec<String>> {
@@ -215,7 +131,7 @@ pub fn unowned_blocks(root: &Path, outs: &[Out]) -> Result<Vec<String>> {
         .iter()
         .filter_map(|o| match o {
             Out::Block { path, id, .. } => Some((path.as_str(), id.as_str())),
-            Out::File { .. } | Out::Bytes { .. } => None,
+            Out::File { .. } | Out::Bytes { .. } | Out::Dir { .. } => None,
         })
         .collect();
     let mut pages = vec!["README.md".to_owned(), "AGENTS.md".to_owned()];
@@ -247,7 +163,7 @@ pub fn unowned_blocks(root: &Path, outs: &[Out]) -> Result<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
-    use crate::out::{Mode, Out, PROSE_WIDTH, apply, splice, unowned_blocks, wrap_markdown};
+    use crate::out::{Mode, Out, PROSE_WIDTH, apply, unowned_blocks, wrap_markdown};
 
     #[test]
     fn generated_prose_wraps_and_structure_stays() {
@@ -287,20 +203,6 @@ mod tests {
 
     const PAGE: &str = "intro\n<!-- BEGIN GENERATED: a -->\nold\n<!-- END GENERATED: a -->\n\
                         middle\n<!-- BEGIN GENERATED: b -->\nkeep\n<!-- END GENERATED: b -->\n";
-
-    #[test]
-    fn splice_replaces_only_its_block_and_is_idempotent() {
-        let out = splice(PAGE, "a", "- new\n").expect("splice");
-        assert!(out.contains("<!-- BEGIN GENERATED: a -->\n- new\n\n<!-- END GENERATED: a -->"));
-        assert!(out.contains("keep\n<!-- END GENERATED: b -->"));
-        assert_eq!(splice(&out, "a", "- new").expect("splice"), out);
-    }
-
-    #[test]
-    fn splice_refuses_a_missing_or_unclosed_marker() {
-        assert!(splice(PAGE, "c", "x").is_err());
-        assert!(splice("<!-- BEGIN GENERATED: a -->\nx\n", "a", "y").is_err());
-    }
 
     #[test]
     fn a_block_without_a_generator_is_reported() {

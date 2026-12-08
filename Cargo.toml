@@ -1,5 +1,8 @@
 [workspace]
 members = ["crates/*", "xtask"]
+# The kit copy is its own crate with its own gate: a path dependency, not a member. A clone
+# under .wt/ is a workspace of its own, so its kit copy must not resolve to this one.
+exclude = ["vendor/schwarzwald/kit/common", ".wt"]
 resolver = "2"
 
 [workspace.package]
@@ -17,6 +20,7 @@ gitterrace-api = { path = "crates/gitterrace-api", version = "0.2.3" }
 gitterrace-config = { path = "crates/gitterrace-config", version = "0.2.3" }
 gitterrace-actions = { path = "crates/gitterrace-actions", version = "0.2.3" }
 gitterrace-testkit = { path = "crates/gitterrace-testkit" }
+common = { package = "schwarzwald-common", path = "vendor/schwarzwald/kit/common" }
 gitterrace-types = { path = "crates/gitterrace-types", version = "0.2.3" }
 gix = { version = "0.91", default-features = false, features = ["max-performance", "sha1", "blob-diff", "blame", "revision", "index", "mailmap", "status"] }
 axum = "0.8"

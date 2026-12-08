@@ -3130,6 +3130,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "schwarzwald-common"
+version = "0.1.0"
+
+[[package]]
 name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4003,6 +4007,7 @@ dependencies = [
  "pulldown-cmark",
  "regex",
  "schemars",
+ "schwarzwald-common",
  "serde_json",
  "sha2",
  "skrifa",

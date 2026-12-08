@@ -69,7 +69,7 @@ pub fn is_site(out: &Out) -> bool {
         Out::File { path, .. } | Out::Bytes { path, .. } => {
             path.strip_prefix(SITE_DIR).is_some_and(|p| p.starts_with('/'))
         }
-        Out::Block { .. } => false,
+        Out::Block { .. } | Out::Dir { .. } => false,
     }
 }
 
@@ -197,7 +197,7 @@ fn sums(outs: &[Out]) -> std::collections::BTreeMap<String, String> {
         let (path, bytes) = match o {
             Out::File { path, body } => (path, body.as_bytes()),
             Out::Bytes { path, body } => (path, body.as_slice()),
-            Out::Block { .. } => continue,
+            Out::Block { .. } | Out::Dir { .. } => continue,
         };
         if let Some(rel) = path.strip_prefix(&format!("{SITE_DIR}/assets/")) {
             let sum = sha2::Sha256::digest(bytes);

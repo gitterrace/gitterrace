@@ -138,7 +138,7 @@ mod tests {
     fn body(o: Out) -> String {
         match o {
             Out::File { body, .. } | Out::Block { body, .. } => body,
-            Out::Bytes { .. } => String::new(),
+            Out::Bytes { .. } | Out::Dir { .. } => String::new(),
         }
     }
 

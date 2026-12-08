@@ -214,7 +214,7 @@ pub(super) fn generated() -> (Vec<(String, String)>, Vec<String>) {
             Out::Bytes { path, .. } => {
                 files.push(site_rel(&path).to_owned());
             }
-            Out::Block { .. } => {}
+            Out::Block { .. } | Out::Dir { .. } => {}
         }
     }
     (pages, files)

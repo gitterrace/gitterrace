@@ -11,6 +11,7 @@ publish = false
 workspace = true
 
 [dependencies]
+common = { workspace = true, features = ["out"] }
 gitterrace-api.workspace = true
 gitterrace-git.workspace = true
 gitterrace-config.workspace = true
