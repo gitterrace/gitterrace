@@ -76,6 +76,7 @@ features! {
     Checkpoints => checkpoints_enabled,
     ReviewPlan => review_plan_enabled,
     DiffTools => diff_tools_enabled,
+    DiffScopeSwitch => diff_scope_switch_enabled,
     ; Api => api_enabled
 }
 

@@ -466,6 +466,10 @@ settings! {
         /// sticky file rail beside a diff. Off, a diff shows its files alone and nothing is
         /// built or fetched for them.
         diff_tools_enabled: bool = true => Live,
+        /// Offer the scope switch on a commit and a comparison: This commit, Branch vs the
+        /// checked-out branch, Working tree. Off, those pages show no switch and link to none of
+        /// the three.
+        diff_scope_switch_enabled: bool = true => Live,
         /// Serve the JSON API (`/api/v1`). Unset means on locally and off on a public server.
         /// Server-wide.
         api_enabled: Option<bool> = None => Live,

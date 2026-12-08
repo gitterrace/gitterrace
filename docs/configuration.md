@@ -266,6 +266,9 @@ Exceptions, each on purpose:
   diff, viewed progress, hide viewed, what folds) and the sticky file rail
   beside a diff. Off, a diff shows its files alone and nothing is built or
   fetched for them.
+- `diff_scope_switch_enabled` (bool, default `true`): Offer the scope switch on
+  a commit and a comparison: This commit, Branch vs the checked-out branch,
+  Working tree. Off, those pages show no switch and link to none of the three.
 - `api_enabled` (bool, default `unset`): Serve the JSON API (`/api/v1`). Unset
   means on locally and off on a public server. Server-wide.
 

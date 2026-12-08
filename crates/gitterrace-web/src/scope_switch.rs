@@ -55,6 +55,9 @@ pub(crate) fn choices(id: &str, current_base: Option<&str>, scope: &Scope) -> Ve
 
 /// The switcher's markup, or `""` when there is nothing to switch between.
 pub(crate) fn render(id: &str, base: Option<&str>, scope: &Scope) -> String {
+    if !features::on(Feature::DiffScopeSwitch) {
+        return String::new();
+    }
     let c = choices(id, base, scope);
     if c.is_empty() { String::new() } else { Seg::links("Scope", c).no_caption().to_string() }
 }
