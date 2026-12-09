@@ -278,7 +278,9 @@ jobs:
     if: inputs.full
     name: Windows
     runs-on: windows-latest
-    timeout-minutes: 40
+    # The tests alone take 30 minutes and the toolchain cache save after the last step took
+    # 4; 40 cut two hosted runs off at the post step.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/rust-toolchain

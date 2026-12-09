@@ -23,6 +23,7 @@ jobs:
   bundle:
     name: Bundle
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     env:
       GT_TAG: ${{ fromJson(inputs.plan).announcement_tag }}
     steps:
