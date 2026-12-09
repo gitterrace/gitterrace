@@ -104,9 +104,22 @@ impl Phases {
         }
     }
 
+    /// Takes the steps of an update another process ran. A run that read nothing (no stream
+    /// step) leaves the last build's steps in place: a refresh right after a build would
+    /// otherwise replace the build with a no-op on /api/progress.
     pub(crate) fn adopt(&self, steps: Vec<PhaseTime>) {
         if let Ok(mut s) = self.inner.lock() {
+            if !read_any(&steps) && read_any(&s.done) {
+                return;
+            }
             *s = State { done: steps, now: None };
+        }
+    }
+
+    /// After an in-process update that read nothing: puts `last` back when it was a build.
+    pub(crate) fn keep(&self, last: Vec<PhaseTime>) {
+        if read_any(&last) {
+            self.adopt(last);
         }
     }
 
@@ -127,6 +140,11 @@ fn close(s: &mut State) {
     if let Some(r) = s.now.take() {
         s.done.push(r.measure());
     }
+}
+
+/// Whether the steps read commits: a build or an append has a stream step, a no-op has none.
+fn read_any(steps: &[PhaseTime]) -> bool {
+    steps.iter().any(|p| p.name == "stream")
 }
 
 fn decode_one(field: &str) -> Option<PhaseTime> {
@@ -167,6 +185,32 @@ mod tests {
         // Unknown names and malformed times are dropped, a missing CPU or busy reads as none.
         let odd = PhaseTime::decode("bogus=1,2,3 held=x rev_list=0.5");
         assert_eq!(odd, [PhaseTime { name: "rev_list", secs: 0.5, cpu_secs: None, busy: None }]);
+    }
+
+    /// A refresh that finds nothing new runs no stream: its steps must not replace the last
+    /// build's, or /api/progress loses the build it was asked about.
+    #[test]
+    fn an_update_with_nothing_to_read_keeps_the_last_build_steps() {
+        let p = Phases::default();
+        let build = vec![
+            PhaseTime { name: "rev_list", secs: 0.1, cpu_secs: None, busy: None },
+            PhaseTime { name: "stream", secs: 2.5, cpu_secs: Some(1.0), busy: Some(0.75) },
+        ];
+        p.adopt(build.clone());
+        let noop = vec![PhaseTime { name: "messages", secs: 0.1, cpu_secs: None, busy: None }];
+        p.adopt(noop.clone());
+        assert_eq!(p.snapshot().0, build);
+        // The same in process: a reset and a no-op run, then keep() puts the build back.
+        let last = p.snapshot().0;
+        p.reset();
+        p.start("messages");
+        p.end();
+        p.keep(last);
+        assert_eq!(p.snapshot().0, build);
+        // With no build yet, a no-op's steps are shown.
+        let fresh = Phases::default();
+        fresh.adopt(noop.clone());
+        assert_eq!(fresh.snapshot().0, noop);
     }
 
     /// CPU spent inside a step is charged to it. Spins until the process clock moves, so a

@@ -39,6 +39,7 @@ impl Index {
     ) -> io::Result<Option<(Vec<String>, Vec<String>)>> {
         self.writable()?;
         let ph = &self.phases;
+        let last = ph.snapshot().0;
         ph.reset();
         ph.start("rev_list");
         let tip = source.resolve(rev);
@@ -58,6 +59,7 @@ impl Index {
         let todo = todo(&order, &held);
         if todo.is_empty() {
             self.sync_side(source)?;
+            ph.keep(last);
             if held.len() == order.len()
                 && let Some(t) = tip
             {

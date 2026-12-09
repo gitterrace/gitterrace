@@ -62,6 +62,7 @@ All notable changes are listed here. The format follows
 - git: keep a repo id only once one was found
 - scripts: a land-pass covers the tree, not only the commit sha
 - deps: move off the yanked serde 1.0.229
+- index: keep the last build steps when a refresh reads nothing
 
 ### Performance
 
