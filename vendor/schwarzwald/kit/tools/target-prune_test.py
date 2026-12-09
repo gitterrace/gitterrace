@@ -24,6 +24,12 @@ MUTANTS = {
         "        if rc != 1:\n            return False",
         "        if rc == 99:\n            return False",
     ),
+    # Second defect caught: any fake process whose executable name is not what pgrep -x matches
+    # (exec -a renames argv[0] only), so a green run could rest on some other real cargo.
+    "fake named cargo": (
+        'fake = fake_dir / "cargo"',
+        'fake = fake_dir / "cargx"',
+    ),
     "busy gate": (
         '    if not quiet():\n        return "\\n".join',
         "    if False:\n        return \"\\n\".join",

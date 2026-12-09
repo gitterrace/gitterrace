@@ -339,19 +339,48 @@ def self_test() -> int:
         if f"libcrate-{old_h}.rlib" not in deps():
             fail.append("pruned while cargo was running (busy check ignored)")
 
-        # The real pgrep guard: a process named `cargo` must read as not quiet. exec -a renames a
-        # system sleep without copying it (macOS SIGKILLs a copied system binary, code signing).
-        proc = subprocess.Popen(["bash", "-c", "exec -a cargo sleep 30"])
-        try:
-            time.sleep(0.3)
-            if proc.poll() is not None:
-                # A fake that is already dead would read "quiet" and blame cargo_quiet. Refuse.
-                fail.append(f"fake cargo died before the check (exit {proc.returncode}), test invalid")
-            elif cargo_quiet():
-                fail.append("cargo_quiet said quiet while a process named cargo ran")
-        finally:
-            proc.kill()
-            proc.wait()
+        # The real pgrep guard: a process named `cargo` must read as not quiet. pgrep -x matches
+        # the executable name, which exec -a (argv[0] only) does not change, so build a real
+        # binary called cargo. A cc-built one is ad-hoc signed, so macOS does not kill it.
+        cc = shutil.which("cc")
+        if cc is None:
+            print("skip: no cc, the real pgrep guard is not exercised")
+        else:
+            fake_dir = Path(tempfile.mkdtemp(prefix="fakecargo-"))
+            try:
+                src = fake_dir / "fake.c"
+                src.write_text("#include <unistd.h>\nint main(){for(;;)pause();}\n")
+                fake = fake_dir / "cargo"
+                built = subprocess.run(
+                    [cc, str(src), "-o", str(fake)], capture_output=True
+                )
+                if built.returncode != 0:
+                    fail.append("could not compile the fake cargo, test invalid")
+                else:
+                    proc = subprocess.Popen([str(fake)])
+                    try:
+                        time.sleep(0.3)
+                        seen = subprocess.run(
+                            ["pgrep", "-x", "cargo"], capture_output=True, text=True
+                        ).stdout.split()
+                        if proc.poll() is not None:
+                            fail.append(
+                                f"fake cargo died before the check (exit {proc.returncode}), test invalid"
+                            )
+                        elif str(proc.pid) not in seen:
+                            # Another real cargo must never make this pass for the wrong reason.
+                            fail.append(
+                                "pgrep -x cargo does not find the fake's own pid, test invalid"
+                            )
+                        elif cargo_quiet():
+                            fail.append(
+                                "cargo_quiet said quiet while a process named cargo ran"
+                            )
+                    finally:
+                        proc.kill()
+                        proc.wait()
+            finally:
+                shutil.rmtree(fake_dir, ignore_errors=True)
 
         with open(prof / ".cargo-lock") as held:
             fcntl.flock(held.fileno(), fcntl.LOCK_EX)
