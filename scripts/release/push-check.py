@@ -26,7 +26,8 @@ A push is refused when it would make CI read a changelog its tag does not match:
    prints a loud line naming each run and its failed jobs, and leaves every other rule running
    (--no-verify skips them all).
 6. any push (main or another branch) of a range that touches crates/ whose tip has no
-   land-pass record (.git/land-pass/<sha>, written by scripts/land-check.sh when it passes): the
+   land-pass record (.git/land-pass/<sha> or tree-<tree>, written by scripts/land-check.sh when it
+   passes): the
    gate runs the conventions test and the goldens that a partial test run skips.
 Rule 5 has one narrow, logged exception: a red run passes when every test it failed is named by
 a `Tests: <name>[, <name>] red-then-green` line in the message of a commit in the pushed range
@@ -199,6 +200,15 @@ def touches_crates(repo: Path, remote: str, old: str, new: str) -> bool:
     return rc != 0 or bool(out)  # an unreadable range counts as touching: fail closed
 
 
+def land_passed(repo: Path, sha: str) -> bool:
+    """A land-pass for the commit, or for its tree: dates and ledger may be rewritten."""
+    rec = record_dir(repo, "land-pass")
+    if (rec / sha).is_file():
+        return True
+    rc, tree = git(repo, "rev-parse", f"{sha}^{{tree}}")
+    return rc == 0 and bool(tree) and (rec / f"tree-{tree}").is_file()
+
+
 def problems(repo: Path, remote: str, lines: list[str]) -> list[str]:
     pushed: dict[str, str] = {}
     for line in lines:
@@ -212,10 +222,7 @@ def problems(repo: Path, remote: str, lines: list[str]) -> list[str]:
         ref = parts[2] if len(parts) == 4 else ""
         if not ref.startswith("refs/heads/") or ZERO.match(parts[1]):
             continue
-        if (
-            touches_crates(repo, remote, parts[3], parts[1])
-            and not (record_dir(repo, "land-pass") / parts[1]).is_file()
-        ):
+        if touches_crates(repo, remote, parts[3], parts[1]) and not land_passed(repo, parts[1]):
             bad.append(
                 f"{ref.removeprefix('refs/heads/')}: {parts[1][:12]} touches crates/ and has no"
                 " land-pass record, run scripts/land-check.sh on it"

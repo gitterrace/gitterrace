@@ -135,4 +135,17 @@ def land_pass_self_test(
     # The record names the tip: a later commit on top of a passed one is not covered.
     run("a tip past the recorded one", True, base, doc_tip)
     run("a range touching no crates path", False, tip, doc_tip)
+    # Same tree, new dates (land.sh --plan, a date rebase): covered. One byte more: not.
+    tree = git(repo, "rev-parse", f"{tip}^{{tree}}")[1]
+    (rec / tip).unlink()
+    (rec / f"tree-{tree}").write_text("t\n")
+    git(repo, "checkout", "-q", "--detach", base)
+    git(repo, "read-tree", "--reset", "-u", tip)
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "rust redated")
+    redated = git(repo, "rev-parse", "HEAD")[1]
+    (repo / "crates" / "lib.rs").write_text("fn x() {}\n\n")
+    git(repo, "commit", "-qam", "rust plus a byte")
+    changed = git(repo, "rev-parse", "HEAD")[1]
+    run("the same tree under a new sha", False, base, redated)
+    run("a tree one byte different", True, base, changed)
     return fails
