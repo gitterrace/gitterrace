@@ -59,6 +59,8 @@ All notable changes are listed here. The format follows
 - web: return focus to the pressed control when a click leaves none
 - browser: probe caffeinate only when webkit needs it and bound the probe
 - site: name each table column in every cell on a narrow screen
+- git: keep a repo id only once one was found
+- scripts: a land-pass covers the tree, not only the commit sha
 
 ### Performance
 
