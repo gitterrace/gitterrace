@@ -10,15 +10,15 @@ use crate::{Repo, Result};
 enum Known {
     /// Not computed yet for this `.git`.
     No,
-    /// Computed: `None` for a repository without commits.
+    /// Computed. Only a found id is kept, see [`Repo::id`].
     Yes(Option<String>),
 }
 
 impl Repo {
     /// The repo id: the first 12 hex of the oldest parentless commit reachable from HEAD.
     /// Several roots (a merged-in history) tie-break on the smaller id, so every clone agrees.
-    /// `None` for a repository without commits. Computed once per opened `.git`: it walks
-    /// history, and a [`Repo::reopen`] on a `.git` made again computes it anew.
+    /// `None` for a repository without commits. A found id is computed once per opened `.git`:
+    /// it walks history, and a [`Repo::reopen`] on a `.git` made again computes it anew.
     pub fn id(&self) -> Option<String> {
         if let Known::Yes(id) = self.id_now() {
             return id;
@@ -28,9 +28,17 @@ impl Repo {
             return id;
         }
         let epoch = self.opened_epoch();
-        let id = self.root_id().ok().flatten();
+        // A read error (a `.git` half written, a sharing violation) is no fact about the
+        // repository: it answers `None` now and is not kept, so the next call walks again.
+        let Ok(id) = self.root_id() else {
+            return None;
+        };
         // A reopen during the walk moved the epoch: this id is of the old `.git`, so not kept.
-        if self.opened_epoch() == epoch
+        // `None` (no commit yet) is kept no more than an error: the first commit into the same
+        // `.git` moves no epoch, so a kept `None` would hide the id for good. Looking again costs
+        // one HEAD read, for there is no history to walk.
+        if id.is_some()
+            && self.opened_epoch() == epoch
             && let Ok(mut g) = self.id_cache.lock()
         {
             *g = Some((epoch, id.clone()));
@@ -47,6 +55,13 @@ impl Repo {
         }
     }
 
+    /// Whether the id still has to be computed for the handle open now: never done for this
+    /// `.git`, or dropped because a reopen, a failed read or a missing first commit came in the
+    /// way. A repository without commits stays pending until one lands.
+    pub fn id_pending(&self) -> bool {
+        matches!(self.id_now(), Known::No)
+    }
+
     /// The id kept for the handle open now, if it was computed for this `.git`.
     fn id_now(&self) -> Known {
         let Ok(g) = self.id_cache.lock() else {
@@ -60,9 +75,11 @@ impl Repo {
 
     fn root_id(&self) -> Result<Option<String>> {
         let repo = self.repo();
-        let Ok(head) = repo.head_id() else {
+        let head = repo.head().map_err(git)?;
+        if head.is_unborn() {
             return Ok(None);
-        };
+        }
+        let head = head.into_peeled_id().map_err(git)?;
         let mut best: Option<(i64, gix::ObjectId)> = None;
         let walk = repo
             .rev_walk([head.detach()])
@@ -179,10 +196,40 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_read_is_not_kept_as_the_answer() {
+        let (tmp, _, old) = two_roots();
+        let head = tmp.path().join(".git/HEAD");
+        let good = std::fs::read(&head).expect("read HEAD");
+        std::fs::write(&head, b"\0not a ref\n").expect("break HEAD");
+        let repo = Repo::discover(tmp.path()).expect("open");
+        assert_eq!(repo.id(), None);
+        assert!(repo.id_pending(), "a failed read leaves the id to compute again");
+        std::fs::write(&head, good).expect("restore HEAD");
+        assert_eq!(repo.id().as_deref(), Some(&old[..12]));
+        assert!(!repo.id_pending());
+    }
+
+    #[test]
     fn empty_repo_has_no_id() {
         let tmp = tempfile::tempdir().expect("tempdir");
         git_at(tmp.path(), "2024-01-01T00:00:00+00:00", &["init", "-q"]);
         assert_eq!(Repo::discover(tmp.path()).expect("open").id(), None);
+    }
+
+    #[test]
+    fn the_first_commit_into_an_open_empty_repo_gives_it_an_id() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let t = "2024-01-01T00:00:00+00:00";
+        git_at(tmp.path(), t, &["init", "-q", "-b", "main"]);
+        let repo = Repo::discover(tmp.path()).expect("open");
+        assert_eq!(repo.id(), None);
+        assert!(repo.id_pending(), "no commit yet is not an answer to keep");
+        git_at(tmp.path(), t, &["config", "user.name", "T"]);
+        git_at(tmp.path(), t, &["config", "user.email", "t@example.com"]);
+        std::fs::write(tmp.path().join("a.txt"), "a\n").expect("write");
+        git_at(tmp.path(), t, &["add", "-A"]);
+        git_at(tmp.path(), t, &["commit", "-q", "-m", "first"]);
+        assert!(repo.id().is_some(), "the id shows once a commit exists");
     }
 
     #[test]
