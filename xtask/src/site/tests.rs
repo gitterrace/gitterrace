@@ -58,7 +58,7 @@ fn the_fold_shows_brew_and_git_terrace_in_a_copyable_block() {
     let plain = fold.split('<').map(|s| s.split_once('>').map_or(s, |x| x.1)).collect::<String>();
     let brew = plain.find("brew install").expect("brew in the fold");
     assert!(plain[brew..].contains("git terrace"));
-    assert!(fold.contains("<pre><i>$ </i><b>brew install "), "{fold}");
+    assert!(fold.contains("<pre><span><i>$ </i><b>brew install "), "{fold}");
     assert!(fold.contains("href=\"/docs/getting-started/#install\""));
     assert_eq!(fold.matches("class=\"x-btn\"").count(), 1, "one button beside the command");
 }

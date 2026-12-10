@@ -49,6 +49,7 @@ background:var(--bg);color:var(--fg);border:1px solid var(--muted);
 border-radius:var(--radius)}
 .x-inst pre{margin:0;padding:0;border:0;background:none;line-height:var(--space-6);
 font-variant-ligatures:none}
+.x-inst pre span{display:block}
 .x-inst i{font-style:normal;color:var(--accent);user-select:none}
 .x-inst em{font-style:normal;color:var(--muted)}
 .x-inst b{font-weight:400;user-select:all}
