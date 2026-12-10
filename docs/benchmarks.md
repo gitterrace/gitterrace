@@ -3,6 +3,16 @@
 gitterrace should feel instant on large repositories. Each run is kept, named by
 date and CPU, and each warm time is compared with the previous run.
 
+| Section | Covers |
+| --- | --- |
+| [What is measured](#what-is-measured) | The five measurements of a run |
+| [Why these repositories](#why-these-repositories) | The pinned corpus and its clones |
+| [Budgets](#budgets) | Targets per size class, memory, comparing runs, quiet machines, nightly runs |
+| [Count in the gate, time when the machine is free](#count-in-the-gate-time-when-the-machine-is-free) | Counted work in the gate, and the regression report of timed runs |
+| [Insights pages on a large history](#insights-pages-on-a-large-history) | Cold targets for the heavy pages |
+| [Reproduce](#reproduce) | The commands |
+| [Results](#results) | The newest run against its budgets |
+
 ## What is measured
 
 Release build only. Every page metric is the median of the warm runs with
@@ -21,12 +31,13 @@ after it.
    `/search` for a common identifier, `/refs`, and every `/stats` page. Every
    page must answer 200, with an empty config directory.
 3. **Idle.** CPU percent over a window with no client, and again with one
-   `/events` client open, which is the cost of the live watcher. That window is
-   four times as long and traced every 10 ms. Each working tree scan in it
-   counts at the cost of the cheapest one, because the same scan costs up to
-   twice as much on the slower cores of an Apple Silicon laptop, and two scans
-   per window would let the scheduler decide the gate. The reading as taken and
-   each scan's CPU are kept beside it.
+   `/events` client open, which is the cost of the live watcher.
+   - That window is four times as long and traced every 10 ms.
+   - Each working tree scan in it counts at the cost of the cheapest one,
+     because the same scan costs up to twice as much on the slower cores of an
+     Apple Silicon laptop, and two scans per window would let the scheduler
+     decide the gate.
+   - The reading as taken and each scan's CPU are kept beside it.
 4. **Memory.** RSS after the index is ready and after every page, then the dirty
    footprint (`footprint` on macOS, `Private_Dirty` on Linux) after the idle
    release, and that of a just-started server.
@@ -59,6 +70,8 @@ huge index. The time to ready holds the index budget until
 a run calibrates it. An index time, time to ready or memory over budget fails
 the run. Any other metric over budget fails it only with `BENCH_STRICT=1`.
 
+### Memory
+
 The memory budget (`rss_mb`, shown as peak memory) gates physical footprint,
 not RSS: macOS `phys_footprint`, on Linux the larger of `RssAnon` and private
 dirty pages. RSS is recorded beside it. Peak memory is the largest of the
@@ -69,6 +82,8 @@ child leaves the build out. The server's own footprint includes the warm-up,
 which runs before the repository turns ready. A run from before the child was
 recorded measured something else, so the comparison table calls its peak memory
 a new measure and never puts a percentage on it.
+
+### Comparing runs
 
 The comparison table sets each repo against the newest earlier kept run that
 measured it, and names that run in the change column. A memory sample under
@@ -95,27 +110,37 @@ budget `resources.cache_mb` plus a margin), on every size and after every
 insights page. A peak during the index build is fine. `make memory-check`
 measures it on a real clone.
 
+### Quiet machine
+
 Runs are made on a quiet machine: the harness waits for it to settle, and
-`make docs-check` refuses results from a busy one. Quiet means three things. The
-1-minute load average stays under half the core count, which misses a single
-busy process on a many-core machine. So no process outside the harness's own
-tree uses more than 15% of a core, and all of them together stay under 50%, for
-20 seconds before each timed phase. The same CPU is sampled during each phase
-and the worst reading is stored, and `make docs-check` refuses a phase that saw
-more. Last, the run refuses to start while Docker, a VM or a booted iOS
-simulator is running, unless `bench-run.py --allow-noise` is given, which is
-recorded and which `make docs-check` refuses for a published run. Runs from
-before harness 5 recorded no foreign CPU and are reported as unchecked. The
-published run is made once per release, on the release candidate commit.
+`make docs-check` refuses results from a busy one. Quiet means three things:
+
+- The 1-minute load average stays under half the core count, which misses a
+  single busy process on a many-core machine.
+- So no process outside the harness's own tree uses more than 15% of a core,
+  and all of them together stay under 50%, for 20 seconds before each timed
+  phase. The same CPU is sampled during each phase and the worst reading is
+  stored, and `make docs-check` refuses a phase that saw more.
+- Last, the run refuses to start while Docker, a VM or a booted iOS simulator
+  is running, unless `bench-run.py --allow-noise` is given, which is recorded
+  and which `make docs-check` refuses for a published run.
+
+Runs from before harness 5 recorded no foreign CPU and are reported as
+unchecked. The published run is made once per release, on the release candidate
+commit.
 
 ### Unattended nightly runs
 
-A nightly run is opportunistic. It starts only when the keyboard and mouse sat
-untouched for 10 minutes and the load average is under the limit, and a missing
-idle reading counts as busy. A run that saw foreign CPU over budget, or that
-measured an idle window again and still read busy, is dropped whole as no-data,
-never published and never compared. A clean run earlier the same day is kept.
-After 3 nights in a row without a clean run the next start prints a warning.
+A nightly run is opportunistic.
+
+- It starts only when the keyboard and mouse sat untouched for 10 minutes and
+  the load average is under the limit, and a missing idle reading counts as
+  busy.
+- A run that saw foreign CPU over budget, or that measured an idle window again
+  and still read busy, is dropped whole as no-data, never published and never
+  compared. A clean run earlier the same day is kept.
+- After 3 nights in a row without a clean run the next start prints a warning.
+
 The rules are `scripts/bench/bench-night-lib.py`, with its self-test.
 
 Pausing the background daemons needs root. To let the nightly run do it without
@@ -146,18 +171,23 @@ and never fail the gate, and a release is not held for a missing or older
 record. The rest of this section describes what `bench-report.py --regress`
 reports.
 
-`bench-report.py --regress` compares the newest run
-with the newest run of the previous release (a pre-release run never moves the
-bar, `--against <run>` names another), per repo, per budget metric and per
-page, cold and warm. It never widens its band to let a run pass.
+### The regression report
+
+`bench-report.py --regress` compares the newest run with the newest run of the
+previous release (a pre-release run never moves the bar, `--against <run>`
+names another), per repo, per budget metric and per page, cold and warm. It
+never widens its band to let a run pass.
+
+#### When a run stays valid
 
 A run stays valid for HEAD while every path changed since its commit is inert:
-docs, scripts, tests, `static/`, `xtask/` and the workflow files. Any Rust outside
-tests and `xtask/`,
-a manifest, a lockfile or a template refuses and names the path, so a browser
-fix never costs a re-run. The table is `scripts/bench/bench-inert-lib.py`, its
+docs, scripts, tests, `static/`, `xtask/` and the workflow files. Any Rust
+outside tests and `xtask/`, a manifest, a lockfile or a template refuses and
+names the path, so a browser fix never costs a re-run. The table is `scripts/bench/bench-inert-lib.py`, its
 self-test `scripts/lint/bench-inert-check.py`. The hosted CI run is the last
 step of the gate, and nothing but the push waits on it.
+
+#### What counts as a change
 
 - A different machine label means no comparison and a refusal. Numbers from two
   machines prove nothing.
