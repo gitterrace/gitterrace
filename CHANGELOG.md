@@ -27,6 +27,12 @@ All notable changes are listed here. The format follows
 - release: date a release by the day it is tagged, not the day its bump was
   committed
 - web: make the file rail's "more files" a control that adds the rest
+- git: report an unreadable object as a read fault, not a missing revision
+- verify: clone over the git protocol for the Linux containers
+- bench: refuse a busy machine in make bench, on Linux too
+- web: guard gtLazy against app.js running after DOMContentLoaded
+- web: diffs rail adds rows by section id and keeps the rename label
+- site: count the legal pages against the docs budget
 
 <!-- END GENERATED: unreleased -->
 
