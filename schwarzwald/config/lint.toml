@@ -174,6 +174,8 @@ steps = [
   "deps-test|python3|install python 3.11|$PY scripts/lint/deps-check.py --self-test",
   "release-mcpb|python3|install python 3.11|$PY scripts/lint/release-mcpb-check.py",
   "release-mcpb-test|python3|install python 3.11|$PY scripts/lint/release-mcpb-check.py --self-test",
+  "dist-workflow|python3|install python 3.11|$PY scripts/lint/dist-workflow-check.py",
+  "dist-workflow-test|python3|install python 3.11|$PY scripts/lint/dist-workflow-check.py --self-test",
   "release-gate-test|bash|install bash|bash scripts/release/gate-run.sh --self-test",
   "candidate-run-test|bash|install bash|bash scripts/release/candidate-run.sh --self-test",
   "pre-push-test|python3|install python3|python3 scripts/release/push-check.py --self-test",
