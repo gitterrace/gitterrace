@@ -86,8 +86,8 @@ A link a gitterrace action hands over
 `resolve_permalink`. It returns the linked lines from git at that commit,
 with `context_lines` around them (at most 50), under the caps of
 `read_file`, and says when it cut (`truncated`). `anchor` says where the
-code is now: `untouched`, `lines changed`, `file changed` or `file gone`,
-with the new path and lines after a rename. A link whose repository id is
+code is now: `untouched`, `lines changed`, `lines edited`, `file changed` or
+`file gone`, with the new path and lines after a rename. A link whose repository id is
 not in scope, or that climbs out of the tree, is refused. The same text is a
 resource, `gitterrace://<repo-id>/<sha>/<path>`, for a client that attaches
 context. `resources/list` holds one overview and one findings entry per
@@ -144,8 +144,8 @@ Answer with commit ids and dates so the user can check them.
 
 ## Find hotspots
 
-1. Call `hotspots` with `period` (`1w`, `1m`, `3m`, `1y` or `all`) and
-   `limit`. The score is changes times the square root of lines.
+1. Call `insight` with name `hotspots`, `period` (`1w`, `1m`, `3m`, `1y` or
+   `all`) and `limit`. The score is changes times the square root of lines.
 2. Call `contributors` for ownership and `bus_factor`, the fewest people who
    made half of all commits.
 3. For one file or directory, call `file_insight` with `path`. It answers
@@ -163,7 +163,8 @@ Answer with commit ids and dates so the user can check them.
    `max_commit_files` files are left out, and `skipped_commits` counts them.
 5. For the top files, call `log` with `path` to see why they change, and
    `blame` to see who holds the lines now.
-6. Call `activity` to see whether the project is speeding up or slowing down.
+6. Call `insight` with name `activity` to see whether the project is speeding
+   up or slowing down.
 7. Report a ranked list. Each entry holds the file, its score, its owners and
    one reason it changes.
 
