@@ -48,7 +48,7 @@ fn key_table(title: &str, intro: &str, items: &[Item]) -> String {
         "### {title}\n\n{intro}\n\n| Key | Type | Required | Default | Description |\n| --- | --- \
         | --- | --- | --- |\n"
     );
-    for i in items {
+    for i in items.iter().filter(|i| !repeats_script(i)) {
         let _ = writeln!(
             s,
             "| `{}` | {} | {} | {} | {} |",
@@ -60,6 +60,32 @@ fn key_table(title: &str, intro: &str, items: &[Item]) -> String {
         );
     }
     s
+}
+
+/// A key whose whole description only points back at the same key of a `[[script]]`.
+fn repeats_script(i: &Item) -> bool {
+    i.doc.starts_with("As in a script.") && i.doc.len() < 45
+}
+
+/// The keys `repeats_script` leaves out of the table, said once under it.
+fn script_repeats(items: &[Item]) -> String {
+    let names = |overrides: bool| -> Vec<String> {
+        items
+            .iter()
+            .filter(|i| repeats_script(i) && i.doc.contains("Overrides") == overrides)
+            .map(|i| format!("`{}`", i.name))
+            .collect()
+    };
+    let join = |v: &[String]| match v.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        _ => v.concat(),
+    };
+    let (over, same) = (names(true), names(false));
+    format!(
+        "\nAs in a script: {} (these override the script's) and {}.\n",
+        join(&over),
+        join(&same)
+    )
 }
 
 pub(crate) fn placeholders() -> String {
@@ -149,17 +175,23 @@ fn summary(about: &str, budget: usize) -> String {
 }
 
 pub(crate) fn starter() -> String {
-    let mut s = String::from(
-        "| Entry | Kind | On | What it does | `vars` |\n| --- | --- | --- | --- | --- |\n",
-    );
     let entries = starter_entries();
-    for e in &entries {
-        let kind = if e.table == "send" { "send" } else { "action" };
-        let head = format!("| `{}` | {kind} | {} | ", e.id, yes(e.enabled));
-        let tail = format!(" | {} |", e.vars.join(", "));
-        let budget = TABLE_ROW_MAX.saturating_sub(head.len() + tail.len());
-        let _ = writeln!(s, "{head}{}{tail}", summary(&e.about, budget));
+    let mut s = String::new();
+    for (table, title) in [("send", "Send to targets"), ("action", "Actions")] {
+        if !s.is_empty() {
+            s.push('\n');
+        }
+        let _ = write!(s, "{title}:\n\n| Entry | What it does | `vars` |\n| --- | --- | --- |\n");
+        for e in entries.iter().filter(|e| e.table == table) {
+            let head = format!("| `{}` | ", e.id);
+            let tail = format!(" | {} |", e.vars.join(", "));
+            let budget = TABLE_ROW_MAX.saturating_sub(head.len() + tail.len());
+            let _ = writeln!(s, "{head}{}{tail}", summary(&e.about, budget));
+        }
     }
+    let on: Vec<String> =
+        entries.iter().filter(|e| e.enabled).map(|e| format!("`{}`", e.id)).collect();
+    let _ = write!(s, "\nOn in the starter file: {}. The rest are off.\n", on.join(", "));
     // Linked, not copied: `git terrace init` writes the real file, a copy doubled the page.
     s.push_str(
         "\nA cell ending in `...` is cut short. The whole text of every entry is in the file \
@@ -226,7 +258,7 @@ pub(crate) fn action_keys() -> String {
             "A command line written once, for several actions.",
             &SCRIPT_KEYS,
         ),
-        key_table("`[[action]]`", ACTION_ABOUT, &ACTION_KEYS),
+        key_table("`[[action]]`", ACTION_ABOUT, &ACTION_KEYS) + &script_repeats(&ACTION_KEYS),
     ]
     .join("\n")
 }

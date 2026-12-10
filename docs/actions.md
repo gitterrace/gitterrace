@@ -5,6 +5,9 @@ and **Copy as Markdown**. The rest comes from `actions.toml` in your config
 folder (never in a repository), in two kinds: **Send to** hands a selection to
 another app, **actions** run a program of yours.
 
+Jump to: [Send to](#send-to), [Actions](#actions), [agents](#hand-a-finding-to-an-agent),
+[placeholders](#placeholders), [payload](#payload-version-1), [security](#security).
+
 ## Send to
 
 A `[[send]]` target is a URL template. A small window opens with the title and
@@ -27,8 +30,8 @@ vars    = { repo = "owner/name" }
 
 Page values are percent-encoded and can never reach the scheme or the
 host: the text before the first placeholder must hold the scheme and end the
-host. The schemes allowed and refused are listed under Reference. With no
-`[[send]]` entry, the window offers Copy as Markdown.
+host. The schemes allowed and refused are listed under
+[Send to reference](#send-to-reference). With no `[[send]]` entry, the window offers Copy as Markdown.
 
 ### What a note carries
 
@@ -58,26 +61,35 @@ repository name holding `@` still parses.
 Switch on the ones you use (`enabled = true`) and fill in their `vars`.
 
 <!-- BEGIN GENERATED: starter -->
-| Entry | Kind | On | What it does | `vars` |
-| --- | --- | --- | --- | --- |
-| `tendir` | send | no | Opens tendir's new-task sheet, filled in |  |
-| `mail` | send | yes | A mail draft in your mail app |  |
-| `github-issue` | send | no | A new issue on `github.com` | `repo` |
-| `github-discussion` | send | no | A new discussion on `github.com` | `repo`, `category` |
-| `gitlab-issue` | send | no | A new issue on gitlab.com | `project` |
-| `gitlab-issue-self-hosted` | send | no | A new issue on a self-hosted... | `base`, `project` |
-| `gitlab-merge-request` | send | no | A new merge request on gitlab.com... | `project`, `branch` |
-| `forgejo-issue` | send | no | A new issue on a self-hosted forge | `base`, `repo` |
-| `copy` | action | no | Copies the selection as Markdown on any system |  |
-| `edit` | action | no | Opens the file at the selected line in your editor |  |
-| `tendir-add` | action | no | Adds a task with the tendir command line tool |  |
-| `claude` | action | no | Hands the selection to Claude Code in a new terminal, in the... |  |
-| `codex` | action | no | Hands the selection to Codex CLI in a new terminal, in the repository |  |
-| `kiro` | action | no | Hands the selection to Kiro CLI in a new terminal, in the repository |  |
-| `gemini` | action | no | Hands the selection to Gemini CLI in a new terminal, in the... |  |
-| `webhook` | action | no | Posts the payload as JSON to a webhook of yours | `url` |
-| `search` | action | no | Searches the web for the selection's title (`open` on macOS, use... |  |
-| `obsidian-daily` | action | no | Appends the selection to today's Obsidian daily... | `folder` |
+Send to targets:
+
+| Entry | What it does | `vars` |
+| --- | --- | --- |
+| `tendir` | Opens tendir's new-task sheet, filled in |  |
+| `mail` | A mail draft in your mail app |  |
+| `github-issue` | A new issue on `github.com` | `repo` |
+| `github-discussion` | A new discussion on `github.com` | `repo`, `category` |
+| `gitlab-issue` | A new issue on gitlab.com | `project` |
+| `gitlab-issue-self-hosted` | A new issue on a self-hosted instance of... | `base`, `project` |
+| `gitlab-merge-request` | A new merge request on gitlab.com from a fixed... | `project`, `branch` |
+| `forgejo-issue` | A new issue on a self-hosted forge | `base`, `repo` |
+
+Actions:
+
+| Entry | What it does | `vars` |
+| --- | --- | --- |
+| `copy` | Copies the selection as Markdown on any system |  |
+| `edit` | Opens the file at the selected line in your editor |  |
+| `tendir-add` | Adds a task with the tendir command line tool |  |
+| `claude` | Hands the selection to Claude Code in a new terminal, in the repository |  |
+| `codex` | Hands the selection to Codex CLI in a new terminal, in the repository |  |
+| `kiro` | Hands the selection to Kiro CLI in a new terminal, in the repository |  |
+| `gemini` | Hands the selection to Gemini CLI in a new terminal, in the repository |  |
+| `webhook` | Posts the payload as JSON to a webhook of yours | `url` |
+| `search` | Searches the web for the selection's title (`open` on macOS, use `xdg-open` on... |  |
+| `obsidian-daily` | Appends the selection to today's Obsidian daily note, in the... | `folder` |
+
+On in the starter file: `mail`. The rest are off.
 
 A cell ending in `...` is cut short. The whole text of every entry is in the
 file `git terrace init` writes:
@@ -85,7 +97,7 @@ file `git terrace init` writes:
 
 <!-- END GENERATED: starter -->
 
-### Reference
+### Send to reference
 
 <!-- BEGIN GENERATED: send -->
 
@@ -298,27 +310,15 @@ One menu entry. It runs either its own `command` or a `script`.
 | `kinds` | array of strings | yes |  | Where the action is offered, from the kinds below. An unknown kind is an error. |
 | `command` | array or string | no |  | As in a script. Set exactly one of `command` and `script`. |
 | `script` | string | no |  | The `id` of a `[[script]]`. `shell` is not allowed beside it. |
-| `cwd` | string | no | `home` | As in a script. Overrides the script's. |
-| `timeout` | string | no | `10s` | As in a script. Overrides the script's. |
 | `output` | string | no | `toast` | `toast` shows the first output line, `ignore` shows failures only. |
-| `stdin` | string | no | `json` | As in a script. Overrides the script's. |
-| `shell` | boolean | no | `false` | As in a script. |
 | `key` | string | no |  | One letter or digit: a shortcut inside the menu, and on the page press `a` then the key (`a n`). Not a menu key (`p`, `m`, `s`, `r`) or a page key (`g`, `t`, `y`, `b`, `j`, `k`), and unique among actions. Either is a load error. |
 | `env` | array of strings | no | `[]` | Variables passed through from gitterrace's environment. `GITTERRACE_*` names are refused. |
 | `vars` | table of strings | no | `{}` | `[action.vars]`: fixed settings, lowercase names `[a-z0-9_]{1,32}`, at most 32, each value at most 4 KiB. They reach the script as `GITTERRACE_VAR_<NAME>`, as `payload.vars` and as `{var.<name>}` in `command`. |
 
+As in a script: `cwd`, `timeout` and `stdin` (these override the script's) and
+`shell`.
+
 <!-- END GENERATED: action-keys -->
-
-Kinds:
-
-<!-- BEGIN GENERATED: kinds -->
-`line` (a line or a range of lines in a file), `file` (a whole file), `commit`
-(a commit), `hunk` (one hunk of a diff), `blame` (one line of a blame view),
-`search-hit` (a code or commit search hit), `insight` (a row of an insights
-page, such as a hotspot), `page` (the page being shown), `review` (the review
-basket).
-
-<!-- END GENERATED: kinds -->
 
 ## Payload (version 1)
 
@@ -347,7 +347,20 @@ Absent fields are never `null`. A removed or retyped field bumps the version.
 
 <!-- END GENERATED: payload -->
 
-Environment (same values, plus `GITTERRACE_VAR_<NAME>`):
+### Kinds
+
+<!-- BEGIN GENERATED: kinds -->
+`line` (a line or a range of lines in a file), `file` (a whole file), `commit`
+(a commit), `hunk` (one hunk of a diff), `blame` (one line of a blame view),
+`search-hit` (a code or commit search hit), `insight` (a row of an insights
+page, such as a hotspot), `page` (the page being shown), `review` (the review
+basket).
+
+<!-- END GENERATED: kinds -->
+
+### Environment
+
+The same values, plus `GITTERRACE_VAR_<NAME>`:
 
 <!-- BEGIN GENERATED: env -->
 `GITTERRACE_PAYLOAD_VERSION`, `GITTERRACE_ACTION`, `GITTERRACE_KIND`,
