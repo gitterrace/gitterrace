@@ -113,5 +113,5 @@ Pages read history through the `InsightsSource` trait in
 chosen commits, the aggregates, postings and strings, all as streams.
 `feed/segments.rs` serves it from the files, over the commit rows that
 `feed/disk.rs` reads. `feed/memory.rs` serves it from records in memory. It is
-the oracle that tests compare the segments against and is built only for tests.
-A page does not know which one it has.
+the oracle that tests compare the segments against and is built only for tests
+and the `oracle` feature. A page does not know which one it has.
