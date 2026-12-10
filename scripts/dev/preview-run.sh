@@ -3,6 +3,17 @@
 # PREVIEW_ADDR, else DEFAULT_ADDR from the config schema. PREVIEW_REPOS="a b" picks the repos,
 # default this checkout. The log goes to target/gt-<port>.log.
 set -euo pipefail
+case "${1:-}" in
+"") ;;
+-h | --help)
+  echo "usage: preview-run.sh (no arguments; see PREVIEW_ADDR, PREVIEW_REPOS)"
+  exit 0
+  ;;
+*)
+  echo "usage: preview-run.sh (no arguments; see PREVIEW_ADDR, PREVIEW_REPOS)" >&2
+  exit 2
+  ;;
+esac
 cd "$(dirname "$0")/../.."
 schema=crates/gitterrace-config/src/schema.rs
 addr=${PREVIEW_ADDR:-$(sed -n 's/.*DEFAULT_ADDR: &str = "\(.*\)";/\1/p' "$schema")}

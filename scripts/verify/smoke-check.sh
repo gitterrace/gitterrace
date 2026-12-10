@@ -5,6 +5,13 @@
 # GT_WINE=1 runs the binary under Wine (the binary is a .exe, paths go through winepath).
 # shellcheck disable=SC2015  # `A && ok || bad` is meant: bad runs when the check fails
 set -euo pipefail
+case "${1:-}" in
+-h | --help)
+  echo "usage: smoke-check.sh <binary> [port]"
+  exit 0
+  ;;
+*) ;;
+esac
 bin=${1:?usage: smoke-check.sh <binary> [port]}
 port=${2:-4261}
 tmp=$(mktemp -d)

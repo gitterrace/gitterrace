@@ -585,4 +585,10 @@ def self_test() -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print("usage: bench-quiet-lib.py [--self-test]")
+        sys.exit(0)
+    if sys.argv[1:] not in ([], ["--self-test"]):
+        print("usage: bench-quiet-lib.py [--self-test]", file=sys.stderr)
+        sys.exit(2)
     sys.exit(self_test())

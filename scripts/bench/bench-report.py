@@ -44,6 +44,7 @@ bl = importlib.import_module("bench-lib")
 bq = importlib.import_module("bench-quiet-lib")
 bb = importlib.import_module("bench-budget-lib")
 bg = importlib.import_module("bench-regress-lib")
+bcli = importlib.import_module("bench-cli-lib")
 
 Json = dict[str, Any]
 _own: set[str] = set()
@@ -559,23 +560,22 @@ def write() -> None:
 
 
 def main() -> None:
-    args = sys.argv[1:]
-    if "--budgets" in args:
-        sys.stdout.write(bb.budgets_md())
-        return
-    if "--gates" in args:
-        sys.stdout.write(bb.gates_md())
-        return
-    if "--corpus" in args:
-        sys.stdout.write(bc.corpus_list())
-        return
-    if "--regress" in args:
-        sys.exit(bg.run_cli(args[args.index("--against") + 1] if "--against" in args else None))
-    if "--self-test" in args:
+    a = bcli.parser().parse_args()
+    for chosen, text in (
+        (a.budgets, bb.budgets_md),
+        (a.gates, bb.gates_md),
+        (a.corpus, bc.corpus_list),
+    ):
+        if chosen:
+            sys.stdout.write(text())
+            return
+    if a.regress:
+        sys.exit(bg.run_cli(a.against))
+    if a.self_test:
         self_test()
         return
-    if "--normalize" in args:
-        src = Path(args[args.index("--normalize") + 1])
+    if a.normalize:
+        src = Path(a.normalize)
         run = bc.normalize(bc.load(src))
         dst = src.with_name(f"{bc.run_name(run)}.json")
         dst.write_text(bc.dumps(run))
@@ -585,12 +585,12 @@ def main() -> None:
         return
     bc.corpus()
     body = bd.render()
-    if "--print" in args:
+    if a.print:
         sys.stdout.write(body)
         return
     text = bc.DOC.read_text()
     new = bd.spliced(text, body)
-    if "--check" in args:
+    if a.check:
         check(text, new)
         return
     write()

@@ -195,6 +195,8 @@ lines:
 	python3 scripts/lint/runner-env-check.py
 	python3 scripts/lint/workflow-actions-check.py --self-test
 	python3 scripts/lint/workflow-actions-check.py
+	python3 scripts/lint/help-inert-check.py --self-test
+	python3 scripts/lint/help-inert-check.py
 
 # site-frame: The built site carries the kit's frame (the kit's site-frame lint). The site is
 # build output, absent on a fresh clone, so [frame] html in lint.toml names target/site and the
