@@ -7,7 +7,7 @@ import { eachLaunch, root, launch, lum, scrollSettled } from '../../lib/browser-
 
 const siteDir = join(root, 'target/site');
 const types = { html: 'text/html', css: 'text/css', svg: 'image/svg+xml', webp: 'image/webp',
-  png: 'image/png', woff2: 'font/woff2' };
+  png: 'image/png', woff2: 'font/woff2', json: 'application/json' };
 
 /** Serves target/site with its _headers CSP, as the host does, or without it.
  * @returns {Promise<any>} */
@@ -52,8 +52,8 @@ export function checks(env) {
   // header.top
   // first in the body after the skip link, 56 px tall plus its hairline, its background and text
   // following the scheme (dark bar and light text in dark, light bar and dark text in light),
-  // Docs (the link, or its menu on a narrow docs page), the source link and the theme button
-  // inside it and in the viewport, no sideways scroll, and main centered on a page without a
+  // Docs (the link, or its menu where the bar folds), search and the source link (the kit's bar
+  // has no theme button: the picker is in the footer, site-theme's) inside it and in the viewport, no sideways scroll, and main centered on a page without a
   // rail beside it. A script error fails.
   async function siteBar() {
     const { server, url } = await serve();
@@ -96,9 +96,11 @@ export function checks(env) {
                       && c !== 'transparent' && (a === undefined || Number(a) > 0.5);
                   })(),
                   bg: getComputedStyle(top).backgroundColor,
-                  fg: getComputedStyle(top.querySelector('.brand')).color,
+                  // The product name: the brand, or the menu's summary where the bar folds.
+                  fg: getComputedStyle([...top.querySelectorAll('.brand, .docsmenu>summary')]
+                    .find((e) => e.getClientRects().length) || top).color,
                   docs: inside('a[href="/docs/"]') || inside('.docsmenu>summary'),
-                  gh: inside('.gh'), theme: inside('#theme'),
+                  gh: inside('.gh'), find: inside('.find input'),
                   scroll: document.documentElement.scrollWidth - innerWidth,
                   // A page with no rail beside main (the landing, a page under 1000 px) holds
                   // main in the middle: equal room left and right, within a pixel.
@@ -113,10 +115,10 @@ export function checks(env) {
                     const body = document.body.getBoundingClientRect();
                     return Math.round(Math.abs((q.left - body.left) - (body.right - q.right)));
                   })(),
-                  // The space between each pair of shown items after the brand: one value, so
+                  // The space between each pair of shown items after the brand (or the folded menu): one value, so
                   // no item sits closer to its neighbor than another, chevron or not.
                   gaps: (() => {
-                    const shown = [...top.querySelectorAll('.bar > *:not(.brand)')]
+                    const shown = [...top.querySelectorAll('.bar > *:not(.brand):not(.docsmenu)')]
                       .map((e) => (e.matches('details') ? e.querySelector('summary') : e))
                       .filter((e) => e && e.getClientRects().length
                         && getComputedStyle(e).display !== 'none');
@@ -139,7 +141,7 @@ export function checks(env) {
                 if (dark ? fg < 0.5 : fg > 0.3) {
                   why.push(`text luminance ${fg.toFixed(2)}, not ${dark ? 'light' : 'dark'}`);
                 }
-                if (!m.docs || !m.gh || !m.theme) why.push(`links in view: ${JSON.stringify(m)}`);
+                if (!m.docs || !m.gh || !m.find) why.push(`links in view: ${JSON.stringify(m)}`);
                 if (m.scroll > 0) why.push(`page scrolls sideways by ${m.scroll} px`);
                 if (m.offCenter > 1) why.push(`main is ${m.offCenter} px off center`);
                 if (new Set(m.gaps).size > 1) why.push(`uneven gaps between bar items ${m.gaps}`);
@@ -301,9 +303,12 @@ export function checks(env) {
     await fb.close();
   }
 
-  // The real theme button, on the app and on the site: from the light theme to the dark one the
-  // header's computed background changes along with the body's, the header dark in dark and
-  // light in light, its text and brand the other way round.
+  // The header against the theme, on the app (its real theme button) and on the site (the kit's
+  // footer picker, four themes). App: from the light theme to the dark one the header's computed
+  // background changes along with the body's, the header dark in dark and light in light, its text
+  // and brand the other way round. Site: under each of the four themes and both system schemes the
+  // header's background is the body's (one surface, not a stale colour of another theme) and its
+  // text reads against it, and a pick moves the header with the body.
   async function headerTheme() {
     const { server, url } = await serve();
     const read = () => {
@@ -318,7 +323,43 @@ export function checks(env) {
     };
     try {
       await eachLaunch(pw, browsers, async (b, name) => {
-        for (const [what, base] of [['site', url + '/'], ['app', srv.base + '/']]) {
+        for (const scheme of ['light', 'dark']) {
+          const ctx = await b.newContext({ colorScheme: scheme, viewport: { width: 1200, height: 800 } });
+          const p = await ctx.newPage();
+          await p.goto(url + '/', { waitUntil: 'load' });
+          const why = [];
+          const heads = new Set();
+          for (const t of ['kandel', 'elz', 'hochburg', 'schauinsland']) {
+            if (!await p.$eval('footer details.theme', (d) => d.open)) {
+              await p.click('footer details.theme > summary');
+            }
+            await p.click(`footer .theme [data-pick=${t}]`);
+            const m = await p.evaluate(() => {
+              const top = document.querySelector('header.top');
+              const name = [...top.querySelectorAll('.brand, .docsmenu>summary')]
+                .find((e) => e.getClientRects().length);
+              return {
+                head: getComputedStyle(top).backgroundColor,
+                body: getComputedStyle(document.body).backgroundColor,
+                text: getComputedStyle(name).color,
+                theme: document.documentElement.dataset.theme,
+              };
+            });
+            heads.add(m.head);
+            const dark = scheme === 'dark';
+            if (m.theme !== t) why.push(`${t}: picked, page says ${m.theme}`);
+            if (m.head !== m.body) why.push(`${t}: header ${m.head} is not the body's ${m.body}`);
+            if (dark ? lum(m.head) > 0.1 || lum(m.text) < 0.5 : lum(m.head) < 0.5 || lum(m.text) > 0.3) {
+              why.push(`${t}: header ${m.head}, text ${m.text} in ${scheme}`);
+            }
+          }
+          if (heads.size < 2) why.push('the header takes the same background under every theme');
+          const where = `header-theme ${name} site ${scheme}`;
+          if (why.length) r.fail(`${where}: ${why.join('; ')}`);
+          else r.ok(`${where}: header follows the picked theme with the body`);
+          await ctx.close();
+        }
+        for (const [what, base] of [['app', srv.base + '/']]) {
           const viewport = { width: 1200, height: 800 };
           const ctx = await b.newContext({ colorScheme: 'dark', viewport });
           const p = await ctx.newPage();

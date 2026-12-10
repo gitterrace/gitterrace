@@ -94,35 +94,36 @@ async function aboutPlace() {
   });
 }
 
+// The site's themes on the kit frame: the screenshots follow the system scheme, the footer's
+// picker sets <html data-theme> among the kit's four themes and keeps the choice. Guards: a
+// picture of the wrong scheme shown or fetched (stale `-dark`/`-light` pairing), a picker that
+// does not reach every theme, mark the pressed one, or keep it over a reload before first
+// paint, a CSP violation or script error on the way. The bar's brand and the theme-colored
+// header are site-bar's; the frame's markup, scripts and policy are site-frame.py's.
 async function siteTheme() {
   const { server, url: root_ } = await serve();
   const url = `${root_}/`;
-  // What the page shows: data-theme, the bar's logo (an inline mark painted from the theme's
-  // ink, so its colour is the check), and every screenshot picture that has picked an image
-  // (currentSrc: the dark source wins under the system query, so the img src alone says nothing).
+  const THEMES = ['kandel', 'elz', 'hochburg', 'schauinsland'];
+  // What the page shows: data-theme, the picker, and every screenshot picture that has picked
+  // an image (currentSrc: the dark source wins under the system query, so the img src says nothing).
   const state = (p) => p.evaluate(() => {
-    const luma = (c) => {
-      const m = c.match(/[\d.]+/g).map(Number);
-      return 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2];
-    };
-    const marks = [...document.querySelectorAll('.top .brand .logo')]
-      .filter((e) => e.getClientRects().length);
-    const ink = marks.length
-      ? luma(getComputedStyle(marks[0].querySelector('.i')).fill) : -1;
-    const pics = [...document.querySelectorAll('.shots picture, .lv2 picture')];
-    const first = document.querySelector('.shots picture');
+    const pics = [...document.querySelectorAll('.x-reel picture, .x-lv2 picture')];
+    const first = document.querySelector('.x-reel picture');
     const media = [...(first?.querySelectorAll('source') || [])]
       .map((s) => `${s.media} ${s.srcset}`);
     const src = (q) => q?.querySelector('img')?.currentSrc || '';
+    const picker = /** @type {HTMLElement | null} */ (
+      document.querySelector('footer details.theme'));
     // A selector that matches nothing is a stale case, not a page that shows nothing.
-    const missing = [['.top .brand .logo', marks.length], ['.shots picture', first ? 1 : 0],
-      ['.lv2 picture', document.querySelectorAll('.lv2 picture').length]]
-      .filter(([, n]) => !n).map(([q]) => q);
+    const missing = [['.x-reel picture', first ? 1 : 0], ['.x-lv2 picture', document.querySelectorAll('.x-lv2 picture').length],
+      ['footer details.theme', picker ? 1 : 0]].filter(([, n]) => !n).map(([q]) => q);
     return {
-      missing, theme: document.documentElement.dataset.theme || 'system',
-      logo: marks.length, ink: ink > 127 ? 'light' : 'dark', pic: src(first), media,
-      shots: pics.map(src).filter(Boolean),
-      label: document.getElementById('theme')?.getAttribute('aria-label'),
+      missing, theme: document.documentElement.dataset.theme || '',
+      pic: src(first), media, shots: pics.map(src).filter(Boolean),
+      shown: !!picker && !picker.hidden && picker.getClientRects().length > 0,
+      pressed: [...document.querySelectorAll('footer .theme [data-pick][aria-pressed=true]')]
+        .map((b) => /** @type {HTMLElement} */ (b).dataset.pick),
+      stored: (() => { try { return localStorage.getItem('site-theme'); } catch (e) { return 'blocked'; } })(),
     };
   });
   try {
@@ -135,97 +136,52 @@ async function siteTheme() {
         p.on('request', (q) => fetched.push(q.url()));
         p.on('console', (m) => { if (/Content.Security.Policy|Refused to/i.test(m.text())) errors.push(m.text()); });
         p.on('pageerror', (e) => errors.push(String(e)));
-        const want = (t, s, what) => {
-          const other = t === 'light' ? 'dark' : 'light';
-          if (s.missing.length) {
-            r.fail(`site-theme ${where} ${what}: no element matches ${s.missing.join(', ')}:`
-              + ' the case is stale');
-            return other;
-          }
-          const bad = [...s.shots, s.pic].filter((x) => !x.includes(`-${t}`));
-          // Light ink on the dark theme, dark ink on the light one.
-          if (s.ink === t) bad.push('logo ink ' + s.ink);
+        const shows = (s, what) => {
+          const bad = [...s.shots, s.pic].filter((x) => !x.includes(`-${scheme}`));
           // The landing picture: a source per scheme, the dark one under the system query.
-          const dark = s.media
-            .some((m) => m.includes('-dark') && /prefers-color-scheme: ?dark|^all|not all/.test(m));
-          if (s.logo !== 1 || !s.shots.length || bad.length || !dark) {
-            r.fail(`site-theme ${where} ${what}: shows ${JSON.stringify(s)} for ${t}`);
-          }
-          else r.ok(`site-theme ${where} ${what}: logo, picture and ${s.shots.length} shots`
-            + ` are ${t}`);
-          return other;
+          const dark = s.media.some((m) => m.includes('-dark') && /prefers-color-scheme: ?dark/.test(m));
+          if (s.missing.length) r.fail(`site-theme ${where} ${what}: no element matches ${s.missing.join(', ')}: the case is stale`);
+          else if (!s.shots.length || bad.length || !dark) r.fail(`site-theme ${where} ${what}: shows ${JSON.stringify(s)} for ${scheme}`);
+          else r.ok(`site-theme ${where} ${what}: ${s.shots.length} shots are ${scheme}`);
         };
         await p.goto(url, { waitUntil: 'load' });
         await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
         await scrollSettled(p);
         let s = await state(p);
-        if (s.theme !== 'system' || s.label !== 'Theme: system, click for light') r.fail(`site-theme ${where}: first load is ${s.theme} (${s.label})`);
-        const other = want(scheme, s, 'first load');
-        const leaked = fetched.filter((u) => u.includes(`-${other}`) && /screenshots|logo/.test(u));
+        if (s.theme !== THEMES[0] || s.pressed.join() !== THEMES[0] || !s.shown) r.fail(`site-theme ${where}: first load is ${s.theme}, pressed ${s.pressed}, picker shown ${s.shown}`);
+        shows(s, 'first load');
+        const other = scheme === 'light' ? 'dark' : 'light';
+        const leaked = fetched.filter((u) => u.includes(`-${other}`) && /screenshots/.test(u));
         if (leaked.length) r.fail(`site-theme ${where}: fetched the ${other} scheme's images: ${leaked.join(' ')}`);
         else r.ok(`site-theme ${where}: nothing of the ${other} scheme fetched`);
-        // The cycle: system, light, dark, system. The label names the next pick too.
-        const next = { system: 'light', light: 'dark', dark: 'system' };
-        for (const t of ['light', 'dark', 'system']) {
-          await p.click('#theme');
-          // A swapped source sets currentSrc only once it has loaded. A lazy image out of view
-          // never loads, and WebKit names its currentSrc all the same, so only one in view counts.
-          const done = () => [...document.querySelectorAll('.shots picture img')]
-            .every((x) => {
-              const i = /** @type {HTMLImageElement} */ (x);
-              const r = i.getBoundingClientRect();
-              const out = r.bottom <= 0 || r.top >= innerHeight || r.right <= 0
-                || r.left >= innerWidth;
-              return i.complete || !i.currentSrc || (i.loading === 'lazy' && out);
-            });
-          await p.waitForFunction(done, null, { timeout: 5000 });
-          await frames(p);
+        // Every theme by the real picker: the footer's summary opens it, a swatch picks. The
+        // pick moves data-theme, marks only itself pressed and is stored; the scheme stays the
+        // system's, so the pictures do not change.
+        for (const t of [...THEMES.slice(1), THEMES[0], 'schauinsland']) {
+          if (!await p.$eval('footer details.theme', (d) => d.open)) await p.click('footer details.theme > summary');
+          await p.click(`footer .theme [data-pick=${t}]`);
           s = await state(p);
-          if (s.theme !== t || s.label !== `Theme: ${t}, click for ${next[t]}`) r.fail(`site-theme ${where}: click gave ${s.theme} (${s.label}), wanted ${t}`);
-          else want(t === 'system' ? scheme : t, s, `after click to ${t}`);
+          if (s.theme !== t || s.pressed.join() !== t || s.stored !== t) r.fail(`site-theme ${where}: pick ${t} gave ${s.theme}, pressed ${s.pressed}, stored ${s.stored}`);
+          else shows(s, `after picking ${t}`);
         }
         // The choice survives a reload, and is in place before first paint (set in the head).
-        await p.click('#theme'); await p.click('#theme');
-        const pick = 'dark';
         await p.reload({ waitUntil: 'commit' });
         const early = await p.evaluate(() => new Promise((ok) => {
-          const go = () => ok({ theme: document.documentElement.dataset.theme || 'system', body: !!document.body && document.body.children.length > 0 });
+          const go = () => ok({ theme: document.documentElement.dataset.theme, body: !!document.body && document.body.children.length > 0 });
           if (document.readyState === 'loading') document.addEventListener('readystatechange', go, { once: true }); else go();
         }));
         await p.waitForLoadState('load');
         s = await state(p);
-        if (early.theme !== pick || s.theme !== pick) r.fail(`site-theme ${where}: after reload ${early.theme}/${s.theme}, wanted ${pick}`);
-        else r.ok(`site-theme ${where}: ${pick} kept over a reload, set before the body rendered`);
+        if (early.theme !== 'schauinsland' || s.theme !== 'schauinsland' || s.pressed.join() !== 'schauinsland') r.fail(`site-theme ${where}: after reload ${early.theme}/${s.theme}/${s.pressed}, wanted schauinsland`);
+        else r.ok(`site-theme ${where}: schauinsland kept over a reload, set before the body rendered`);
         if (errors.length) r.fail(`site-theme ${where}: ${errors.join(' | ')}`);
         else r.ok(`site-theme ${where}: no CSP violation or script error`);
-        // Every theme icon is as large as the source-link mark beside it: same box, and its
-        // painted extent (stroke included) within 1.5 px of the mark's on the longer side.
-        for (const t of ['system', 'light', 'dark']) {
-          const m = await p.evaluate((t) => {
-            const r = document.documentElement;
-            if (t === 'system') delete r.dataset.theme; else r.dataset.theme = t;
-            const ink = (s) => {
-              const box = s.getBoundingClientRect(), vb = s.viewBox.baseVal, k = box.width / vb.width;
-              let l = 1e9, tp = 1e9, rt = -1e9, bt = -1e9;
-              for (const e of s.querySelectorAll('path,circle')) {
-                const g = e.getBBox(), h = (getComputedStyle(e).stroke !== 'none' ? parseFloat(getComputedStyle(e).strokeWidth) : 0) / 2;
-                l = Math.min(l, (g.x - vb.x) * k - h); tp = Math.min(tp, (g.y - vb.y) * k - h);
-                rt = Math.max(rt, (g.x + g.width - vb.x) * k + h); bt = Math.max(bt, (g.y + g.height - vb.y) * k + h);
-              }
-              return { box: [box.width, box.height], size: Math.max(rt - l, bt - tp) };
-            };
-            const th = [...document.querySelectorAll('.theme svg')].find((s) => getComputedStyle(s).display !== 'none');
-            return { gh: ink(document.querySelector('.gh svg')), theme: ink(th) };
-          }, t);
-          const same = m.gh.box.join() === m.theme.box.join() && Math.abs(m.gh.size - m.theme.size) <= 1.5;
-          if (same) r.ok(`site-theme ${where} ${t} icon: ${m.theme.size.toFixed(1)} px, GitHub ${m.gh.size.toFixed(1)} px`);
-          else r.fail(`site-theme ${where} ${t} icon: ${JSON.stringify(m.theme)} vs GitHub ${JSON.stringify(m.gh)}`);
-        }
         await ctx.close();
       }
     });
   } finally { server.close(); }
 }
+
 // The landing page at phone widths: nothing on it reaches past the viewport. Every element is
 // measured, not just the ones that overflowed once: an element wider than the screen passes
 // only inside a box that scrolls or clips it on purpose (the install command, the window's

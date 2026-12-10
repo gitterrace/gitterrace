@@ -54,7 +54,7 @@ preview:
 	docs-check gc-guard bench-guard deny
 
 ## check: Every gate, in the order CI runs them
-check: gc-guard theme actions send-vectors names lines bench-guard docs-check \
+check: gc-guard theme actions send-vectors names lines bench-guard docs-check site-frame \
 	fmt clippy clippy-features clippy-cross lint deny test doc
 
 ## check-static: The check steps that build nothing, in the same order, fast and cargo-build free
@@ -64,7 +64,7 @@ check-static: gc-guard actions send-vectors names lines fmt lint
 check-built: built-gates built-test doc
 
 ## built-gates: The check-built steps before the tests, so a CI runner can run them apart
-built-gates: theme bench-guard docs-check clippy clippy-features clippy-cross deny
+built-gates: theme bench-guard docs-check site-frame clippy clippy-features clippy-cross deny
 
 ## built-test: The tests, the middle of check-built, so a CI runner can run them apart
 built-test: test
@@ -193,6 +193,13 @@ lines:
 	python3 scripts/lint/net-timeout-check.py
 	python3 scripts/lint/runner-env-check.py --self-test
 	python3 scripts/lint/runner-env-check.py
+
+# site-frame: The built site carries the kit's frame (the kit's site-frame lint). The site is
+# build output, absent on a fresh clone, so [frame] html in lint.toml names target/site and the
+# lint runs here, after cargo xtask site builds it, not in the lint step.
+site-frame:
+	cargo xtask site
+	python3 vendor/schwarzwald/kit/lint/site-frame.py --repo .
 
 # docs-check: Generated files are up to date, and the dev scripts pass their self-tests
 docs-check:

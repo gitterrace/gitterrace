@@ -49,6 +49,7 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+from html.parser import HTMLParser
 from pathlib import Path
 
 _spec = importlib.util.spec_from_file_location(
@@ -99,10 +100,27 @@ def fetch(url: str, method: str = "GET", body: bool = False) -> Answer:
 
 
 INLINE_SCRIPT = re.compile(r"<script\b([^>]*)>(.*?)</script\s*>", re.S | re.I)
-META_CSP = re.compile(
-    r"<meta\s+http-equiv=[\"']content-security-policy[\"']\s+content=[\"']([^\"']*)[\"']",
-    re.I,
-)
+
+
+class MetaCsp(HTMLParser):
+    """The `content` of every <meta http-equiv="content-security-policy">, read as an attribute
+    value: a policy holds quoted sources ('self', 'sha256-...'), so no pattern up to a quote."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.found: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        a = {k.lower(): v or "" for k, v in attrs}
+        if tag == "meta" and a.get("http-equiv", "").lower() == "content-security-policy":
+            self.found.append(a.get("content", ""))
+
+
+def meta_csps(html: str) -> list[str]:
+    """Every meta CSP policy of one page."""
+    parser = MetaCsp()
+    parser.feed(html)
+    return parser.found
 
 
 # A data block (`type="application/json"`) is never run, so the CSP need not list it.
@@ -165,7 +183,7 @@ def csp(directory: str | None = None) -> list[str]:
     htmls = [p.read_text() for p in pages]
     bad = csp_problems(f"{d}/_headers", headers_csp((d / "_headers").read_text()), htmls)
     for p, html in zip(pages, htmls):
-        for meta in META_CSP.findall(html):
+        for meta in meta_csps(html):
             bad += csp_problems(f"{p} meta CSP", meta, html)
     n = len(set().union(*(script_hashes(h) for h in htmls)))
     print(f"  [{'x' if bad else '+'}] {n} inline script(s) on {len(pages)} pages in {d} match")
@@ -174,8 +192,22 @@ def csp(directory: str | None = None) -> list[str]:
 
 # Selectors that style a link of the page chrome, not of the text: only these may set their own
 # link color. A content link such as `.groups li a` must take the shared `a` rule instead.
-CHROME = (".top", ".docnav", ".outline", ".rail", ".menu", ".pop", ".pager", "footer", ".foot",
-          ".col", ".brandcol", ".skip", ".brand", ".x-")
+CHROME = (
+    ".top",
+    ".docnav",
+    ".outline",
+    ".rail",
+    ".menu",
+    ".pop",
+    ".pager",
+    "footer",
+    ".foot",
+    ".col",
+    ".brandcol",
+    ".skip",
+    ".brand",
+    ".x-",
+)
 RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
 
 
@@ -305,7 +337,7 @@ def domains() -> list[str]:
         if status == 200
         else []
     )
-    for meta in META_CSP.findall(page):
+    for meta in meta_csps(page):
         wrong += csp_problems(f"https://{CANONICAL}/ meta CSP", meta, page)
     ok = status == 200 and not wrong
     print(
@@ -402,6 +434,22 @@ def self_test() -> int:
     ]:
         if bool(csp_problems("t", policy, page)) != red:
             print(f"self-test: {policy!r} on {page!r} should be {'red' if red else 'green'}")
+            good = False
+    # A meta policy with quoted sources is read whole, in either quote style, attribute order.
+    for page, want in [
+        (
+            '<meta http-equiv="Content-Security-Policy" '
+            "content=\"script-src 'self' 'sha256-x'\">",
+            ["script-src 'self' 'sha256-x'"],
+        ),
+        (
+            "<meta content='script-src \"a\" b' http-equiv='content-security-policy'>",
+            ['script-src "a" b'],
+        ),
+        ('<meta name="viewport" content="width=device-width">', []),
+    ]:
+        if meta_csps(page) != want:
+            print(f"self-test: meta CSP of {page!r} is {meta_csps(page)!r}, want {want!r}")
             good = False
     good = links_self_test() and good
     good = agents_self_test() and good
