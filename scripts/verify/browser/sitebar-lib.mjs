@@ -53,7 +53,8 @@ export function checks(env) {
   // first in the body after the skip link, 56 px tall plus its hairline, its background and text
   // following the scheme (dark bar and light text in dark, light bar and dark text in light),
   // Docs (the link, or its menu where the bar folds), search and the source link (the kit's bar
-  // has no theme button: the picker is in the footer, site-theme's) inside it and in the viewport, no sideways scroll, and main centered on a page without a
+  // has no theme button: the picker is in the footer, site-theme's) inside it and in the viewport,
+  // no sideways scroll, and main centered on a page without a
   // rail beside it. A script error fails.
   async function siteBar() {
     const { server, url } = await serve();
@@ -116,7 +117,8 @@ export function checks(env) {
                     const body = document.body.getBoundingClientRect();
                     return Math.round(Math.abs((q.left - body.left) - (body.right - q.right)));
                   })(),
-                  // The space between each pair of shown items after the brand (or the folded menu): one value, so
+                  // The space between each pair of shown items after the brand (or the folded
+                  // menu): one value, so
                   // no item sits closer to its neighbor than another, chevron or not.
                   gaps: (() => {
                     const shown = [...top.querySelectorAll('.bar > *:not(.brand):not(.docsmenu)')]
@@ -325,7 +327,9 @@ export function checks(env) {
     try {
       await eachLaunch(pw, browsers, async (b, name) => {
         for (const scheme of ['light', 'dark']) {
-          const ctx = await b.newContext({ colorScheme: scheme, viewport: { width: 1200, height: 800 } });
+          const ctx = await b.newContext({
+            colorScheme: scheme, viewport: { width: 1200, height: 800 },
+          });
           const p = await ctx.newPage();
           await p.goto(url + '/', { waitUntil: 'load' });
           const why = [];
@@ -350,7 +354,10 @@ export function checks(env) {
             const dark = scheme === 'dark';
             if (m.theme !== t) why.push(`${t}: picked, page says ${m.theme}`);
             if (m.head !== m.body) why.push(`${t}: header ${m.head} is not the body's ${m.body}`);
-            if (dark ? lum(m.head) > 0.1 || lum(m.text) < 0.5 : lum(m.head) < 0.5 || lum(m.text) > 0.3) {
+            const off = dark
+              ? lum(m.head) > 0.1 || lum(m.text) < 0.5
+              : lum(m.head) < 0.5 || lum(m.text) > 0.3;
+            if (off) {
               why.push(`${t}: header ${m.head}, text ${m.text} in ${scheme}`);
             }
           }

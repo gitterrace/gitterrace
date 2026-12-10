@@ -105,7 +105,8 @@ async function siteTheme() {
   const url = `${root_}/`;
   const THEMES = ['kandel', 'elz', 'hochburg', 'schauinsland'];
   // What the page shows: data-theme, the picker, and every screenshot picture that has picked
-  // an image (currentSrc: the dark source wins under the system query, so the img src says nothing).
+  // an image (currentSrc: the dark source wins under the system query, so the img src says
+  // nothing).
   const state = (p) => p.evaluate(() => {
     const pics = [...document.querySelectorAll('.x-reel picture, .x-lv2 picture')];
     const first = document.querySelector('.x-reel picture');

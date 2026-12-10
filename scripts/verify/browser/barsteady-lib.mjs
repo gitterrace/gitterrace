@@ -1,4 +1,5 @@
-// No item in the site's top bar moves (brand, Docs, Demo, search, source link). Imported by scripts/verify/browser/browser-check.mjs.
+// No item in the site's top bar moves (brand, Docs, Demo, search, source link). Imported by
+// scripts/verify/browser/browser-check.mjs.
 import { serve, pages } from './sitebar-lib.mjs';
 import { eachLaunch } from '../../lib/browser-lib.mjs';
 
@@ -35,7 +36,8 @@ export function checks(env) {
   const { pw, r, browsers } = env;
 
   // At 390, 600, 768, 1024 and 1280 px, light and dark, on the landing page and every docs
-  // page: each bar item has the same box on every page of its kind (landing, docs), with the Docs menu open or closed,
+  // page: each bar item has the same box on every page of its kind (landing, docs), with the Docs
+  // menu open or closed,
   // under hover, under keyboard focus, with a search typed and after each pick of a footer theme.
   async function barSteady() {
     const { server, url } = await serve();

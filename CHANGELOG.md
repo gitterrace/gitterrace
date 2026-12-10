@@ -5,6 +5,18 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/).
 
 <!-- BEGIN GENERATED: unreleased -->
+## [Unreleased]
+
+### Added
+
+- Put the site on the kit frame (header, footer, search, csp)
+
+### Fixed
+
+- Name the footer test's values and raise the other-page budget for the kit
+  scripts
+- Use the kit's tracked-only file-length lint and sync the kit to 75a4d19
+
 <!-- END GENERATED: unreleased -->
 
 ## [0.2.4] - 2026-12-08
