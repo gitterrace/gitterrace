@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
-# Shim: the kit's hook runs. Shell format is the kit's shfmt arm in lint/run.sh (make lint).
+# Shim: the kit's hook runs. The kit's hook also runs shfmt on the staged shell.
 exec "$(dirname "$0")/../../vendor/schwarzwald/kit/hooks/pre-commit" "$@"

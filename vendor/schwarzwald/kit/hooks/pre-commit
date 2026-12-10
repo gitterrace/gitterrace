@@ -7,7 +7,8 @@
 # land tool's stamp LAND_TOOL=1. A lane, a full clone or a linked worktree, is never refused.
 #
 # Then, for every checkout: a warning when a staged path also has unstaged edits (never a block),
-# the staged markdown through the pinned markdownlint-cli2, and the product's own checks. All three
+# the staged markdown through the pinned markdownlint-cli2, the staged shell through `shfmt -d -i 2`
+# (the indent lint/run.sh uses; [run] shell_exclude globs skip) and the product's own checks. All of them
 # read schwarzwald/config/lint.toml: [run] markdownlint (the pin, "" skips), [hooks] markdown_exclude
 # (globs, `*` crosses folders) and [hooks] pre_commit_checks (commands run through bash from the
 # repo root, the first failure fails the hook). The checks are trusted product code, as [run] steps.
@@ -62,6 +63,7 @@ d = tomllib.load(open(sys.argv[1], "rb"))
 print("pin=" + str(d.get("run", {}).get("markdownlint", "")))
 for e in d.get("hooks", {}).get("markdown_exclude", []): print("exclude=" + e)
 for c in d.get("hooks", {}).get("pre_commit_checks", []): print("check=" + c.replace("\n", " "))
+for e in d.get("run", {}).get("shell_exclude", []): print("shexclude=" + e)
 ' "${top}/schwarzwald/config/lint.toml"
 }
 
@@ -86,10 +88,37 @@ markdown_staged() {
   return 1
 }
 
+# shell_staged <excludes>: the staged *.sh as the index holds them (not the working copy) through
+# shfmt. A missing shfmt skips with a note, like npx above, never a silent pass.
+shell_staged() {
+  local ex=$1 f g skip out bad=0
+  if ! command -v shfmt >/dev/null 2>&1; then
+    if [[ -n $(git diff --cached --name-only --diff-filter=ACMR -- '*.sh') ]]; then
+      echo "pre-commit: shell format check skipped, shfmt is not installed" >&2
+    fi
+    return 0
+  fi
+  while IFS= read -r f; do
+    skip=0
+    while IFS= read -r g; do
+      # shellcheck disable=SC2254
+      [[ -n ${g} ]] && case ${f} in ${g}) skip=1 ;; esac
+    done <<<"${ex}"
+    [[ ${skip} == 1 ]] && continue
+    out=$(git show ":${f}" | shfmt -d -i 2 --filename "${f}" 2>&1) && continue
+    printf '%s\n' "${out}" | head -20 >&2
+    bad=1
+  done < <(git diff --cached --name-only --diff-filter=ACMR -- '*.sh')
+  [[ ${bad} == 0 ]] && return 0
+  echo "pre-commit: refused. Staged shell is not shfmt -i 2 clean. Run shfmt -w -i 2 on it and stage again." >&2
+  return 1
+}
+
 landing_check || exit 1
 warn_partial_stage
 cfg=$(hook_config) || exit 1
 markdown_staged "$(sed -n 's/^pin=//p' <<<"${cfg}")" "$(sed -n 's/^exclude=//p' <<<"${cfg}")" || exit 1
+shell_staged "$(sed -n 's/^shexclude=//p' <<<"${cfg}")" || exit 1
 while IFS= read -r c; do
   [[ -n ${c} ]] || continue
   (cd "${top}" && bash -c "${c}") || { echo "pre-commit: refused. Product check failed: ${c}" >&2; exit 1; }

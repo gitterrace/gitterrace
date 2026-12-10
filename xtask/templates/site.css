@@ -1,9 +1,6 @@
 /* The landing page's own rules, after the kit's frame in assets/site.css. Everything here is
    an x- class inside the landing's main (contract/frame.md); the bar, the footer, the type, the
    docs and the tokens are the kit's. Only the kit's token names are used. */
-/* The landing takes the page's width, as the hero's stair needs it; the frame's other pages keep
-   the kit's column. */
-[data-kind=landing] .frame{max-width:calc(1200px + 2*var(--space-6))}
 /* The landing page. The pitch is broken over a step: line one stands on an ink tread, the
    riser drops, line two stands on the accent slab, which ends at the column's edge. That is the
    mark at headline size. The riser's place comes from line two's own width, and the hand-off
