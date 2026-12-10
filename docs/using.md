@@ -162,10 +162,12 @@ the whole basket to a script as one payload.
 ## Mark files as viewed
 
 Each file of a commit, compare or working tree diff has a **Viewed** box, and
-a line above the diff counts the marked files. The marks live in this
-browser's localStorage, per page address, and never leave the machine. A file
-marked viewed whose diff changed since (a live refresh of the working tree, say)
-is unchecked and shows a **Changed since viewed** badge until you mark it again.
+a line above the diff counts the marked files. On the Working tree page the
+marks live in the cache folder, as [Checkpoints](#checkpoint-storage) describes.
+On a commit or compare page they live in this browser's localStorage, per page
+address, and never leave the machine. A file marked viewed whose diff changed
+since (a live refresh of the working tree, say) is unchecked and shows a
+**Changed since viewed** badge until you mark it again.
 
 ## File rail
 
