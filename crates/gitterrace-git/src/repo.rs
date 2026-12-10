@@ -428,7 +428,9 @@ impl Repo {
         } else {
             repo.rev_parse_single(rev).map_err(|_| not_found())?.detach()
         };
-        let id = repo.find_object(id).map_err(|_| not_found())?;
+        // A resolved id whose object cannot be read is a broken store, not a missing revision:
+        // say so, with gix's reason, so an I/O fault is never reported as a wrong name.
+        let id = repo.try_find_object(id).map_err(git)?.ok_or_else(not_found)?;
         let commit = id.peel_to_commit().map_err(|_| not_found())?;
         // A ref base and its ancestors are public by construction; a raw id may name a stash
         // or a dangling commit, so its final commit must be reachable from a public root.
