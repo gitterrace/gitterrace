@@ -35,6 +35,8 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
+      # A release-gate candidate: the stale remote tag of a RETAG must not reach CONV-CHANGELOG.
+      - run: bash scripts/release/candidate-run.sh
       # A pull request is judged by the base branch's lint.toml: its [run] steps run code and its
       # scopes decide what the lints read, so the branch under review may not set them.
       - if: github.event_name == 'pull_request'
@@ -263,6 +265,8 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
+      # A release-gate candidate: the stale remote tag of a RETAG must not reach CONV-CHANGELOG.
+      - run: bash scripts/release/candidate-run.sh
       - uses: ./.github/actions/disk-room
       - uses: ./.github/actions/rust-toolchain
         with:

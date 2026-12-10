@@ -75,10 +75,11 @@ changelog() {
   echo "release-gate: committed the regenerated $version section"
 }
 
-# Hosted CI for commit $1: a temporary branch, ci.yml full, wait, delete the branch. Prints
+# Hosted CI for commit $1 of tag $2 (the branch name tells the CI which tag the candidate is,
+# see candidate-run.sh): a temporary branch, ci.yml full, wait, delete the branch. Prints
 # the run's URL. TEST_RELEASE_CI replaces the workflow run (the fixture has no CI host).
 ci() {
-  local sha=$1 branch="release-gate/${1:0:12}" id="" url rc=0
+  local sha=$1 branch="release-gate/$2-${1:0:12}" id="" url rc=0
   git push -q origin "$sha:refs/heads/$branch" || {
     echo "release-gate: cannot push $branch" >&2
     return 1
@@ -134,7 +135,7 @@ gate() {
       ;;
     @ci)
       echo "release-gate: hosted CI for $sha"
-      run=$(ci "$sha") || {
+      run=$(ci "$sha" "$tag") || {
         echo "release-gate: FAIL: hosted CI for $sha" >&2
         fails=$((fails + 1))
       }
@@ -227,6 +228,11 @@ self_test() {
     fail "a pass did not push main and the tag"
   [ -n "$(git -C "$tmp/far.git" for-each-ref refs/heads/release-gate)" ] &&
     fail "a passing CI run left its temporary branch"
+  # The branch names the candidate tag, so a RETAG's CI can tag it before the lints.
+  bash "$root/scripts/release/candidate-run.sh" --self-test >/dev/null ||
+    fail "candidate-run.sh self-test"
+  # shellcheck disable=SC2016 # the literal call text, not an expansion
+  grep -q 'ci "$sha" "$tag"' "$root/scripts/release/gate-run.sh" || fail "ci gets no tag"
   red "an existing tag without RETAG" pass bash "$0" --in "$tmp/r" 1.0.0
   git -C "$tmp/r" tag -d v1.0.0 >/dev/null
   red "a remote tag without RETAG" pass bash "$0" --in "$tmp/r" 1.0.0
