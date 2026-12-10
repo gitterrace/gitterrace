@@ -26,7 +26,7 @@ All notable changes are listed here. The format follows
 
 <!-- END GENERATED: unreleased -->
 
-## [0.2.4] - 2026-12-08
+## [0.2.4] - 2026-12-09
 
 ### Added
 
@@ -94,7 +94,7 @@ All notable changes are listed here. The format follows
   keeps its file name now counts as a rename, as in git log -M, instead of a
   delete plus an add; the cache rebuilds once on upgrade.
 
-## [0.2.3] - 2026-12-01
+## [0.2.3] - 2026-12-08
 
 ### Added
 

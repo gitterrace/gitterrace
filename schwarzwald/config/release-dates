@@ -1,0 +1,8 @@
+# Release dates corrected after the tag, one per line: `X.Y.Z YYYY-MM-DD`, then why.
+# tools/release-date.sh --date prints the day here instead of the one it derives, so the
+# changelog lint stays strict: a section is dated by its tag or by a line in this file, never by
+# hand. --epoch ignores it, so a published binary keeps the SOURCE_DATE_EPOCH it was built with.
+# The tags v0.2.3 and v0.2.4 are lightweight and carry the day their release commit was
+# prepared. These are the days they were published. They are not retagged.
+0.2.3 2026-12-08 published 2026-12-08 04:00 UTC on GitHub; the bump was committed on 2026-12-01
+0.2.4 2026-12-09 tagged and pushed 2026-12-09 22:43 +01:00; the bump was committed on 2026-12-08
