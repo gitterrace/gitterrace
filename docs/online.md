@@ -48,9 +48,9 @@ announced by a `rel="alternate"` link in the page and a `Link` header. `/llms.tx
 summarizes the project with the version and links each page's Markdown file, and
 `/llms-full.txt` holds every document as one text. The landing page carries one
 `SoftwareApplication` JSON-LD block, the sitemap dates each page by the last
-commit to its source, and `robots.txt` keeps search and user-fetch bots out of
-no page. All of it is generated from the docs registry and the workspace
-version, and `site-check.py agents` fails when one drifts.
+commit to its source, and `robots.txt` allows every bot on every page. All of
+it is generated from the docs registry and the workspace version, and
+`site-check.py agents` fails when one drifts.
 
 ## Serve in public mode
 
