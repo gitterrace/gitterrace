@@ -171,7 +171,7 @@ export function checks(env) {
         && (!at.above || at.above === id)
         ? r.ok(`${where}: opening at #${id} pins its header at the top`)
         : r.fail(`${where}: opening at #${id} shows ${at.above} on top, file ${at.top},`
-          + ` header ${at.hdr}`);
+          + ` header ${at.hdr}; ${await drift(g, id)}`);
     }
     await g.close();
 
@@ -224,4 +224,27 @@ export function checks(env) {
     }
   }
   return { hugeDiff };
+}
+
+/** On a misplaced jump, what moved above the target: each line chunk above it whose drawn height
+ * differs from its reserved one (rows x line height), and the files above still to load.
+ * @param {any} g the page @param {string} id the target file */
+async function drift(g, id) {
+  return g.evaluate((x) => {
+    const t = document.getElementById(x);
+    const off = [];
+    let loading = 0;
+    for (const s of document.querySelectorAll('section.file')) {
+      if (s === t) break;
+      if (s.querySelector('[data-load-diff]')) loading += 1;
+      for (const c of s.querySelectorAll('.diff .ch')) {
+        const lh = parseFloat(getComputedStyle(c).lineHeight);
+        const want = Math.round(lh * Number(getComputedStyle(c).getPropertyValue('--rows') || 100));
+        const got = Math.round(c.getBoundingClientRect().height);
+        if (want !== got) off.push(`${s.id}:${got - want}`);
+      }
+    }
+    return `scrollY ${Math.round(scrollY)}, unloaded above ${loading},`
+      + ` chunks off reserve ${off.length}: ${off.slice(0, 8).join(' ')}`;
+  }, id);
 }
