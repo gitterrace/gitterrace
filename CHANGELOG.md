@@ -23,6 +23,10 @@ All notable changes are listed here. The format follows
 - release: let a retag's hosted CI see the candidate tag
 - release: keep a release run's RETAG out of the gate self-test
 - web: add a lazy script only after the deferred scripts have run
+- Answer browser-linux-run.sh --help before the lock and docker
+- release: date a release by the day it is tagged, not the day its bump was
+  committed
+- web: make the file rail's "more files" a control that adds the rest
 
 <!-- END GENERATED: unreleased -->
 
