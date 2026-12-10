@@ -25,7 +25,8 @@ In scope:
   origin plus hashed theme snippets, inline styles only for mermaid, and no
   style attribute in its own markup. A page from another site or local port
   reaching gitterrace is in scope.
-- **Public mode.** `--public` is the only way to serve beyond loopback. Its
+- **Public mode.** `--public` (or `server.is_public`) is the only way to serve
+  beyond loopback. Its
   promises are in [running it online](docs/online.md). Any read beyond them, any
   other method, or an answer to a Host outside `server.hosts` is in scope.
 - **Adding and removing a repository.** `POST` and `DELETE /_repos` answer only
@@ -34,7 +35,8 @@ In scope:
   top folder. The token is in a `0600` file in a `0700` folder (on Windows,
   protected by your profile folder's permissions). Before sending a path,
   `git terrace` checks the listener: `GET /_repos?nonce=N` must answer the
-  SHA-256 of the token and the nonce, so the token never leaves the server. A
+  value derived from the token and the nonce with SHA-256 under a key made for
+  that purpose, so the token never leaves the server. A
   listener that cannot answer is never sent a path.
   Reaching these endpoints from a page, another user or a public server is in
   scope.
