@@ -54,7 +54,7 @@ export function checks(env) {
   // following the scheme (dark bar and light text in dark, light bar and dark text in light),
   // Docs (the link, or its menu where the bar folds), search and the source link (the kit's bar
   // has no theme button: the picker is in the footer, site-theme's) inside it and in the viewport,
-  // no sideways scroll, and main centered on a page without a
+  // no sideways scroll, and main starting at the bar's left edge on a page without a
   // rail beside it. A script error fails.
   async function siteBar() {
     const { server, url } = await serve();
@@ -104,18 +104,18 @@ export function checks(env) {
                   docs: inside('a[href="/docs/"]') || inside('.docsmenu>summary'),
                   gh: inside('.gh'), find: inside('.find input'),
                   scroll: document.documentElement.scrollWidth - innerWidth,
-                  // A page with no rail beside main (the landing, a page under 1000 px) holds
-                  // main in the middle: equal room left and right, within a pixel.
-                  offCenter: (() => {
+                  // A page with no rail beside main starts its text at the bar's left edge, the
+                  // brand's (the kit frame's one left edge): main's left is the bar's content
+                  // left, within a pixel.
+                  offEdge: (() => {
                     const main = document.querySelector('.frame>main');
                     const side = [...document.querySelectorAll('.frame>.docnav, .frame>.rail')]
                       .some((e) => e.getClientRects().length > 0);
                     if (!main || side) return 0;
-                    const q = main.getBoundingClientRect();
-                    // The room is the body's box: innerWidth counts a classic scrollbar, and
-                    // clientWidth drops a reserved gutter only on a page that scrolls.
-                    const body = document.body.getBoundingClientRect();
-                    return Math.round(Math.abs((q.left - body.left) - (body.right - q.right)));
+                    const bar = top.querySelector('.bar');
+                    const pad = parseFloat(getComputedStyle(bar).paddingLeft);
+                    const edge = bar.getBoundingClientRect().left + pad;
+                    return Math.round(Math.abs(main.getBoundingClientRect().left - edge));
                   })(),
                   // The space between each pair of shown items after the brand (or the folded
                   // menu): one value, so
@@ -146,7 +146,7 @@ export function checks(env) {
                 }
                 if (!m.docs || !m.gh || !m.find) why.push(`links in view: ${JSON.stringify(m)}`);
                 if (m.scroll > 0) why.push(`page scrolls sideways by ${m.scroll} px`);
-                if (m.offCenter > 1) why.push(`main is ${m.offCenter} px off center`);
+                if (m.offEdge > 1) why.push(`main starts ${m.offEdge} px off the bar's left edge`);
                 if (new Set(m.gaps).size > 1) why.push(`uneven gaps between bar items ${m.gaps}`);
               }
               if (why.length) bad.push(`${path}: ${why.join(', ')}`);
