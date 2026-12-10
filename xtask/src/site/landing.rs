@@ -102,7 +102,7 @@ struct Landing<'a> {
     why: &'a str,
     demo: &'a str,
     demo_note: &'a str,
-    /// The first install command, which Copy copies.
+    /// The first install command.
     cmd: &'a str,
     addr: &'a str,
     reel: Vec<(&'a str, &'a str, &'a str)>,
@@ -293,7 +293,7 @@ mod tests {
         assert_eq!(opening(copy), "Lead one.\nStill lead.");
         assert_eq!(opening("\n"), "");
         let s = md("```toml\na = 1\n```\n", &Links::new("R")).expect("md");
-        assert!(s.contains("<pre>") && s.contains("class=\"s-"), "{s}");
+        assert!(s.contains("<pre>") && s.contains("class=\"hl-"), "{s}");
     }
 
     /// Every shot the page shows is in `SHOTS`, so its files are checked and it has alt text.

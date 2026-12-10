@@ -159,6 +159,7 @@ mod tests {
             license: "MIT",
             version: "1.2.3",
             version_href: "changelog/",
+            line: "One line.",
         }
     }
 

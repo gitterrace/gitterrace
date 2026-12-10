@@ -24,6 +24,7 @@ mod frame;
 mod guards;
 mod landing;
 pub mod legal;
+mod search;
 mod shots;
 mod twins;
 
@@ -36,6 +37,10 @@ const FONTS: [(&str, &str); 3] = [
     ("bricolage-grotesque", "bricolage-grotesque-latin-wght-normal.woff2"),
     ("jetbrains-mono", "jetbrains-mono-latin-wght-normal.woff2"),
 ];
+/// The kit's site part, which `assets/site.css` bundles in the order the frame links it.
+const KIT_FONTS_CSS: &str = include_str!("../../vendor/schwarzwald/kit/fonts/fonts.css");
+const KIT_TOKENS_CSS: &str = include_str!("../../vendor/schwarzwald/kit/site/tokens/kandel.css");
+const KIT_FRAME_CSS: &str = include_str!("../../vendor/schwarzwald/kit/site/frame.css");
 /// Where `generate` writes the website, relative to the repo root.
 pub const SITE_DIR: &str = "target/site";
 
@@ -50,17 +55,13 @@ pub fn at(rel: &str) -> String {
     format!("{SITE_DIR}/{rel}")
 }
 const BRAND: [&str; 5] = ["logo-light", "logo-dark", "mark-light", "mark-dark", "mark"];
-const TOKENS: &str = "crates/gitterrace-web/static/tokens.css";
-/// The app's syntax colours, which the site's code blocks share.
-const SYNTAX_CSS: &str = "crates/gitterrace-web/static/syntax.css";
 /// The two mailboxes of the site: the legal pages name `SUPPORT_EMAIL` for contact and rights
 /// requests, and `SECURITY_EMAIL` for vulnerability reports, which is also `security.txt`'s
 /// first Contact. The legal sources are Markdown, so a test holds their addresses to these.
-#[cfg(test)]
 pub(crate) const SUPPORT_EMAIL: &str = "support@gitterrace.dev";
 pub(crate) const SECURITY_EMAIL: &str = "security@gitterrace.dev";
 
-/// The site's own rules, after the app's tokens in `site.css`.
+/// The site's own rules after the kit's frame in `site.css`: the landing's `x-` classes only.
 const PAGE_CSS: &str = include_str!("../templates/site.css");
 
 /// Whether `out` is a file of the built site rather than a tracked file.
@@ -94,11 +95,11 @@ pub fn render(root: &Path, ws: &Workspace) -> Result<Vec<Out>> {
     };
     let pkg = ws.packages.get("gitterrace").context("package gitterrace")?;
     let mut outs = Vec::new();
-    outs.push(Out::file(at("assets/site.css"), css(&read(TOKENS)?, &read(SYNTAX_CSS)?)?));
+    outs.push(Out::file(at("assets/site.css"), css()));
     for (dir, file) in FONTS {
         let path = format!("vendor/schwarzwald/kit/fonts/{dir}/{file}");
         let bytes = std::fs::read(root.join(&path)).with_context(|| format!("reading {path}"))?;
-        outs.push(Out::bytes(at(&format!("assets/fonts/{dir}.woff2")), bytes));
+        outs.push(Out::bytes(at(&format!("assets/fonts/{dir}/{file}")), bytes));
         outs.push(Out::file(
             at(&format!("assets/fonts/{dir}-OFL.txt")),
             read(&format!("vendor/schwarzwald/kit/fonts/{dir}/OFL.txt"))?,
@@ -131,6 +132,7 @@ pub fn render(root: &Path, ws: &Workspace) -> Result<Vec<Out>> {
         license: &pkg.license,
         version: &pkg.version,
         version_href: &version_href,
+        line: &pkg.description,
     };
     let pitch = pitch(&pkg.description)?;
     let h = landing::body(ws, &pitch, &docs::Links::new(repo), &read)?;
@@ -138,15 +140,12 @@ pub fn render(root: &Path, ws: &Workspace) -> Result<Vec<Out>> {
         "<script type=\"application/ld+json\">{}</script>\n",
         agents::json_ld(pkg, &ws.targets)
     );
-    let script = vec![landing_script()];
     outs.push(Out::file(
         at("index.html"),
-        page(
-            &site,
-            &Body { desc: &pitch, inner: &h, head: &ld, scripts: script, ..Body::default() },
-        ),
+        page(&site, &Body { desc: &pitch, inner: &h, head: &ld, ..Body::default() }),
     ));
     let (pages, paths, twins) = docs::pages(root, &site)?;
+    outs.extend(search::outs(&site, &pages, &twins)?);
     outs.extend(pages);
     outs.extend(twins.iter().map(twins::Twin::out));
     outs.extend(host_files(&site, &twins, &crate::security_expires::expires(&log)?));
@@ -244,72 +243,8 @@ fn versioned(body: &str, sums: &std::collections::BTreeMap<String, String>) -> S
 /// The 404 page's text: where the reader likely meant to go.
 const NOT_FOUND: &str = include_str!("../templates/not_found.html");
 
-/// In the head, before first paint: a theme the visitor picked earlier (the app's own key, so
-/// both remember one choice), else none and the system decides. No flash of the wrong scheme.
-const THEME_INIT_JS: &str = "(function(){try{var t=localStorage.getItem('gitterrace-theme');\n\
-if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}})()";
-
-/// The theme button cycles system, light and dark, as the app's does, and stores the choice.
-/// Its label names the scheme now and the next one a press picks.
-/// A `<picture>` picks its source by media query alone, so each dark source's query follows
-/// the choice: the system's, or always, or never.
-const THEME_TOGGLE_JS: &str = "(function(){var r=document.documentElement,\n\
-b=document.getElementById('theme'),o=['system','light','dark'];if(!b)return;\n\
-function c(){return r.dataset.theme||'system'}\n\
-function l(){var s='Theme: '+c()+', click for '+o[(o.indexOf(c())+1)%3];\n\
-b.setAttribute('aria-label',s);b.title=s;\n\
-var q={system:'(prefers-color-scheme: dark)',light:'not all',dark:'all'}[c()];\n\
-document.querySelectorAll('picture source').forEach(function(s){s.media=q})}l();\n\
-b.addEventListener('click',function(){var n=o[(o.indexOf(c())+1)%3];\n\
-if(n==='system')delete r.dataset.theme;else r.dataset.theme=n;\n\
-try{if(n==='system')localStorage.removeItem('gitterrace-theme');else \n\
-localStorage.setItem('gitterrace-theme',n)}catch(e){}l()})})()";
-
-/// The bar's Docs menu on a docs page: Escape closes it and puts focus back on its button, a
-/// click outside or on a link closes it. It opens and closes without it, as native details.
-/// "On this page" gets the same from the outline script.
-pub(crate) const MENU_JS: &str = "document.querySelectorAll('details.docsmenu')\n\
-.forEach(function(d){var s=d.querySelector('summary');d.addEventListener('keydown',function(e){\n\
-if(e.key==='Escape'&&d.open){e.preventDefault();d.open=false;s.focus()}});\n\
-d.addEventListener('click',function(e){if(e.target.closest('a'))d.open=false});\n\
-document.addEventListener('click',function(e){if(d.open&&!d.contains(e.target))d.open=false})})";
-
-/// Every inline script on the page, so the CSP lists exactly these by hash.
-const SCRIPTS: [&str; 3] = [THEME_INIT_JS, THEME_TOGGLE_JS, MENU_JS];
-
-/// The body of the outline's inline script on a docs page with a rail: the app's own script.
-/// Every docs page carries this copy, so it is held to the page's length.
-pub(crate) fn outline_script() -> String {
-    code_lines(gitterrace_web::OUTLINE_JS)
-}
-
-/// The landing page's script (Copy on the install command, the buttons and the current mark of
-/// the window), from `templates/landing.js`. The page works without it.
-fn landing_script() -> String {
-    code_lines(include_str!("../templates/landing.js"))
-}
-
-/// A script file as an inline script body: without its whole-line comments, which stay in the
-/// file, and from a fresh line so its first line fits the page's line width.
-fn code_lines(js: &str) -> String {
-    let code: String =
-        js.split_inclusive('\n').filter(|l| !l.trim_start().starts_with("//")).collect();
-    format!("\n{code}")
-}
-
-/// The CSP source for [`SCRIPTS`]: the sha256 of each, so exactly those run and any other,
-/// inline or loaded, fails loudly in the browser instead of quietly shipping.
-fn script_hashes() -> String {
-    SCRIPTS
-        .iter()
-        .map(|s| (*s).to_owned())
-        .chain([outline_script(), landing_script()])
-        .map(|s| csp_hash(&s))
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
 /// The sha256 CSP source of an inline script body.
+#[cfg(test)]
 fn csp_hash(body: &str) -> String {
     use base64::Engine as _;
     use sha2::Digest as _;
@@ -318,16 +253,15 @@ fn csp_hash(body: &str) -> String {
 }
 
 /// The files the static host reads beside the page: response headers, the 404 page, the
-/// crawler files and the security contact. The CSP is tight because the page is static: the
-/// only scripts allowed are [`SCRIPTS`], by their hashes.
+/// crawler files and the security contact. The CSP is the kit's `csp.txt`: the only scripts
+/// allowed are the kit's two, by their hashes.
 fn host_files(site: &Site, twins: &[twins::Twin], expires: &str) -> Vec<Out> {
     let (home, repo, name) = (site.home, site.repo, site.name);
     let headers = format!(
         "\
 # Generated by `cargo xtask generate` (xtask/src/site.rs). Do not edit.
 /*
-  Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'self'; font-src \
-  'self'; script-src {script}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: {csp}
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
@@ -343,7 +277,7 @@ fn host_files(site: &Site, twins: &[twins::Twin], expires: &str) -> Vec<Out> {
   ! Cache-Control
   Cache-Control: no-cache
 ",
-        script = script_hashes()
+        csp = frame::CSP.trim()
     ) + &twins::header_blocks(twins);
     let not_found = page(
         site,
@@ -396,53 +330,17 @@ fn pitch(desc: &str) -> Result<String> {
     Ok(desc.to_owned())
 }
 
-/// The app's syntax colours from `syntax.css` for the site's `pre` blocks: the rules after its
-/// `/* syntax` comment, scoped to `pre`, with each `--md-*` alias resolved to the token it names
-/// so the site needs no markdown variables. Light and dark come with the tokens.
-fn syntax_css(markdown: &str) -> Result<String> {
-    const SCOPE: &str = ":is(.markdown-body,.code,.diff) ";
-    let vars = markdown
-        .lines()
-        .find(|l| l.starts_with(SCOPE.trim_end()) && l.contains("--md-k1:"))
-        .context("syntax.css: no --md-* aliases")?;
-    let aliases: Vec<(&str, &str)> = vars
-        .split(['{', ';'])
-        .filter_map(|d| d.split_once(':'))
-        .filter(|(k, _)| k.starts_with("--md-"))
-        .collect();
-    let at = markdown.find("/* syntax").context("syntax.css: no syntax block")?;
-    let mut out = String::from("/* syntax: generated from the app's syntax.css */\n");
-    for line in markdown[at..].lines().skip(1) {
-        if !line.contains("[class~=s-") {
-            break;
-        }
-        let mut rule = line.replace(SCOPE, "pre ");
-        for (k, v) in &aliases {
-            rule = rule.replace(&format!("var({k})"), v);
-        }
-        if rule.contains("--md-") {
-            anyhow::bail!("syntax.css: unresolved alias in {rule}");
-        }
-        out.push_str(&rule);
-        out.push('\n');
-    }
-    Ok(out)
-}
-
-/// The generated block of the app's tokens, with the font paths pointed at `assets/fonts/`,
-/// then the site's rules and the app's syntax colours.
-fn css(tokens: &str, markdown: &str) -> Result<String> {
-    let begin = tokens.find("/* BEGIN generated").context("tokens.css begin marker")?;
-    let end = tokens.find("/* END generated").context("tokens.css end marker")?;
-    let tail = tokens[end..].find("/* roles").context("tokens.css roles marker")?;
-    let generated = &tokens[begin..end];
-    let roles = &tokens[end + tail..];
-    let body = format!("{generated}{roles}").replace("/static/fonts/", "/assets/fonts/");
-    let all = format!("{body}\n{PAGE_CSS}{}", syntax_css(markdown)?);
-    Ok(format!(
-        "/* Generated by `cargo xtask generate` from the app's tokens.css. Do not edit. */\n{}",
+/// The one stylesheet every page loads, so a page stays one request: the kit's faces (their
+/// files under `/assets/fonts/`, so each gets its `?v=`), the default theme's tokens and the
+/// frame, in the order the frame links them, then the landing's own `x-` rules.
+fn css() -> String {
+    let fonts = KIT_FONTS_CSS.replace("url('", "url('/assets/fonts/");
+    let all = format!("{fonts}\n{KIT_TOKENS_CSS}\n{KIT_FRAME_CSS}\n{PAGE_CSS}");
+    format!(
+        "/* Generated by `cargo xtask generate` from the kit's site part and \
+         xtask/templates/site.css. Do not edit. */\n{}",
         gitterrace_web::minify_css(&all)
-    ))
+    )
 }
 
 #[cfg(test)]

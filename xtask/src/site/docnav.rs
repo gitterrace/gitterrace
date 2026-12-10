@@ -1,11 +1,10 @@
 //! The docs navigation from `templates/docnav.html`: the list of every docs page beside the
-//! text, the same list folded into the bar's Docs menu on a narrow screen, the page's outline
-//! folded into an "On this page" menu above the text, and the previous and next links at the
-//! end of a page. One order, the docs index's, for all of them.
+//! text, the same groups in the bar's menu on a narrow screen, the page's outline as the "On
+//! this page" rail and the menu above the text, and the previous and next links at the end of
+//! a page. One order, the docs index's, for all of them.
 
 use askama::Template;
 
-use crate::site::bar::DOCS_ICON;
 use crate::site::frame::pack;
 
 /// One docs page in the list. `current` is the attribute that marks the page shown, fixed
@@ -17,14 +16,14 @@ struct Item<'a> {
     current: &'static str,
     /// The group heading shown above this page, set only on the first page of its group.
     group: &'a str,
+    /// Whether the group holds the page shown, which marks its heading `h3.on`.
+    on: bool,
 }
 
 #[derive(Template)]
 #[template(path = "docnav.html")]
 struct Nav<'a> {
     part: &'a str,
-    /// The Docs icon on the menu's summary, as the bar's Docs link draws it.
-    docs_icon: &'a str,
     docs: Vec<Item<'a>>,
     heads: &'a [(String, String)],
     /// (site path, title), empty for none.
@@ -38,10 +37,12 @@ struct Nav<'a> {
 pub(super) struct DocNav {
     /// The list beside the text on a wide screen.
     pub list: String,
-    /// The bar's Docs menu, the list on a narrow screen, in place of the bar's Docs link.
+    /// The docs list's groups for the bar's menu, which shows them on a narrow screen.
     pub menu: String,
-    /// The "On this page" menu above the text on a narrow screen, empty without an outline.
+    /// The "On this page" menu above the text on a narrow screen.
     pub menus: String,
+    /// The "On this page" rail beside the text.
+    pub rail: String,
     /// Previous and next under the text.
     pub pager: String,
 }
@@ -51,6 +52,7 @@ pub(super) fn nav(
     here: &str,
     heads: &[(String, String)],
 ) -> DocNav {
+    let here_group = order.iter().find(|(p, ..)| p == here).map(|(.., g)| g.as_str());
     let docs: Vec<Item> = order
         .iter()
         .enumerate()
@@ -59,6 +61,7 @@ pub(super) fn nav(
             href: p,
             title: t,
             current: if p == here { " aria-current=\"page\"" } else { "" },
+            on: here_group == Some(g.as_str()),
         })
         .collect();
     let at = order.iter().position(|(p, ..)| p == here);
@@ -68,7 +71,6 @@ pub(super) fn nav(
     let render = |part: &str| {
         let html = Nav {
             part,
-            docs_icon: DOCS_ICON,
             docs: docs.clone(),
             heads,
             prev: prev.unwrap_or(("", "")),
@@ -87,6 +89,7 @@ pub(super) fn nav(
         list: render("list"),
         menu: render("menu"),
         menus: render("outline"),
+        rail: render("rail"),
         pager: render("pager"),
     }
 }
@@ -109,14 +112,11 @@ mod tests {
         assert!(n.list.contains("<a href=\"/docs/b/\" aria-current=\"page\">B</a>"));
         assert!(n.pager.contains("href=\"/docs/a/\" rel=\"prev\""), "{}", n.pager);
         assert!(n.pager.contains("href=\"/docs/c/\" rel=\"next\""), "{}", n.pager);
-        assert!(n.menus.is_empty(), "{}", n.menus);
-        assert!(n.menu.starts_with("<details class=\"menu docsmenu\"><summary>"));
-        let summary = n.menu.split("</summary>").next().unwrap_or_default();
-        assert!(
-            summary.contains("<span>Docs</span>") && summary.contains("M12 6.5C10.5"),
-            "the menu draws the Docs link's icon and word: {summary}"
-        );
+        assert!(n.list.contains("<h3 class=\"on\">G</h3>"), "{}", n.list);
+        assert!(n.menu.starts_with("<h3 class=\"on\">G</h3><ol>"), "{}", n.menu);
         assert_eq!(n.menu.matches("<li>").count(), 3, "{}", n.menu);
+        // A page with no h2 still carries both outlines, empty, as the frame wants every row.
+        assert!(n.menus.contains("data-outline") && n.rail.contains("data-outline"));
     }
 
     #[test]
@@ -134,5 +134,7 @@ mod tests {
         assert!(n.menus.contains("<summary>On this page</summary>"), "{}", n.menus);
         assert!(n.menus.contains("href=\"#x\"") && !n.menus.contains("<y>"), "{}", n.menus);
         assert!(n.menus.lines().all(|l| l.chars().count() <= 100), "{}", n.menus);
+        assert!(n.rail.starts_with("<nav class=\"outline rail\" data-outline"), "{}", n.rail);
+        assert!(n.rail.contains("href=\"#x\"") && !n.rail.contains("<y>"), "{}", n.rail);
     }
 }

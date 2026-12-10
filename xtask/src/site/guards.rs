@@ -334,7 +334,7 @@ fn requests(html: &str) -> usize {
 /// is not in the bar and is left out to keep a page inside its byte budget.
 fn unpreloaded_faces(pages: &BTreeMap<String, String>) -> Vec<String> {
     const FACE: &str = "bricolage-grotesque";
-    let want = format!("rel=\"preload\" href=\"/assets/fonts/{FACE}.woff2");
+    let want = format!("rel=\"preload\" href=\"/assets/fonts/{FACE}/");
     pages
         .iter()
         .filter(|(_, html)| !html.contains(&want))
@@ -369,7 +369,7 @@ fn raw_drawings(pages: &BTreeMap<String, String>) -> Vec<String> {
     let mut bad = Vec::new();
     for (path, html) in pages {
         for lang in DRAWN {
-            if html.contains(&format!("class=\"language-{lang}\"")) {
+            if html.contains(&format!("data-lang=\"{lang}\"")) {
                 bad.push(format!("{path}: a {lang} block shows as source; draw it at build"));
             }
         }

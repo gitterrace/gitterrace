@@ -294,7 +294,8 @@ fn chrome_problems(pages: &[(String, String)]) -> Vec<String> {
     let ws = crate::facts::load(&root).expect("facts");
     let pkg = &ws.packages["gitterrace"];
     // Pages are fitted to the width as a whole, so the bar is compared as a page shows it.
-    let shared = crate::site::fit::fit(&bar::bar(&pkg.name, &pkg.repository, &ws.demo, "", false));
+    let bar = bar::bar(&pkg.name, &pkg.repository, &ws.demo, "", false);
+    let shared = bare_bar(&crate::site::fit::fit(&bar));
     let log = std::fs::read_to_string(root.join("CHANGELOG.md")).expect("changelog");
     let version_href = changelog::version_href(&log, &pkg.version);
     let site = frame::Site {
@@ -305,6 +306,7 @@ fn chrome_problems(pages: &[(String, String)]) -> Vec<String> {
         license: &pkg.license,
         version: &pkg.version,
         version_href: &version_href,
+        line: &pkg.description,
     };
     let shared_footer = frame::footer(&site, None);
     let mut bad = Vec::new();
@@ -327,21 +329,24 @@ fn chrome_problems(pages: &[(String, String)]) -> Vec<String> {
         if own != head {
             bad.push(format!("{path}: the footer is not the shared one"));
         }
-        // A docs page's bar carries its Docs menu, which is the docs list and so differs by
-        // page, and marks its Docs link current; the rest of the bar is the shared one.
-        let html = html.replacen("href=\"/docs/\" aria-current=\"page\">", "href=\"/docs/\">", 1);
-        let html = html.find("<details class=\"menu docsmenu\"").map_or_else(
-            || html.clone(),
-            |at| {
-                let end = html[at..].find("</details>\n").map_or(at, |e| at + e + 11);
-                format!("{}{}", &html[..at], &html[end..])
-            },
-        );
-        if !html.contains(&shared) {
+        if !bare_bar(html).contains(&shared) {
             bad.push(format!("{path}: the shared bar is missing or changed"));
         }
     }
     bad
+}
+
+/// `html` without the bar's menu, which on a docs page holds the docs list and so differs by
+/// page, and without the current mark on the Docs link; the rest of the bar is the shared one.
+fn bare_bar(html: &str) -> String {
+    let html = html.find("<details class=\"menu docsmenu\"").map_or_else(
+        || html.to_owned(),
+        |at| {
+            let end = html[at..].find("</details>\n").map_or(at, |e| at + e + 11);
+            format!("{}{}", &html[..at], &html[end..])
+        },
+    );
+    html.replacen("href=\"/docs/\" aria-current=\"page\">", "href=\"/docs/\">", 1)
 }
 
 /// The class this guards: one page whose footer or bar drifted from the single builder.
@@ -500,7 +505,9 @@ fn a_footer_version_without_its_changelog_heading_is_reported() {
     assert!(bad[0].contains("no link to v1.0.0"), "{bad:?}");
 }
 
-/// Classes of the site's stylesheet that no built page, inline script, template or source names.
+/// Classes of the site's own rules (`templates/site.css`, the landing's `x-` classes) that no
+/// built page, template or source names. The kit's frame.css in the same file is the kit's:
+/// it styles every site on the frame, so a class this site does not use is not dead there.
 fn dead_site_classes(css: &str, code: &str) -> Vec<String> {
     gitterrace_testkit::css::dead_classes(css, code, &[], &[])
 }
@@ -523,7 +530,7 @@ fn site_code() -> String {
 
 #[test]
 fn every_site_css_class_is_emitted_somewhere() {
-    let dead = dead_site_classes(&text_of("assets/site.css"), &site_code());
+    let dead = dead_site_classes(PAGE_CSS, &site_code());
     assert!(dead.is_empty(), "classes in site.css that nothing emits: {dead:?}");
 }
 
@@ -531,7 +538,7 @@ fn every_site_css_class_is_emitted_somewhere() {
 fn a_planted_dead_site_class_is_reported() {
     // Built at run time so this file does not mention the class itself.
     let name = format!("{}-planted-dead", "zz");
-    let css = format!("{}\n.{name} {{ color: red; }}", text_of("assets/site.css"));
+    let css = format!("{PAGE_CSS}\n.{name} {{ color: red; }}");
     assert_eq!(dead_site_classes(&css, &site_code()), [name]);
 }
 

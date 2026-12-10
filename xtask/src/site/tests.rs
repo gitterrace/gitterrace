@@ -25,15 +25,14 @@ fn the_window_shows_every_view_once_with_a_link_to_it() {
 }
 
 /// The links that name the views are the window's own tabs: they sit in its bar, after the
-/// address and before the two buttons, so nothing stands between the command and the app.
+/// address, so nothing stands between the command and the app.
 #[test]
 fn the_views_are_tabs_in_the_window_bar() {
     let page = landing().replace('\n', " ");
-    let bar = page.split_once("<div class=\"strip\">").map_or("", |h| h.1);
-    let bar = bar.split_once("<div class=\"reel\"").map_or("", |h| h.0);
-    let (addr, tabs, turn) =
-        (bar.find("http://"), bar.find("class=\"marks\""), bar.find("class=\"turn\""));
-    assert!(addr.is_some() && addr < tabs && tabs < turn, "{bar}");
+    let bar = page.split_once("<div class=\"x-strip\">").map_or("", |h| h.1);
+    let bar = bar.split_once("<div class=\"x-reel\"").map_or("", |h| h.0);
+    let (addr, tabs) = (bar.find("http://"), bar.find("class=\"x-marks\""));
+    assert!(addr.is_some() && addr < tabs, "{bar}");
     assert_eq!(bar.matches(" href=\"#").count(), landing::REEL.len());
     assert!(!page.contains("<figcaption"));
 }
@@ -50,18 +49,18 @@ fn only_the_first_view_is_eager() {
     assert!(first.split('>').next().is_some_and(|t| t.contains("fetchpriority=\"high\"")));
 }
 
-/// Above the window the page names the brew command first with `git terrace` under it, a
-/// Copy button that carries that command, and where the other ways to install are.
+/// Above the window the page names the brew command first with `git terrace` under it, in a
+/// `pre` the kit's script puts Copy on, and where the other ways to install are.
 #[test]
-fn the_fold_shows_brew_and_git_terrace_with_a_copy_button() {
+fn the_fold_shows_brew_and_git_terrace_in_a_copyable_block() {
     let page = landing().replace('\n', " ");
-    let fold = page.split_once("<figure class=\"shots\"").map_or("", |h| h.0);
+    let fold = page.split_once("<figure class=\"x-shots\"").map_or("", |h| h.0);
     let plain = fold.split('<').map(|s| s.split_once('>').map_or(s, |x| x.1)).collect::<String>();
     let brew = plain.find("brew install").expect("brew in the fold");
     assert!(plain[brew..].contains("git terrace"));
-    assert!(fold.contains("data-copy=\"brew install "), "{fold}");
+    assert!(fold.contains("<pre><i>$ </i><b>brew install "), "{fold}");
     assert!(fold.contains("href=\"/docs/getting-started/#install\""));
-    assert_eq!(fold.matches("class=\"btn\"").count(), 1, "one button beside the command");
+    assert_eq!(fold.matches("class=\"x-btn\"").count(), 1, "one button beside the command");
 }
 
 /// The demo link says what the demo is, and each place a finding goes names what it receives,
@@ -70,7 +69,7 @@ fn the_fold_shows_brew_and_git_terrace_with_a_copy_button() {
 fn the_demo_note_and_the_destinations_say_what_they_are() {
     let page = landing().replace('\n', " ");
     assert!(page.contains("<span>Demo repos: "), "the demo note has no label");
-    let list = page.split_once("<ul class=\"to\">").map_or("", |h| h.1);
+    let list = page.split_once("<ul class=\"x-to\">").map_or("", |h| h.1);
     let list = list.split_once("</ul>").map_or("", |h| h.0);
     assert_eq!(list.matches("<span>").count(), list.matches("<li>").count(), "{list}");
     let ws = crate::facts::load(&crate::repo_root()).expect("facts");
@@ -78,14 +77,18 @@ fn the_demo_note_and_the_destinations_say_what_they_are() {
     assert!(page.contains(&format!(">v{version}</a>")), "footer version is not {version}");
 }
 
-/// The page carries its script inline, and the buttons that script switches on are hidden
-/// until it runs, so without it nothing on the page is a dead control.
+/// The landing runs the kit's two scripts and no script of its own, and carries no button
+/// outside the kit's theme picker, so without script nothing on the page is a dead control.
 #[test]
-fn the_landing_script_is_inline_and_its_buttons_start_hidden() {
+fn the_landing_runs_only_the_kit_scripts_and_has_no_dead_control() {
     let page = landing();
-    assert!(page.contains(&format!("<script>{}</script>", landing_script())));
-    assert!(page.replace('\n', " ").contains("class=\"turn\" hidden>"));
-    assert!(!landing_script().contains("\n//"));
+    let main = page.split_once("<main").map_or("", |m| m.1);
+    let main = main.split_once("</main>").map_or("", |m| m.0);
+    assert!(!main.contains("<button"), "{main}");
+    let run = page.matches("<script>").count();
+    assert_eq!(run, 2, "theme.js and outline.js only");
+    assert!(page.contains(&format!("<script>{}</script>", frame::THEME_JS)));
+    assert!(page.contains(&format!("<script>{}</script>", frame::OUTLINE_JS)));
 }
 
 #[test]
@@ -153,9 +156,10 @@ fn a_table_cell_carries_its_column_header_as_data_label() {
     let links = docs::Links::new("https://r");
     let html = docs::body(text, "docs/x.md", &links, &mut |_, h| docs::slug(h)).expect("body");
     assert!(html.contains("<td data-label=\"Repo\">jq</td>"), "{html}");
-    assert!(html.contains("<td data-label=\"Metric\" style=\"text-align: center\">cold</td>"));
-    assert!(html.contains("<td data-label=\"Value\" style=\"text-align: right\">1.5 s</td>"));
-    assert!(html.contains("<th>Repo</th>"), "headers stay plain");
+    // An aligned column carries no style: the frame allows none, on a body or a header cell.
+    assert!(html.contains("<td data-label=\"Metric\">cold</td>"), "{html}");
+    assert!(html.contains("<td data-label=\"Value\">1.5 s</td>"), "{html}");
+    assert!(html.contains("<th>Repo</th>") && !html.contains("style="), "{html}");
 }
 
 /// Every relative link, image and `#anchor` of the generated pages that does not resolve to a
@@ -277,7 +281,7 @@ fn every_page_has_a_skip_link_first_and_one_h1() {
     let (pages, _) = generated();
     let mut bad = Vec::new();
     for (path, html) in &pages {
-        let body = html.split_once("<body>\n").map_or("", |b| b.1);
+        let body = html.split_once("<body").and_then(|b| b.1.split_once(">\n")).map_or("", |b| b.1);
         if !body.starts_with("<a class=\"skip\" href=\"#main\">") {
             bad.push(format!("{path}: the body does not open with the skip link"));
         }
@@ -336,20 +340,17 @@ fn a_planted_sibling_line_or_link_is_reported() {
     assert!(!bad.contains("c:"), "{bad}");
 }
 
-/// The class this guards: a docs page whose rail is missing, or shown on a page too short for one.
-/// A page with three or more level 2 headings has the app's rail, every other page has none.
+/// The class this guards: a docs page whose rail is missing, or a rail on a page that is not a
+/// doc. The kit's frame gives every doc page the rail, whatever its number of h2.
 #[test]
-fn the_rail_is_on_every_docs_page_with_three_h2_and_only_there() {
+fn the_rail_is_on_every_docs_page_and_only_there() {
     let (pages, _) = generated();
     let mut bad = Vec::new();
     for (path, html) in &pages {
-        let main = html.split("<main").nth(1).unwrap_or("");
-        let main = main.split("</main>").next().unwrap_or("");
-        let h2 = main.matches("<h2").count();
         let rail = html.contains("<nav class=\"outline rail\"");
-        let want = path.starts_with("docs/") && path != "docs/index.html" && h2 >= 3;
-        if rail != want {
-            bad.push(format!("{path}: {h2} h2, rail {rail}"));
+        let want = path.starts_with("docs/") && path != "docs/index.html";
+        if rail != want || want != html.contains("<body data-kind=\"doc\">") {
+            bad.push(format!("{path}: rail {rail}"));
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
@@ -503,7 +504,8 @@ fn docs_nav_headings_order_and_pager_follow_the_index() {
             .expect("docnav");
         let mut got = Vec::new();
         for part in nav.split('<').skip(1) {
-            if let Some(h) = part.strip_prefix("h3>") {
+            let h3 = part.strip_prefix("h3>").or_else(|| part.strip_prefix("h3 class=\"on\">"));
+            if let Some(h) = h3 {
                 got.push(format!("# {h}"));
             } else if let Some(a) = part.strip_prefix("a href=\"/") {
                 got.push(a.split('"').next().unwrap_or("").to_owned());
@@ -523,17 +525,15 @@ fn docs_nav_headings_order_and_pager_follow_the_index() {
     }
 }
 
-/// The site carries the app's syntax colours, scoped to `pre`, through the tokens' variables.
+/// The one stylesheet bundles the kit's faces, tokens and frame before the site's own rules,
+/// in the frame's order, and points each face at its built file.
 #[test]
-fn site_css_carries_the_app_syntax_colours() {
-    let css = super::css(
-        "/* BEGIN generated */\n:root{}\n/* END generated */\n/* roles */\n",
-        include_str!("../../../crates/gitterrace-web/static/syntax.css"),
-    )
-    .expect("css");
-    assert!(css.contains("pre [class~=s-keyword]"), "{css}");
-    assert!(css.contains("var(--syn-keyword)"), "{css}");
-    assert!(!css.contains("--md-k"), "{css}");
+fn site_css_bundles_the_kit_frame_before_the_landing_rules() {
+    let css = super::css();
+    let at = |needle: &str| css.find(needle).unwrap_or_else(|| panic!("no {needle}"));
+    assert!(at("@font-face") < at("--space-1:") && at("--space-1:") < at(".brandcol"));
+    assert!(at(".brandcol") < at(".x-stage"), "the landing rules come last");
+    assert!(css.contains("url('/assets/fonts/bricolage-grotesque/"), "faces are built files");
 }
 
 /// The class this guards: an asset URL whose `?v=` is not the hash of the bytes served under it,

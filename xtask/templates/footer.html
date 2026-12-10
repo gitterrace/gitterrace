@@ -1,13 +1,13 @@
-{#- The footer of every page: the same links in the same order on every page, so it
-never shifts. Two labelled groups: the project on the left, read in the order a visitor
-uses it (the docs and what changed, then the source and on a docs page that page's source,
-then the license and the version), and the legal pages on the right. A page
-generated from code says "View page source", where an edit would be overwritten. -#}
-<footer>
-<nav aria-label="Project">
-<a href="/docs/">Docs</a>
-<a href="/changelog/">Changelog</a>
-<a class="repo" href="{{ repo }}">GitHub</a>
+{#- The footer of every page, the kit's (contract/frame.md): the brand column (the home link,
+the line of what gitterrace is, the license, the version, on a docs page that page's source,
+and the theme picker), then the link columns, Legal last. A page generated from code says "View
+page source", where an edit would be overwritten. -#}
+<footer><div class="foot">
+<div class="brandcol">
+<a href="/">{{ name }}</a>
+<p>{{ line }}</p>
+<a class="license" href="{{ repo }}/blob/main/LICENSE">{{ license }}</a>
+<a class="version" href="/{{ version_href }}">v{{ version }}</a>
 {%- if !edit.is_empty() %}
 {%- if generated %}
 <a class="edit" href="{{ repo }}/blob/main/{{ edit }}">View page source</a>
@@ -15,12 +15,29 @@ generated from code says "View page source", where an edit would be overwritten.
 <a class="edit" href="{{ repo }}/edit/main/{{ edit }}">Edit this page</a>
 {%- endif %}
 {%- endif %}
-<a href="{{ repo }}/blob/main/LICENSE">{{ license }} license</a>
-<a class="version" href="/{{ version_href }}">v{{ version }}</a>
-</nav>
-<nav aria-label="Legal" class="legal">
-{%- for l in legal %}
-<a href="/{{ l.0 }}">{{ l.1 }}</a>
+<details class="menu theme" hidden>
+<summary aria-label="Theme"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i>
+</span></summary>
+<div class="pop">
+{%- for t in themes %}
+<button type="button" data-pick="{{ t.0 }}" title="{{ t.1 }}"><span class="sw"></span><span
+class="vh">{{ t.1 }}</span></button>
 {%- endfor %}
+</div></details>
+</div>
+<nav class="cols" aria-label="Footer">
+<div class="col"><h2>Product</h2>
+<a href="{{ repo }}">GitHub</a>
+<a href="{{ repo }}/releases">Releases</a>
+</div>
+<div class="col"><h2>Learn</h2>
+<a href="/docs/">Docs</a>
+<a href="/changelog/">Changelog</a>
+</div>
+<div class="col legal"><h2>Legal</h2>
+{%- for l in legal %}
+<a href="{{ l.0 }}">{{ l.1 }}</a>
+{%- endfor %}
+</div>
 </nav>
-</footer>
+</div></footer>

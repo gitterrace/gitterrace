@@ -4,8 +4,9 @@ use super::*;
 use std::fmt::Write as _;
 
 const REPO: &str = "https://github.com/o/r";
-const FONTS: &str =
-    "<link rel=\"preload\" href=\"/assets/fonts/bricolage-grotesque.woff2?v=1\" as=\"font\">\n";
+const FONTS: &str = "<link rel=\"preload\" \
+    href=\"/assets/fonts/bricolage-grotesque/bricolage-grotesque-latin-wght-normal.woff2?v=1\" \
+    as=\"font\">\n";
 
 fn words(n: usize) -> String {
     (0..n).fold(String::new(), |mut s, i| {
@@ -176,7 +177,7 @@ fn guard_6_a_diagram_shown_as_source_is_red() {
             p,
             "docs/a/index.html",
             "<h2>S</h2>",
-            "<h2>S</h2><pre><code class=\"language-mermaid\">flowchart TD</code></pre>",
+            "<h2>S</h2><pre><code data-lang=\"mermaid\">flowchart TD</code></pre>",
         );
     });
     assert!(bad.contains("a mermaid block shows as source"), "{bad}");
@@ -242,7 +243,7 @@ fn guard_11_a_docs_page_without_title_first_and_a_lead_is_red() {
 fn guard_12_a_page_without_the_body_font_preload_is_red() {
     let bad = plant(|p| edit_page(p, "docs/a/index.html", FONTS, ""));
     assert!(bad.contains("docs/a/index.html: no preload of the bricolage-grotesque face"), "{bad}");
-    let one = plant(|p| edit_page(p, "404.html", "bricolage-grotesque.woff2", "other.woff2"));
+    let one = plant(|p| edit_page(p, "404.html", "bricolage-grotesque/", "other/"));
     assert!(one.contains("404.html: no preload of the bricolage-grotesque face"), "{one}");
 }
 

@@ -5,7 +5,7 @@
 //! A line breaks only where a newline means what the character it replaces or precedes means:
 //! at a space in text, at the space between two attributes, at a space inside a text attribute
 //! (`alt`, `content`, `title`, `aria-label`), before a block tag, or between table tags. `<pre>`,
-//! `<script>`, `<style>`, `<textarea>` and comments are kept as written. A run with no such
+//! `<script>`, `<style>`, `<textarea>`, an `http-equiv` meta and comments are kept as written. A run with no such
 //! place (one long URL) is left whole: it is the only kind of line allowed to stay wider.
 
 /// The widest line a page may have.
@@ -70,7 +70,11 @@ fn pieces(html: &str) -> Vec<(Kind, &str)> {
                 }
             }
             let (n, close) = name(&rest[..end]);
-            if !close && RAW.contains(&n.as_str()) {
+            // A policy meta is compared byte for byte with the kit's csp.txt: never broken.
+            if rest.starts_with("<meta http-equiv=") {
+                out.push((Kind::Raw, &rest[..end]));
+                rest = &rest[end..];
+            } else if !close && RAW.contains(&n.as_str()) {
                 let shut = format!("</{n}>");
                 let end = rest[end..].find(&shut).map_or(rest.len(), |f| end + f + shut.len());
                 out.push((Kind::Raw, &rest[..end]));
@@ -346,6 +350,7 @@ mod tests {
             format!("<pre><code>{long}\n  indented</code></pre>\n"),
             format!("<script>{long}</script>\n"),
             format!("<!-- {long} -->\n"),
+            format!("<meta http-equiv=\"Content-Security-Policy\" content=\"{long}\">\n"),
         ] {
             assert_eq!(fit(&html), html);
         }

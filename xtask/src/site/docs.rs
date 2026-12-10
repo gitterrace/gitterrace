@@ -17,7 +17,6 @@ use pulldown_cmark::{CodeBlockKind, CowStr, Event, HeadingLevel, Parser, Tag, Ta
 use crate::docs_index::{LEGAL, normalize, on_site};
 use crate::out::Out;
 use crate::site::frame::{Body, Site, page};
-use crate::site::outline_script;
 use crate::site::twins::{Twin, md_path};
 use crate::site::{at, attrs, changelog, diagram, docnav};
 
@@ -200,7 +199,7 @@ pub(super) fn body(
 
 /// `events` with each fenced `mermaid` block drawn as an inline SVG, numbered in page order so
 /// two diagrams on one page keep their ids apart, and each other fence in a language the app
-/// highlights coloured with its `s-*` classes. A block the site cannot draw is an error.
+/// highlights coloured with the kit's `hl-*` classes. A block the site cannot draw is an error.
 pub(super) fn fences<'a>(events: Vec<Event<'a>>, from: &str) -> Result<Vec<Event<'a>>> {
     let mut out = Vec::with_capacity(events.len());
     let mut src: Option<(String, String)> = None;
@@ -208,7 +207,7 @@ pub(super) fn fences<'a>(events: Vec<Event<'a>>, from: &str) -> Result<Vec<Event
     for ev in events {
         match (&mut src, ev) {
             (None, Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(lang))))
-                if !lang.is_empty() && lang.as_ref() != "text" =>
+                if !lang.is_empty() =>
             {
                 src = Some((lang.to_string(), String::new()));
             }
@@ -231,26 +230,54 @@ pub(super) fn fences<'a>(events: Vec<Event<'a>>, from: &str) -> Result<Vec<Event
     Ok(out)
 }
 
+/// The app highlighter's classes the kit's frame colours, as the kit's `hl-*` names. Every
+/// other class (punctuation, operators) is painted in the text colour, so its span goes.
+const HL: [(&str, &str); 8] = [
+    ("s-keyword", "hl-keyword"),
+    ("s-string", "hl-string"),
+    ("s-constant", "hl-constant"),
+    ("s-numeric", "hl-constant"),
+    ("s-entity", "hl-entity"),
+    ("s-tag", "hl-tag"),
+    ("s-parameter", "hl-param"),
+    ("s-comment", "hl-comment"),
+];
+
 /// `code` as a `<pre>` block, highlighted when the app knows `lang` and escaped plain otherwise.
+/// The language rides as `data-lang`, not a class the frame does not list, so guard 6 can still
+/// see a drawing shown as source.
 pub(super) fn code_block(code: &str, lang: &str) -> String {
     const MOST: usize = 64 * 1024;
     let lang = lang.split_whitespace().next().unwrap_or("");
-    let body = gitterrace_web::highlight_block(code, lang, MOST)
-        .map_or_else(|| esc(code), |b| bare_punctuation(&b));
-    format!("<pre><code class=\"language-{}\">{body}</code></pre>\n", esc(lang))
+    let body =
+        gitterrace_web::highlight_block(code, lang, MOST).map_or_else(|| esc(code), |b| kit_hl(&b));
+    if lang.is_empty() {
+        return format!("<pre><code>{body}</code></pre>\n");
+    }
+    format!("<pre><code data-lang=\"{}\">{body}</code></pre>\n", esc(lang))
 }
 
-/// `html` without its `s-punctuation` spans. The site paints punctuation in the text colour
-/// already, so the span only costs bytes. The highlighter's spans are flat, never nested.
-fn bare_punctuation(html: &str) -> String {
-    const OPEN: &str = "<span class=\"s-punctuation\">";
+/// The highlighter's flat `<span class="s-...">` runs as the kit's `hl-*` spans, and the span of
+/// a class the kit does not colour unwrapped to its text. The highlighter never nests spans.
+fn kit_hl(html: &str) -> String {
+    const OPEN: &str = "<span class=\"";
     let mut out = String::with_capacity(html.len());
     let mut rest = html;
     while let Some(at) = rest.find(OPEN) {
         out.push_str(&rest[..at]);
-        let inner = &rest[at + OPEN.len()..];
-        let Some(end) = inner.find("</span>") else { break };
-        out.push_str(&inner[..end]);
+        let after = &rest[at + OPEN.len()..];
+        let (class, inner) = after.split_once("\">").unwrap_or((after, ""));
+        let Some(end) = inner.find("</span>") else {
+            out.push_str(&rest[at..]);
+            rest = "";
+            break;
+        };
+        match HL.iter().find(|(s, _)| *s == class) {
+            Some((_, hl)) => {
+                let _ = write!(out, "<span class=\"{hl}\">{}</span>", &inner[..end]);
+            }
+            None => out.push_str(&inner[..end]),
+        }
         rest = &inner[end + "</span>".len()..];
     }
     out.push_str(rest);
@@ -337,28 +364,6 @@ fn break_line(line: &str, width: usize) -> String {
     out
 }
 
-/// The "On this page" rail of a document from its level 2 headings as (id, text): the app's
-/// outline, so the site and the app list headings the same way. Empty below three headings.
-pub(super) fn outline(h2s: &[(String, String)]) -> String {
-    let items: Vec<(&str, &str)> = h2s.iter().map(|(i, t)| (i.as_str(), t.as_str())).collect();
-    // The app writes the rail on one line; the site's pages are held to the line width and
-    // length. Breaking between tags adds no whitespace, so the tags are packed into lines as
-    // full as the width allows.
-    let mut out = String::new();
-    let mut line = 0;
-    for piece in gitterrace_web::outline_rail(&items).split_inclusive(['>']) {
-        let n = piece.chars().count();
-        if line > 0 && line + n > 100 {
-            out.push('\n');
-            line = 0;
-        }
-        out.push_str(piece);
-        line += n;
-    }
-    // The filter field's attributes go on two lines; whitespace between attributes is free.
-    out.trim_end().replace("\" aria-label=\"Filter", "\"\naria-label=\"Filter")
-}
-
 /// The docs index page, `templates/docs_index.html`.
 #[derive(Template)]
 #[template(path = "docs_index.html")]
@@ -440,10 +445,7 @@ pub(super) fn pages(root: &Path, site: &Site) -> Result<(Vec<Out>, Vec<String>, 
             }
             id
         })?;
-        let rail = outline(&h2s);
-        let (heads, scripts) =
-            if rail.is_empty() { (Vec::new(), Vec::new()) } else { (h2s, vec![outline_script()]) };
-        let nav = docnav::nav(&order, &path, &heads);
+        let nav = docnav::nav(&order, &path, &h2s);
         let html = page(
             site,
             &Body {
@@ -455,10 +457,9 @@ pub(super) fn pages(root: &Path, site: &Site) -> Result<(Vec<Out>, Vec<String>, 
                 docs_menu: &nav.menu,
                 menus: &nav.menus,
                 pager: &nav.pager,
-                rail: &rail,
+                rail: &nav.rail,
                 edit: Some((rel, text.starts_with(GENERATED))),
                 md: &md_path(&path),
-                scripts,
                 ..Body::default()
             },
         );
@@ -553,13 +554,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn punctuation_spans_unwrap_and_other_spans_stay() {
-        let h = "<span class=\"s-tag\">id</span><span class=\"s-punctuation\">=</span>x";
-        assert_eq!(bare_punctuation(h), "<span class=\"s-tag\">id</span>=x");
+    fn highlight_spans_take_the_kit_names_and_uncoloured_ones_unwrap() {
+        let h = "<span class=\"s-tag\">id</span><span class=\"s-punctuation\">=</span>\
+                 <span class=\"s-parameter\">-v</span>x";
+        let want = "<span class=\"hl-tag\">id</span>=<span class=\"hl-param\">-v</span>x";
+        assert_eq!(kit_hl(h), want);
     }
 
-    /// Fences in a language the app highlights come out with its `s-*` spans and a language class;
-    /// `text` and unknown fences stay plain and escaped.
+    /// Fences in a language the app highlights come out with the kit's `hl-*` spans and no
+    /// language class; `text` and unknown fences stay plain and escaped.
     #[test]
     fn known_fences_are_highlighted_and_text_stays_plain() {
         let links = Links::new("https://r");
@@ -569,11 +572,13 @@ mod tests {
         let html = body(text, "docs/x.md", &links, &mut |_, h| slug(h)).expect("body");
         let blocks: Vec<&str> = html.split("<pre>").skip(1).collect();
         assert_eq!(blocks.len(), 3, "{html}");
-        assert!(blocks[0].starts_with("<code class=\"language-toml\">"), "{html}");
-        assert!(blocks[0].contains("class=\"s-"), "{html}");
-        assert!(blocks[1].starts_with("<code class=\"language-bash\">"), "{html}");
-        assert!(blocks[1].contains("class=\"s-"), "{html}");
-        assert!(!blocks[2].contains("s-"), "{html}");
+        assert!(blocks[0].starts_with("<code data-lang=\"toml\">"), "{html}");
+        assert!(blocks[1].starts_with("<code data-lang=\"bash\">"), "{html}");
+        assert!(blocks[2].starts_with("<code data-lang=\"text\">"), "{html}");
+        assert!(blocks[0].contains("class=\"hl-"), "{html}");
+        assert!(blocks[1].contains("class=\"hl-"), "{html}");
+        assert!(!html.contains("class=\"s-"), "{html}");
+        assert!(!blocks[2].contains("hl-"), "{html}");
         assert!(blocks[2].contains("&lt;b&gt;"), "{html}");
         assert!(!html.contains("style="), "{html}");
     }

@@ -1,236 +1,9 @@
-/* The site's own rules, after the app's tokens. One frame for every page: the docs list,
-   the text column and the "On this page" rail share one grid, so the text never moves
-   between pages. Below 1100 px the grid is one column and both lists fold into menus. */
-*{box-sizing:border-box}
-html{scrollbar-gutter:stable}
-/* An anchor lands below the sticky bar, not under it. */
-[id]{scroll-margin-top:72px}
-body{margin:0;background:var(--bg);color:var(--fg);
-font:var(--text-md)/var(--leading) var(--sans)}
-a{color:var(--accent-ink);text-underline-offset:2px}
-:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
-main:focus{outline:none}
-.skip{position:absolute;left:var(--space-2);top:-100px;padding:var(--space-2) var(--space-3);
-background:var(--bg);border:var(--border);border-radius:var(--radius);z-index:50}
-.skip:focus{top:var(--space-2)}
-
-/* Type: one scale. Titles are serif at every level, labels are mono caps. */
-h1,h2,h3{font-family:var(--serif);font-weight:var(--weight-semibold);
-line-height:var(--leading-tight);letter-spacing:-.01em;overflow-wrap:break-word}
-h1{font-size:clamp(2rem,3.2vw,2.5rem);margin:0 0 var(--space-4);text-wrap:balance}
-h2{font-size:var(--text-xl);margin:var(--space-16) 0 var(--space-3)}
-h3{font-size:var(--text-lg);margin:var(--space-8) 0 var(--space-2)}
-p,ul,ol,pre,table{margin:0 0 var(--space-4)}
-.lead{font-size:var(--text-lg);color:var(--muted);margin:0 0 var(--space-8)}
-.label,.kicker,.outline h2,.docnav h2,.groups h2{display:flex;align-items:center;
-gap:var(--space-3);margin:0 0 var(--space-2);
-font:var(--weight-regular) var(--text-2xs)/1.4 var(--mono);text-transform:uppercase;
-letter-spacing:.12em;color:var(--muted)}
-.outline h2::after,.docnav h2::after{content:"";flex:1;
-border-top:var(--border)}
-.kicker{margin-bottom:var(--space-3)}
-
-/* The bar: follows the chosen scheme, as the app's header, with the same hairline under it
-   on every page. It stays on top while the page scrolls. */
-.top{position:sticky;top:0;z-index:30;background:var(--header);border-bottom:var(--border)}
-.bar{max-width:var(--page-max);margin:0 auto;height:56px;padding:0 var(--page-pad);
-display:flex;align-items:center;gap:var(--space-5)}
-/* Links are an icon and a word, muted, as quiet as the app header's controls; the current
-   section is in the text color over an accent edge, as the docs list marks its page. */
-.top a{color:var(--muted);font-size:14.5px;font-weight:500;text-decoration:none}
-.top a:hover{color:var(--fg)}
-.top a[aria-current]{color:var(--fg);text-decoration:underline 2px var(--accent);
-text-underline-offset:6px}
-/* Every bar item is as wide as its ink, so the bar's one gap is the space the eye sees
-   between any two items. The Docs menu that stands in for the Docs link on a narrow docs
-   page draws the same icon and word and no chevron, so nothing moves between pages. */
-.top a[href$="/docs/"]{line-height:1}
-.top .brand{display:flex;align-items:center;gap:var(--space-2);margin-right:auto;
-min-height:44px}
-.top .brand .logo{width:24px;height:24px;display:block;flex:none}
-.top .logo .i{fill:var(--fg)}.top .logo .a{fill:var(--accent)}
-.wordmark{height:15px;width:auto;display:block;overflow:visible}
-.wordmark .w-git{fill:var(--wm-git)}.wordmark .w-terrace{fill:var(--wm-terrace)}
-.top .docs,.top .live,.top .gh,.top .docsmenu>summary{display:inline-flex;align-items:center;
-gap:6px;min-height:44px}
-.top .ico{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;
-stroke-linejoin:round;flex:none}
-.gh svg{fill:currentColor;flex:none}
-.gh:hover,.gh:focus-visible{color:var(--fg)}
-/* The theme button, as in the app's header: the icon alone, its tap target 44 px. */
-.theme{position:relative;width:18px;height:32px;padding:0;display:grid;place-items:center;
-flex:none;background:none;border:0;border-radius:var(--radius);
-color:var(--muted);cursor:pointer;line-height:0}
-.theme::before{content:"";position:absolute;inset:-6px -13px}
-.theme:hover,.theme:focus-visible{color:var(--fg)}
-.theme svg{width:18px;height:18px;overflow:visible;fill:none;stroke:currentColor;
-stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:none}
-.theme svg *{vector-effect:non-scaling-stroke}
-.theme .fill{fill:currentColor;stroke:none}
-.theme .i-auto{display:block}
-:root[data-theme=light] .theme .i-auto,:root[data-theme=dark] .theme .i-auto{display:none}
-:root[data-theme=light] .theme .i-light,:root[data-theme=dark] .theme .i-dark{display:block}
-/* The words go when the bar runs out of room, all at once, and each link is its icon:
-   the gap stays the same. */
-.top{container:bar/inline-size}
-@container bar (max-width:560px){
-.top .docs span,.top .live span,.top .gh span,.top .docsmenu>summary span{display:none}
-.top .docs,.top .live,.top .gh{position:relative}
-.top .docs::before,.top .live::before,.top .gh::before{content:"";position:absolute;
-inset:0 -10px}}
-@media (max-width:359px){.top .wordmark{display:none}}
-
-/* The frame. */
-.frame{max-width:var(--page-max);margin:0 auto;padding:0 var(--page-pad);display:grid;
-grid-template-columns:168px minmax(0,1fr) 208px;gap:0 var(--space-8);align-items:start}
-.frame>main{grid-column:2;min-width:0;padding:var(--space-8) 0 0}
-.frame>.docnav{grid-column:1;grid-row:1}
-.frame>.outline.rail{grid-column:3;grid-row:1}
-.frame>footer{grid-column:2}
-.docnav,.outline.rail{position:sticky;top:calc(56px + var(--space-4));
-margin-top:var(--space-8);max-height:calc(100vh - 56px - 2*var(--space-4));overflow:auto}
-.docnav ol,.outline ol{list-style:none;margin:0;padding:0}
-.menu .pop ol{list-style:none;margin:0;padding:0}
-.docnav h3,.menu .pop h3{margin:var(--space-3) 0 var(--space-1);padding:0 var(--space-3);
-font-family:var(--sans);color:var(--muted);font-size:var(--text-xs);
-font-weight:var(--weight-semibold)}
-.docnav h3:first-of-type,.menu .pop h3:first-child{margin-top:0}
-.docnav a,.outline.rail a{display:block;padding:3px var(--space-3);
-border-left:2px solid var(--line);color:var(--muted);font-size:var(--text-sm);
-text-decoration:none;overflow-wrap:anywhere}
-.docnav a:hover,.outline a:hover{color:var(--fg)}
-.docnav a[aria-current],.outline.rail a.on{color:var(--fg);font-weight:var(--weight-semibold);
-border-left-color:var(--accent)}
-.menus,.top .docsmenu{display:none}
-/* The landing has no rails: one centered column the page's width, footer included. */
-.frame:has(.stage){display:block}
-/* A page with no rail beside it (the changelog, the legal pages, a short doc) is one centered
-   text column, as on a narrow screen. */
-.frame:not(:has(.stage,>.docnav,>.outline.rail)){display:block;
-max-width:calc(760px + 2*var(--page-pad))}
-/* Two steps, so the text column never drops below about 700 px: the docs list folds into
-   the bar's Docs menu below 1280 px, the "On this page" rail into a menu below 1000 px. */
-@media (max-width:1279px){
-.frame{grid-template-columns:minmax(0,1fr) 208px}
-.frame>main,.frame>footer{grid-column:1}
-.frame>.outline.rail{grid-column:2}
-.frame>.docnav{display:none}
-.frame:not(:has(.stage,>.outline.rail)){display:block;max-width:calc(760px + 2*var(--page-pad))}
-.top .docsmenu{display:block}
-.top .docsmenu+a{display:none}}
-@media (max-width:999px){
-.frame{display:block;max-width:calc(760px + 2*var(--page-pad))}
-.frame>.outline.rail{display:none}
-.menus{display:flex;margin:0 0 var(--space-4) calc(-1*var(--space-2))}
-.frame>main{padding-top:var(--space-4)}}
-
-/* The folded lists on a narrow screen: native details, so they open without script. Text
-   controls, no box: the bar's Docs reads as the bar's other links, "On this page" as the
-   rail's label. Each is 44 px tall to tap; the list opens over the page, nothing moves. */
-.menu{position:relative}
-.menu>summary{display:inline-flex;align-items:center;min-height:44px;padding:0 var(--space-2);
-border-radius:var(--radius);color:var(--muted);cursor:pointer;list-style:none;
-font:var(--weight-regular) var(--text-2xs)/1 var(--mono);text-transform:uppercase;
-letter-spacing:.12em}
-.menu>summary::-webkit-details-marker{display:none}
-.menu>summary::after{content:"";width:5px;height:5px;margin-left:var(--space-2);
-border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
-.menu[open]>summary::after{transform:translateY(1px) rotate(-135deg)}
-.menu>summary:hover,.menu[open]>summary{color:var(--fg)}
-.top .docsmenu{position:static}
-.top .docsmenu>summary{margin:0;padding:0;font:500 14.5px/1 var(--sans);
-text-transform:none;letter-spacing:0}
-.top .docsmenu>summary::after{display:none}
-.bar{position:relative}
-.top .docsmenu .pop{left:auto;right:var(--page-pad);top:calc(100% - var(--space-1));
-width:min(320px,calc(100% - 2*var(--page-pad)))}
-/* "On this page" opens against its row, the text column. A width in vw would count a classic
-   scrollbar, so both lists are sized by the box they hang from. A closed details lays its
-   content out in a contained box of no width, where that share is nothing and the list
-   would scroll sideways unseen: closed, the list has no box at all. */
-.menus{position:relative}
-.menus>.menu{position:static}
-.menu:not([open])>.pop{display:none}
-.top .docsmenu .pop a{font-size:var(--text-sm);font-weight:var(--weight-regular)}
-.menu .pop{position:absolute;left:0;top:calc(100% + var(--space-1));z-index:20;
-width:min(320px,100%);max-height:60vh;overflow:auto;
-padding:var(--space-2);background:var(--raised);border:var(--border);
-border-radius:var(--radius);box-shadow:var(--shadow-2);font-size:var(--text-sm)}
-.menu .pop a{display:block;padding:6px var(--space-3);border-radius:var(--radius);
-color:var(--fg);text-decoration:none;overflow-wrap:anywhere}
-.menu .pop a[aria-current]{font-weight:var(--weight-semibold)}
-.menu .pop a:hover,.menu .pop a[aria-current]{
-background:var(--hover)}
-
-/* Text. */
-pre,code{font-family:var(--mono);font-size:var(--text-sm)}
-pre{background:var(--soft);border:var(--border);border-radius:var(--radius);
-padding:var(--space-3) var(--space-4);overflow-x:auto;max-width:100%;white-space:pre}
-:not(pre)>code{background:var(--soft);padding:1px var(--space-1);border-radius:var(--radius);
-overflow-wrap:anywhere}
-main table{display:block;width:max-content;max-width:100%;overflow-x:auto;
-border-collapse:collapse;font-size:var(--text-sm)}
-main th,main td{padding:6px var(--space-3);vertical-align:top}
-main th{border-bottom:1px solid var(--line-strong)}
-main th{font-weight:var(--weight-semibold);text-align:left}
-main tr:nth-child(2n){background:var(--soft)}
-main td code,main th code{overflow-wrap:normal;white-space:nowrap}
-/* Columns size to their content: a yes/no or send/action column sits tight, and a prose
-   column takes the rest and wraps. */
-main img,main svg{max-width:100%;height:auto}
-/* On a narrow screen a table reads as a list: each row a block, its first cell (the flag,
-   key or route) on a line of its own and the rest under it, each led by its column name
-   (data-label, set by the generator) because the header row is left out. */
-@media (max-width:640px){
-main table{display:block;width:auto;border:0}
-main thead{display:none}
-main tbody,main tr,main td{display:block}
-main tr+tr{margin-top:var(--space-4)}
-main tr:nth-child(2n){background:none}
-main td{border:0;padding:0 0 2px;overflow-x:auto}
-main td:first-child{font-weight:var(--weight-semibold)}
-main td:not(:first-child){color:var(--muted);font-size:var(--text-xs)}
-main td:empty{display:none}
-main td:not(:first-child)::before{content:attr(data-label) ": ";color:var(--fg);
-font-weight:var(--weight-semibold)}}
-.diagram{margin:0 0 var(--space-4);overflow-x:auto}
-.diagram svg{display:block;font:var(--text-xs) var(--mono)}
-.diagram rect{fill:var(--soft);stroke:var(--line-strong)}
-.diagram text{fill:var(--fg)}
-.diagram path{fill:none;stroke:var(--muted);stroke-width:1.2}
-.diagram .tip{fill:var(--muted);stroke:none}
-
-/* The docs index: a group label, then each document as its title and one muted line.
-   Space, not rules, sets entries apart: a wide gap between groups, a narrow one inside. */
-.groups section+section{margin-top:var(--space-8)}
-.groups h2{margin-bottom:var(--space-3)}
-.groups ul{list-style:none;margin:0;padding:0}
-.groups li{line-height:var(--leading-tight)}
-.groups li+li{margin-top:var(--space-5)}
-.groups li a{font-weight:var(--weight-semibold)}
-.groups li span{display:block;margin-top:var(--space-1);color:var(--muted);
-font-size:var(--text-sm);line-height:1.45}
-/* On a wide screen the label takes a narrow column of its own, level with the first title. */
-@media (min-width:641px){
-.groups section{display:grid;grid-template-columns:136px minmax(0,1fr);gap:0 var(--space-6)}
-.groups h2{margin:0;align-self:start;line-height:calc(var(--text-md)*1.25)}
-.groups section+section{margin-top:calc(var(--space-8) + var(--space-2))}}
-
-/* Previous and next at the end of a docs page: a bordered block each, not a text link. A
-   small mono label above the page title, the title in the text color, left and right.
-   Stacked on a narrow screen. */
-.pager{display:flex;justify-content:space-between;gap:var(--space-4);
-margin-top:var(--space-16)}
-.pager a{display:flex;flex-direction:column;gap:var(--space-1);flex:0 1 48%;
-padding:var(--space-3) var(--space-4);border:var(--border);border-radius:var(--radius);
-color:var(--fg);text-decoration:none;font-weight:var(--weight-semibold)}
-.pager a:hover{border-color:var(--line-strong);background:var(--soft)}
-.pager a span{font:var(--weight-regular) var(--text-2xs)/1.4 var(--mono);
-text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
-.pager .next{margin-left:auto;text-align:right}
-@media (max-width:640px){.pager{flex-direction:column}.pager a{flex:none}
-.pager .next{margin-left:0}}
-
+/* The landing page's own rules, after the kit's frame in assets/site.css. Everything here is
+   an x- class inside the landing's main (contract/frame.md); the bar, the footer, the type, the
+   docs and the tokens are the kit's. Only the kit's token names are used. */
+/* The landing takes the page's width, as the hero's stair needs it; the frame's other pages keep
+   the kit's column. */
+[data-kind=landing] .frame{max-width:calc(1200px + 2*var(--space-6))}
 /* The landing page. The pitch is broken over a step: line one stands on an ink tread, the
    riser drops, line two stands on the accent slab, which ends at the column's edge. That is the
    mark at headline size. The riser's place comes from line two's own width, and the hand-off
@@ -238,192 +11,162 @@ text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
    4 px space grid, and the headline is the kit's display step. */
 /* The negative margins that set the headline's ink on the column's edges must never scroll the
    page sideways. */
-:is(html,body):has(.stage){overflow-x:clip}
-.stage{--slab:var(--space-3);--in:calc(var(--space-6) + var(--space-1));
+:is(html,body):has(.x-stage){overflow-x:clip}
+.x-stage{--slab:var(--space-3);--in:calc(var(--space-6) + var(--space-1));
 --gut:calc(var(--space-8) + var(--space-4));
 display:grid;grid-template-columns:minmax(0,1fr) auto}
-.stage>*{grid-column:1/-1}
-.step,.levels{display:grid;grid-template-columns:subgrid}
-.stage h1{display:contents;font-size:var(--text-display);line-height:var(--leading-display);
-letter-spacing:var(--tracking-display)}
-.stage h1 span{display:block;white-space:nowrap}
+.x-stage>*{grid-column:1/-1}
+.x-step,.x-levels{display:grid;grid-template-columns:subgrid}
+.x-stage h1{display:contents;font-size:var(--text-display);line-height:var(--leading-display);
+letter-spacing:-.02em}
+.x-stage h1 span{display:block;white-space:nowrap}
 /* The two negative margins pull the R's stem and the full stop onto the column's edges. */
-.l1{grid-area:1/1/2/-1;margin-left:-.055em;padding-bottom:.17em}
-.step::before{content:"";grid-area:2/1;border-top:2px solid var(--fg)}
-.l2{grid-area:2/2;position:relative;margin-right:-.02em;
+.x-l1{grid-area:1/1/2/-1;margin-left:-.055em;padding-bottom:.17em}
+.x-step::before{content:"";grid-area:2/1;border-top:2px solid var(--fg)}
+.x-l2{grid-area:2/2;position:relative;margin-right:-.02em;
 padding:.15em 0 .17em var(--in);border-left:2px solid var(--fg)}
-.l2::after{content:"";position:absolute;left:-2px;top:100%;
+.x-l2::after{content:"";position:absolute;left:-2px;top:100%;
 width:calc(100% + 2px);height:var(--slab);
 background:var(--accent)}
-.pitch{grid-area:2/1;padding:var(--space-5) var(--gut) 0 0;font-size:var(--text-lg)}
-.pitch p{margin:0;text-wrap:balance}
+.x-pitch{grid-area:2/1;padding:var(--space-5) var(--gut) 0 0;font-size:var(--text-lg)}
+.x-pitch p{margin:0;text-wrap:balance}
 /* The demo button and the install box share row three and one top edge: the button and what
    the demo shows stand under the claim, the command under the slab. */
-.go{grid-area:3/1;align-self:start;display:flex;flex-direction:column;align-items:flex-start;
+.x-go{grid-area:3/1;align-self:start;display:flex;flex-direction:column;align-items:flex-start;
 gap:var(--space-2);margin:calc(var(--slab) + var(--space-6)) 0 0}
-.btn{display:inline-block;padding:var(--space-3) var(--space-5);border-radius:var(--radius);
-background:var(--accent);color:var(--on-accent);font-size:var(--text-md);
-font-weight:var(--weight-semibold);line-height:var(--leading-tight);text-decoration:none;
-transition:background var(--dur-fast) var(--ease)}
-.btn:hover{background:var(--accent-hover)}
-.btn:active{background:var(--accent-press)}
-.go span{padding-left:1px;
-font:var(--weight-regular) var(--text-sm)/var(--leading-tight) var(--mono);
+.x-btn{display:inline-block;padding:var(--space-3) var(--space-5);border-radius:var(--radius);
+background:var(--accent);color:var(--bg);font-size:var(--text-md);
+font-weight:600;line-height:var(--leading-tight);text-decoration:none;
+transition:background 120ms cubic-bezier(.2,.7,.2,1)}
+.x-btn:hover{background:color-mix(in oklab,var(--accent),var(--fg) 14%)}
+.x-btn:active{background:color-mix(in oklab,var(--accent),var(--fg) 26%)}
+.x-go span{padding-left:1px;
+font:400 var(--text-sm)/var(--leading-tight) var(--mono);
 color:var(--muted)}
 /* Install: a terminal on the page, dark in both themes. It hangs under the slab, as wide as the
    slab, its prompt in line with the headline above it. */
-.inst{grid-area:3/2;align-self:start;display:grid;grid-template-columns:minmax(0,1fr) auto;
+.x-inst{grid-area:3/2;align-self:start;display:grid;grid-template-columns:minmax(0,1fr) auto;
 gap:0 var(--space-3);margin-top:calc(var(--slab) + var(--space-6));
 padding:var(--space-3) var(--space-3) var(--space-3) calc(var(--in) + 1px);color-scheme:dark;
-background:var(--header);color:var(--fg);border:1px solid var(--line-strong);
+background:var(--bg);color:var(--fg);border:1px solid var(--muted);
 border-radius:var(--radius)}
-.inst pre{margin:0;padding:0;border:0;background:none;line-height:var(--space-6);
+.x-inst pre{margin:0;padding:0;border:0;background:none;line-height:var(--space-6);
 font-variant-ligatures:none}
-.inst i{font-style:normal;color:var(--accent);user-select:none}
-.inst em{font-style:normal;color:var(--muted)}
-.inst b{font-weight:var(--weight-regular);user-select:all}
-.side{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end}
-.side a{font-size:var(--text-sm);line-height:var(--space-6);color:var(--muted);
+.x-inst i{font-style:normal;color:var(--accent);user-select:none}
+.x-inst em{font-style:normal;color:var(--muted)}
+.x-inst b{font-weight:400;user-select:all}
+.x-side{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end}
+.x-side a{font-size:var(--text-sm);line-height:var(--space-6);color:var(--muted);
 white-space:nowrap}
-.side a:hover{color:var(--accent)}
-/* Controls: the app's label type, a hairline box, the accent on hover. */
-.marks a,.turn button,.copy{font:var(--weight-semibold) var(--text-2xs)/var(--leading-tight)
-var(--mono);letter-spacing:var(--tracking-label);text-transform:uppercase}
-.turn button,.copy{height:var(--control-h-sm);padding:0 var(--space-2);
-border:1px solid var(--line-strong);border-radius:var(--radius);background:none;
-color:var(--fg);cursor:pointer;
-transition:border-color var(--dur-fast) var(--ease),color var(--dur-fast) var(--ease)}
-.turn button:hover,.copy:hover{border-color:var(--accent);color:var(--accent)}
-.turn button:active,.copy:active{background:var(--accent-soft)}
-.copy{min-width:calc(var(--space-16) + var(--space-5))}
-.copy[data-state=copied]{border-color:var(--add);color:var(--add)}
-.copy[data-state=selected]{border-color:var(--warn);color:var(--warn)}
-/* The app, in a window whose bar holds its address, the views as tabs and the two buttons.
+.x-side a:hover{color:var(--accent)}
+/* The tabs: the app's label type. */
+.x-marks a{font:600 var(--text-2xs)/var(--leading-tight) var(--mono);letter-spacing:.12em;
+text-transform:uppercase}
+/* The app, in a window whose bar holds its address and the views as tabs.
    The views sit in one row that snaps, so it turns by touch, by the arrow keys once it has
    focus and by its tabs, with no script. */
-.win{border:1px solid var(--line-strong);border-radius:var(--radius);overflow:hidden;
+.x-win{border:1px solid var(--muted);border-radius:var(--radius);overflow:hidden;
 background:var(--bg)}
-.strip{display:flex;align-items:center;gap:0 var(--space-6);
-min-height:var(--row-h);padding:0 var(--space-1) 0 var(--space-3);
-background:var(--header);border-bottom:var(--border);
-font:var(--weight-regular) var(--text-xs)/var(--leading-tight) var(--mono);color:var(--muted)}
-.shots{margin:var(--space-8) 0 0}
+.x-strip{display:flex;align-items:center;gap:0 var(--space-6);
+min-height:40px;padding:0 var(--space-1) 0 var(--space-3);
+background:var(--bg);border-bottom:var(--border);
+font:400 var(--text-xs)/var(--leading-tight) var(--mono);color:var(--muted)}
+.x-shots{margin:var(--space-8) 0 0}
 /* A tab stands on the bar's lower edge, as the app's own tabs do, so its mark covers the
    hairline there. */
-.marks{align-self:stretch;display:flex;gap:var(--space-5);margin:0 auto -1px 0}
-.marks a{display:flex;align-items:center;border:solid transparent;border-width:2px 0;
+.x-marks{align-self:stretch;display:flex;gap:var(--space-5);margin:0 auto -1px 0}
+.x-marks a{display:flex;align-items:center;border:solid transparent;border-width:2px 0;
 color:var(--muted);text-decoration:none}
-.marks a:hover{color:var(--fg)}
-.marks a:focus-visible{outline-offset:-2px}
-.marks a[aria-current]{color:var(--fg);border-bottom-color:var(--accent)}
-/* Hidden until the page's script switches the two buttons on: display would undo that. */
-.turn:not([hidden]){display:flex;gap:var(--space-1)}
-.reel{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;
+.x-marks a:hover{color:var(--fg)}
+.x-marks a:focus-visible{outline-offset:-2px}
+.x-marks a[aria-current]{color:var(--fg);border-bottom-color:var(--accent)}
+.x-reel{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;
 overscroll-behavior-x:contain;scrollbar-width:none}
-.reel:focus-visible{outline-offset:-2px}
-.reel>div{flex:none;width:100%;scroll-snap-align:start}
+.x-reel:focus-visible{outline-offset:-2px}
+.x-reel>div{flex:none;width:100%;scroll-snap-align:start}
 /* A view is a crop of its shot without the app's own bars, so the window's bar is the only
    one and each view shows one thing. */
-.reel img,.crop img{display:block;width:100%;height:auto}
+.x-reel img,.x-crop img{display:block;width:100%;height:auto}
 /* A crop shows one part of a shot at a readable size. --x, --y, --w and --h are in units of
    1/1440 of the shot's width. */
-.crop{display:block;overflow:hidden;aspect-ratio:var(--w)/var(--h)}
-.crop img{max-width:none;width:calc(144000%/var(--w));
+.x-crop{display:block;overflow:hidden;aspect-ratio:var(--w)/var(--h)}
+.x-crop img{max-width:none;width:calc(144000%/var(--w));
 margin:calc(var(--y)*-100%/var(--w)) 0 0 calc(var(--x)*-100%/var(--w))}
 /* The four views share a frame, so the window keeps its height: the key numbers and chart, the
    blame rows, the changed files with the diff, the file list. */
-.crop{--x:64}
-.reel .crop{--w:1304;--h:548}
-.c-insights{--y:312}
-.c-blame{--y:270}
-.c-commit{--y:326}
-.c-overview{--y:230}
+.x-crop{--x:64}
+.x-reel .x-crop{--w:1304;--h:548}
+.x-c-insights{--y:312}
+.x-c-blame{--y:270}
+.x-c-commit{--y:326}
+.x-c-overview{--y:230}
 /* The hand-off shows the Send to window whole. */
-.c-send{--x:430;--y:288;--w:580;--h:353}
+.x-c-send{--x:430;--y:288;--w:580;--h:353}
 /* The second level, in ink only: the claim stands on the upper tread and the window that
    proves it one riser down, at the headline's riser. The places a finding goes are a ruled
    list at the foot of the claim, so both sides end on one line. */
-.levels{margin-top:calc(var(--space-8) + var(--space-4))}
-.lv,.lv2{border-top:2px solid var(--fg);padding-top:var(--space-5)}
-.lv{display:flex;flex-direction:column;padding-right:var(--gut)}
-.lv2{position:relative;contain:inline-size;margin-top:var(--space-8)}
-.lv2::before{content:"";position:absolute;left:0;bottom:100%;height:var(--space-8);
+.x-levels{margin-top:calc(var(--space-8) + var(--space-4))}
+.x-lv,.x-lv2{border-top:2px solid var(--fg);padding-top:var(--space-5)}
+.x-lv{display:flex;flex-direction:column;padding-right:var(--gut)}
+.x-lv2{position:relative;contain:inline-size;margin-top:var(--space-8)}
+.x-lv2::before{content:"";position:absolute;left:0;bottom:100%;height:var(--space-8);
 border-left:2px solid var(--fg)}
-.lv h2{margin:0 0 var(--space-2);text-wrap:balance}
-.lv>p:not(.label){margin:0 0 var(--space-5);color:var(--muted)}
-.to{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--space-6);
+.x-lv h2{margin:0 0 var(--space-2);text-wrap:balance}
+.x-lv>p:not(.x-label){margin:0 0 var(--space-5);color:var(--muted)}
+.x-to{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--space-6);
 margin:auto 0 0;padding:0;list-style:none;font-size:var(--text-base)}
-.to li{border-top:var(--border)}
-.to a{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);
-min-height:var(--row-h);color:var(--fg);text-decoration:none;
-transition:color var(--dur-fast) var(--ease)}
-.to a:hover{color:var(--accent-ink)}
+.x-to li{border-top:var(--border)}
+.x-to a{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);
+min-height:40px;color:var(--fg);text-decoration:none;
+transition:color 120ms cubic-bezier(.2,.7,.2,1)}
+.x-to a:hover{color:var(--accent-ink)}
 /* What a destination takes, in the app's mono: the format the finding arrives in. */
-.to span{font:var(--weight-regular) var(--text-2xs)/var(--leading-tight) var(--mono);
-letter-spacing:var(--tracking-label);text-transform:uppercase;color:var(--muted)}
+.x-to span{font:400 var(--text-2xs)/var(--leading-tight) var(--mono);
+letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 /* The promises: four short ones in a row, two by two on a tablet, one column on a phone. */
-.facts{margin-top:var(--space-8);padding-top:var(--space-5);
+.x-facts{margin-top:var(--space-8);padding-top:var(--space-5);
 border-top:var(--border)}
-/* The promises close the page, so the footer follows them closer than it follows a doc, and
-   ends closer under its own line. */
-.frame:has(.stage)>footer{margin-top:var(--space-8);padding-bottom:var(--space-8)}
-.facts ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+.x-facts ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
 gap:var(--space-4) var(--space-8);margin:0;padding:0;list-style:none;
 font-size:var(--text-base);color:var(--muted)}
-.facts strong{display:block;color:var(--fg)}
+.x-facts strong{display:block;color:var(--fg)}
 /* Under 1024 px the stair keeps its shape and everything else stacks under it. */
 @media (max-width:1023px){
-.pitch{grid-area:3/1/4/-1;padding:calc(var(--slab) + var(--space-6)) 0 0}
-.go{grid-area:4/1/5/-1;flex-direction:row;flex-wrap:wrap;align-items:center;
+.x-pitch{grid-area:3/1/4/-1;padding:calc(var(--slab) + var(--space-6)) 0 0}
+.x-go{grid-area:4/1/5/-1;flex-direction:row;flex-wrap:wrap;align-items:center;
 gap:var(--space-3) var(--space-4);margin-top:var(--space-6)}
-.inst{grid-area:5/1/6/-1;max-width:34rem;margin-top:var(--space-6);
+.x-inst{grid-area:5/1/6/-1;max-width:34rem;margin-top:var(--space-6);
 padding-left:var(--space-4)}
-.levels{display:block}
-.lv{padding-right:0}
-.lv2{max-width:34rem;margin-top:var(--space-5);padding:0;border:0}
-.lv2::before{content:none}
-.facts ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.x-levels{display:block}
+.x-lv{padding-right:0}
+.x-lv2{max-width:34rem;margin-top:var(--space-5);padding:0;border:0}
+.x-lv2::before{content:none}
+.x-facts ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* A phone: a short tread over a long slab, as in the mark. Each view crops the window's left
    part, so its text and chart are as large as the phone's own. */
 @media (max-width:599px){
-.stage{--slab:var(--space-2);--in:var(--space-3)}
-.inst{grid-template-columns:minmax(0,1fr);padding:var(--space-3)}
-.inst pre{font-size:var(--text-xs);overflow-x:auto}
-.side{flex-direction:row;align-items:center;margin-top:var(--space-2);
+.x-stage{--slab:var(--space-2);--in:var(--space-3)}
+.x-inst{grid-template-columns:minmax(0,1fr);padding:var(--space-3)}
+.x-inst pre{font-size:var(--text-xs);overflow-x:auto}
+.x-side{flex-direction:row;align-items:center;margin-top:var(--space-2);
 padding-top:var(--space-2);border-top:var(--border)}
-.copy,.turn button{height:var(--row-h)}
-/* The bar is two rows: the address and the buttons, then the tabs across the window. */
-.strip{flex-wrap:wrap;justify-content:space-between;
+/* The bar is two rows: the address, then the tabs across the window. */
+.x-strip{flex-wrap:wrap;justify-content:space-between;
 padding:var(--space-1) var(--space-1) 0 var(--space-3)}
-.marks{order:1;flex-basis:100%;justify-content:space-between;gap:var(--space-2);
+.x-marks{order:1;flex-basis:100%;justify-content:space-between;gap:var(--space-2);
 margin:var(--space-1) calc(-1*var(--space-1)) -1px calc(-1*var(--space-3));min-height:0;
 padding:0 var(--space-3);border-top:var(--border)}
-.marks a{min-height:var(--row-h)}
-.reel .crop{--w:504;--h:378}
+.x-marks a{min-height:40px}
+.x-reel .x-crop{--w:504;--h:378}
 /* Ends in the empty gap before x=200, so no dot is cut by the frame. The longer selector is
-   needed to beat `.reel .crop` above. */
-.reel .c-insights{--y:496;--w:600;--h:430}
-.c-blame{--w:540;--h:405;--y:276}
-.c-commit{--y:330}
-.c-overview{--y:236}
-.to{grid-template-columns:minmax(0,1fr)}
-.to span{white-space:nowrap}
-.facts ul{grid-template-columns:minmax(0,1fr)}}
+   needed to beat `.x-reel .x-crop` above. */
+.x-reel .x-c-insights{--y:496;--w:600;--h:430}
+.x-c-blame{--w:540;--h:405;--y:276}
+.x-c-commit{--y:330}
+.x-c-overview{--y:236}
+.x-to{grid-template-columns:minmax(0,1fr)}
+.x-to span{white-space:nowrap}
+.x-facts ul{grid-template-columns:minmax(0,1fr)}}
 /* Important, because the rules above name their own transitions and would win otherwise. */
-@media (prefers-reduced-motion:reduce){.stage *{transition:none!important}
-.reel{scroll-behavior:auto}}
-figure{margin:var(--space-6) 0}
-figcaption{font-size:var(--text-xs);color:var(--muted);margin-top:var(--space-2);line-height:1.4}
-figcaption b{color:var(--fg);font-weight:var(--weight-semibold)}
-
-/* The footer: the project's links on the left, the legal pages on the right. Small type at
-   the muted ink, which holds AA on the page. Stacked on a narrow screen, legal last. */
-footer{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;
-gap:var(--space-2) var(--space-6);margin:var(--space-16) 0 0;
-padding:var(--space-4) 0 var(--space-16);border-top:var(--border);
-font-size:var(--text-sm);color:var(--muted)}
-footer nav{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-4)}
-footer a{color:var(--muted);text-decoration:none}
-footer a:hover{color:var(--fg);text-decoration:underline}
-@media (max-width:640px){footer{flex-direction:column;align-items:flex-start}}
-@media print{.top,.docnav,.outline,.menus,.pager{display:none!important}}
+@media (prefers-reduced-motion:reduce){.x-stage *{transition:none!important}
+.x-reel{scroll-behavior:auto}}

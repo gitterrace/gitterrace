@@ -1,12 +1,31 @@
-//! The frame every page of the site shares, from `templates/page.html` and
-//! `templates/footer.html`: the head, the bar, the one grid (docs list, text, "On this
-//! page") and the footer. The landing page, the docs, the changelog, the legal pages and the
-//! 404 all go through [`page`], so none can drift from the others and the text column starts
-//! at the same place on every page.
+//! The frame every page of the site shares, the kit's (`contract/frame.md` in the kit copy),
+//! from `templates/page.html` and `templates/footer.html`: the policy and the kit's theme script
+//! in the head, the bar, the frame's rows (docs list, text, "On this page", footer) and the kit's
+//! outline script. The landing page, the docs, the changelog, the legal pages and the 404 all go
+//! through [`page`], so none can drift from the others.
 
 use askama::Template;
 
-use crate::site::{MENU_JS, THEME_INIT_JS, THEME_TOGGLE_JS, bar};
+use crate::site::bar;
+
+/// The kit's head script, inlined byte for byte: the policy names its hash.
+pub(crate) const THEME_JS: &str = include_str!("../../../vendor/schwarzwald/kit/site/theme.js");
+/// The kit's body script (outline, menus, Copy, the theme picker, search), inlined byte for byte.
+pub(crate) const OUTLINE_JS: &str =
+    include_str!("../../../vendor/schwarzwald/kit/site/outline.js");
+/// The kit's Content-Security-Policy, the host's header as written.
+pub(crate) const CSP: &str = include_str!("../../../vendor/schwarzwald/kit/site/csp.txt");
+/// The site's default theme, on `<html data-theme>` until the visitor picks another.
+pub(crate) const THEME: &str = "kandel";
+/// The kit's four themes as (id, name), the footer picker's buttons.
+const THEMES: [(&str, &str); 4] = [
+    ("kandel", "Kandel"),
+    ("elz", "Elz"),
+    ("hochburg", "Hochburg"),
+    ("schauinsland", "Schauinsland"),
+];
+/// The body face the bar is set in, preloaded on every page (guard 12).
+pub(crate) const FACE: &str = "bricolage-grotesque/bricolage-grotesque-latin-wght-normal.woff2";
 
 /// What a page shows, the parts only it has. Every HTML value is markup the site built.
 #[derive(Default)]
@@ -24,18 +43,16 @@ pub(crate) struct Body<'a> {
     pub inner: &'a str,
     /// The docs list on the left, empty off the docs.
     pub docnav: &'a str,
-    /// The bar's Docs menu, the docs list folded for a narrow screen, empty off the docs.
+    /// The docs list's groups for the bar's menu, empty off the docs.
     pub docs_menu: &'a str,
-    /// The "On this page" menu above the text on a narrow screen, empty for none.
+    /// The "On this page" menu above the text on a narrow screen, empty off the docs.
     pub menus: &'a str,
-    /// Previous and next at the end of a docs page, empty for none.
+    /// Previous and next at the end of a docs page, empty off the docs.
     pub pager: &'a str,
-    /// The "On this page" rail, empty for none.
+    /// The "On this page" rail, empty off the docs.
     pub rail: &'a str,
     /// A docs page's source file and whether it is generated, for the footer's edit link.
     pub edit: Option<(&'a str, bool)>,
-    /// Extra inline scripts after the theme button's; each is hashed into the CSP.
-    pub scripts: Vec<String>,
     /// Keep the page out of search results (the 404).
     pub noindex: bool,
     /// The site path of the page's markdown twin, empty for none.
@@ -54,6 +71,8 @@ pub(crate) struct Site<'a> {
     pub version: &'a str,
     /// Where the footer's version links: its changelog release, or the page.
     pub version_href: &'a str,
+    /// The one line of what the product is, under its name in the footer.
+    pub line: &'a str,
 }
 
 #[derive(Template)]
@@ -67,7 +86,11 @@ struct Page<'a> {
     noindex: bool,
     md: &'a str,
     head: &'a str,
-    theme_init: &'a str,
+    theme: &'a str,
+    csp: &'a str,
+    theme_js: &'a str,
+    face: &'a str,
+    kind: &'a str,
     bar: &'a str,
     docnav: &'a str,
     menus: &'a str,
@@ -76,13 +99,16 @@ struct Page<'a> {
     pager: &'a str,
     rail: &'a str,
     footer: &'a str,
-    scripts: &'a [String],
+    outline_js: &'a str,
 }
 
 #[derive(Template)]
 #[template(path = "footer.html")]
 struct Footer<'a> {
+    name: &'a str,
+    line: &'a str,
     repo: &'a str,
+    themes: [(&'a str, &'a str); 4],
     legal: Vec<(String, &'a str)>,
     license: &'a str,
     version: &'a str,
@@ -93,12 +119,18 @@ struct Footer<'a> {
 
 /// The footer of every page: the shared links, then a docs page's source.
 pub(crate) fn footer(site: &Site, edit: Option<(&str, bool)>) -> String {
-    let legal = crate::docs_index::LEGAL
+    // The kit's Legal column: the policies in the order it names them, then Support.
+    let mut legal: Vec<(String, &str)> = ["Privacy", "Terms", "Imprint"]
         .iter()
-        .map(|(rel, label)| (crate::site::docs::legal_path(rel), *label))
+        .filter_map(|want| crate::docs_index::LEGAL.iter().find(|(_, label)| label == want))
+        .map(|(rel, label)| (format!("/{}", crate::site::docs::legal_path(rel)), *label))
         .collect();
+    legal.push((format!("mailto:{}", crate::site::SUPPORT_EMAIL), "Support"));
     let mut out = Footer {
+        name: site.name,
+        line: site.line,
         repo: site.repo,
+        themes: THEMES,
         legal,
         license: site.license,
         version: site.version,
@@ -112,6 +144,29 @@ pub(crate) fn footer(site: &Site, edit: Option<(&str, bool)>) -> String {
     out
 }
 
+/// The policy as a meta carries it: the kit's without `frame-ancestors`, which a meta ignores.
+pub(crate) fn meta_policy() -> String {
+    CSP.trim()
+        .split("; ")
+        .filter(|d| !d.starts_with("frame-ancestors"))
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+/// The frame's page kind of `body`: the home page is the landing, a page with the docs list a
+/// doc, one of groups a list, and every other page (changelog, legal, 404) plain.
+fn kind(body: &Body) -> &'static str {
+    if body.path.is_empty() {
+        "landing"
+    } else if !body.docnav.is_empty() {
+        "doc"
+    } else if body.inner.contains("<div class=\"groups\">") {
+        "list"
+    } else {
+        "plain"
+    }
+}
+
 /// A whole page in the shared frame.
 pub(crate) fn page(site: &Site, body: &Body) -> String {
     let title = if body.title.is_empty() {
@@ -119,11 +174,7 @@ pub(crate) fn page(site: &Site, body: &Body) -> String {
     } else {
         format!("{} - {}", body.title, site.name)
     };
-    let mut scripts = vec![THEME_TOGGLE_JS.to_owned()];
-    if !body.docs_menu.is_empty() {
-        scripts.push(MENU_JS.to_owned());
-    }
-    scripts.extend(body.scripts.iter().cloned());
+    let csp = meta_policy();
     let mut out = Page {
         title: &title,
         desc: body.desc,
@@ -133,7 +184,11 @@ pub(crate) fn page(site: &Site, body: &Body) -> String {
         noindex: body.noindex,
         md: body.md,
         head: body.head,
-        theme_init: THEME_INIT_JS,
+        theme: THEME,
+        csp: &csp,
+        theme_js: THEME_JS,
+        face: FACE,
+        kind: kind(body),
         bar: &bar::bar(
             site.name,
             site.repo,
@@ -148,7 +203,7 @@ pub(crate) fn page(site: &Site, body: &Body) -> String {
         pager: body.pager,
         rail: body.rail,
         footer: &footer(site, body.edit),
-        scripts: &scripts,
+        outline_js: OUTLINE_JS,
     }
     .render()
     .unwrap_or_default();
@@ -200,6 +255,7 @@ mod tests {
             license: "MIT",
             version: "0.1.0",
             version_href: "changelog/",
+            line: "One line.",
         }
     }
 
@@ -208,11 +264,30 @@ mod tests {
         let a = footer(&site(), None);
         let b = footer(&site(), Some(("docs/why.md", false)));
         let c = footer(&site(), Some(("docs/cli.md", true)));
-        let legal = |f: &str| f.split_once("<nav aria-label=\"Legal\"").map(|x| x.1.to_owned());
+        let legal = |f: &str| f.split_once("<div class=\"col legal\">").map(|x| x.1.to_owned());
         assert_eq!(legal(&a), legal(&b), "{a}\n{b}");
         assert!(!a.contains("class=\"edit\""), "{a}");
         assert!(b.contains("/edit/main/docs/why.md\">Edit this page"), "{b}");
         assert!(c.contains("/blob/main/docs/cli.md\">View page source"), "{c}");
+        // Legal is last: the policies the kit names, then Support, each with a real target.
+        let l = legal(&a).unwrap_or_default();
+        let (p, i, s) = (l.find(">Privacy<"), l.find(">Imprint<"), l.find(">Support<"));
+        assert!(p.is_some() && p < i && i < s && l.contains("href=\"mailto:"), "{l}");
+        assert_eq!(a.matches("data-pick=").count(), 4, "{a}");
+    }
+
+    #[test]
+    fn the_page_carries_the_kit_policy_and_scripts_and_its_kind() {
+        let body = Body { title: "t", path: "x/", inner: "<h1>x</h1>", ..Body::default() };
+        let p = page(&site(), &body);
+        assert!(p.contains(&format!("content=\"{}\">", meta_policy())), "{p}");
+        assert!(!meta_policy().contains("frame-ancestors") && CSP.contains("frame-ancestors"));
+        assert_eq!(p.matches(&format!("<script>{THEME_JS}</script>")).count(), 1, "{p}");
+        let end = format!("<script>{OUTLINE_JS}</script>\n</body>\n</html>\n");
+        assert!(p.ends_with(&end), "{p}");
+        assert!(p.contains("<body data-kind=\"plain\">") && p.contains("data-theme=\"kandel\""));
+        let home = page(&site(), &Body { inner: "<h1>x</h1>", ..Body::default() });
+        assert!(home.contains("<body data-kind=\"landing\">"), "{home}");
     }
 
     #[test]

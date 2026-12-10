@@ -11,10 +11,10 @@ csp [DIR]: every inline <script> of every page under DIR has its exact sha256 in
   builds the site into target/site first (`cargo xtask site`, no tracked file is written).
   `release` runs it too, before a deploy.
 links [DIR]: every link of a docs page takes the one shared link color (the `a` rule of
-  DIR/assets/site.css), and only the chrome (bar, lists, pager, footer) may set its own. The
-  footer of a docs page holds the project nav on the left, its Edit link right after the
-  GitHub link and the version last, and the legal nav on the right, stacked on a narrow
-  screen. Without DIR it reads target/site.
+  DIR/assets/site.css), and only the chrome (bar, lists, pager, footer, the landing's x-
+  sections) may set its own. The footer of a docs page is the kit's: the brand column with its
+  Edit link right after the version, then the link columns with Legal last. The kit's
+  site-frame lint checks the rest of the frame. Without DIR it reads target/site.
 agents [DIR]: what search and agent fetchers read on the built site (DIR, default target/site):
   robots.txt disallows none of the search and user-fetch bots and names the sitemap. llms.txt
   names the workspace version and links every sitemap page (a document by its index.md, which
@@ -174,7 +174,8 @@ def csp(directory: str | None = None) -> list[str]:
 
 # Selectors that style a link of the page chrome, not of the text: only these may set their own
 # link color. A content link such as `.groups li a` must take the shared `a` rule instead.
-CHROME = (".top", ".docnav", ".outline", ".menu", ".pager", "footer", ".skip", ".brand")
+CHROME = (".top", ".docnav", ".outline", ".rail", ".menu", ".pop", ".pager", "footer", ".foot",
+          ".col", ".brandcol", ".skip", ".brand", ".x-")
 RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
 
 
@@ -200,20 +201,19 @@ def footer_problems(where: str, html: str) -> list[str]:
         return [f"{where}: no footer"]
     foot = m.group(1)
     bad = []
-    if not re.search(r"<nav aria-label=\"[^\"]+\"", foot):
-        bad.append(f"{where}: the footer has no nav with an aria-label")
+    brand, _, cols = foot.partition('<nav class="cols"')
+    if '<div class="brandcol">' not in brand or not cols:
+        bad.append(f"{where}: the footer is not the brand column, then nav.cols")
     links = re.findall(r'<a [^>]*href="([^"]*)"', foot)
     if len(links) != len(set(links)):
         bad.append(f"{where}: the footer links a page twice")
-    project, _, legal = foot.partition('<nav aria-label="Legal"')
-    if "/legal/" in project or "/legal/" not in legal:
-        bad.append(f"{where}: the legal links are not the footer's last nav, on the right")
-    if not re.search(r'<a class="version"[^>]*>[^<]*</a>\s*</nav>\s*$', project):
-        bad.append(f"{where}: the version is not the last link of the project nav")
+    last = cols.rpartition('<div class="col')[2]
+    if "/legal/" in brand or not last.startswith(' legal"') or "/legal/" not in last:
+        bad.append(f"{where}: the legal links are not the footer's last column")
     if 'class="edit"' in foot and not re.search(
-        r'<a class="repo"[^>]*>[^<]*</a>\s*<a class="edit"', project
+        r'<a class="version"[^>]*>[^<]*</a>\s*<a class="edit"', brand
     ):
-        bad.append(f"{where}: the Edit link does not follow the GitHub link")
+        bad.append(f"{where}: the Edit link does not follow the version")
     return bad
 
 
@@ -338,17 +338,18 @@ def domains() -> list[str]:
 
 
 def links_self_test() -> bool:
-    """A content link with its own color, a footer without the legal nav on the right, a
-    legal link on the left and an Edit link not last in the project nav are red; the shared
-    rules and a good footer are green."""
+    """A content link with its own color, a footer without Legal as its last column, a legal
+    link in the brand column and an Edit link away from the version are red; the shared rules
+    and a good footer are green."""
     base = "a{color:var(--accent-ink)}"
-    edit = '<a class="edit" href="/e">Edit</a>'
-    legal = '<nav aria-label="Legal" class="legal"><a href="/legal/i/">I</a></nav>'
-    first = '<a class="repo" href="/a">GitHub</a>'
     ver = '<a class="version" href="/v">v1</a>'
-    lic = '<a href="/l">MIT license</a>'
+    edit = '<a class="edit" href="/e">Edit</a>'
+    home = '<a href="/">r</a>'
+    legal = '<div class="col legal"><h2>Legal</h2><a href="/legal/i/">I</a></div>'
+    learn = '<div class="col"><h2>Learn</h2><a href="/docs/">Docs</a></div>'
     good = (
-        f'<footer><nav aria-label="Project">{first}\n{edit}\n{lic}\n{ver}\n</nav>\n{legal}</footer>'
+        f'<footer><div class="foot">\n<div class="brandcol">{home}\n{ver}\n{edit}\n</div>\n'
+        f'<nav class="cols" aria-label="Footer">{learn}\n{legal}</nav>\n</div></footer>'
     )
     ok = (
         not css_problems(base + ".pager a{color:var(--fg)}")
@@ -356,10 +357,9 @@ def links_self_test() -> bool:
         and css_problems("a{color:red}")
         and not footer_problems("p", good)
         and footer_problems("p", good.replace(legal, ""))
-        and footer_problems("p", good.replace('href="/a"', 'href="/legal/p/"'))
-        and footer_problems("p", good.replace(f"{first}\n{edit}", f"{edit}\n{first}"))
-        and footer_problems("p", good.replace(f"{lic}\n{ver}", f"{ver}\n{lic}"))
-        and footer_problems("p", good.replace(f"{edit}\n{lic}", f"{lic}\n{edit}"))
+        and footer_problems("p", good.replace(f"{learn}\n{legal}", f"{legal}\n{learn}"))
+        and footer_problems("p", good.replace('href="/"', 'href="/legal/p/"'))
+        and footer_problems("p", good.replace(f"{ver}\n{edit}", f"{edit}\n{ver}"))
     )
     if not ok:
         print("self-test: the links check misjudged a planted fault")

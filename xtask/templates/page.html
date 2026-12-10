@@ -1,12 +1,15 @@
-{#- Every page of the site: head, bar, the one grid (docs list, text, "On this page"),
-footer. Each |safe value is markup built by the site's own templates or the markdown
-renderer; every plain value is escaped here. -#}
+{#- Every page of the site in the kit's frame (vendor/schwarzwald/kit/contract/frame.md): the
+policy and the theme script first in the head, then the bar, the frame's rows (docs list, text,
+"On this page", footer) and the outline script last. Each |safe value is markup built by the
+site's own templates, the markdown renderer or the kit's files; every plain value is escaped
+here. -#}
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="{{ theme }}">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{ csp|safe }}">
+<script>{{ theme_js|safe }}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
 {%- if noindex %}
 <meta name="robots" content="noindex">
 {%- endif %}
@@ -24,19 +27,16 @@ renderer; every plain value is escaped here. -#}
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="/assets/mark.svg">
 <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
-<link rel="preload" href="/assets/fonts/bricolage-grotesque.woff2" as="font" crossorigin>
+<link rel="preload" href="/assets/fonts/{{ face }}" as="font" crossorigin>
 <link rel="stylesheet" href="/assets/site.css">
-{{ head|safe }}<script>{{ theme_init|safe }}</script>
-</head>
-<body>
+{{ head|safe }}</head>
+<body data-kind="{{ kind }}">
 <a class="skip" href="#main">Skip to content</a>
 {{ bar|safe }}<div class="frame">
 {{ docnav|safe }}<main id="main" tabindex="-1">
 {{ menus|safe }}{% if !kicker.is_empty() %}<p class="kicker">{{ kicker }}</p>
 {% endif %}{{ inner|safe }}{{ pager|safe }}</main>
 {{ rail|safe }}{{ footer|safe }}</div>
-{%- for s in scripts %}
-<script>{{ s|safe }}</script>
-{%- endfor %}
+<script>{{ outline_js|safe }}</script>
 </body>
 </html>

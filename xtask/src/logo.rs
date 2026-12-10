@@ -529,11 +529,15 @@ pub fn outs(root: &Path) -> Result<Vec<Out>> {
         outs.push(Out::file(format!("{BRAND}/logo-{theme}.svg"), logo));
         outs.push(Out::file(format!("{BRAND}/mark-{theme}.svg"), square));
     }
-    // Every page header, the app's and the site's, draws the same mark and wordmark inline.
+    // Every app page header draws the same mark and wordmark inline. The site's bar is the
+    // kit's frame, whose brand is the product name as text.
     for page in pages(root)? {
         let text = read(&page)?;
         let has = re.app_logo.is_match(&text) || re.wordmark.is_match(&text);
-        if text.contains("class=\"brand\"") && !re.wordmark.is_match(&text) {
+        if text.contains("class=\"brand\"")
+            && !page.starts_with(SITE_TEMPLATES)
+            && !re.wordmark.is_match(&text)
+        {
             problems.push(format!(
                 "{page}: its header brand has no <svg class=\"wordmark\">, so it shows a text name"
             ));

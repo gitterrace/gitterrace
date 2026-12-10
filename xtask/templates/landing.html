@@ -3,40 +3,36 @@ install command beside it, the app in a window that turns through a few real vie
 hand-off one step down (the claim on the upper tread, the Send to window on the lower), then
 the promises. Its prose comes from docs/landing.md, each sentence once, the rest from the
 code. The window is a scroll-snap row whose bar holds the views as tabs, so it turns with no
-script; the page's script shows the two buttons in that bar and marks the view in sight.
+script.
 Only the first view loads at once, the rest are lazy. Each view is a crop of its shot that
 leaves out the app's own bars and shows one thing (a phone gets a tighter one from the same
-file). Every image is one picture whose dark source follows the system, and the theme button
-points that source's media at its choice. -#}
-<div class="stage">
-<div class="step">
-<h1><span class="l1">{{ l1 }}</span> <span class="l2">{{ l2 }}</span></h1>
-<div class="pitch">{{ why|safe }}</div>
+file). Every image is one picture whose dark source follows the system. Every class is the
+landing's own x- class (contract/frame.md); the kit's script puts Copy on the install block. -#}
+<div class="x-stage">
+<div class="x-step">
+<h1><span class="x-l1">{{ l1 }}</span> <span class="x-l2">{{ l2 }}</span></h1>
+<div class="x-pitch">{{ why|safe }}</div>
 {%- if !demo.is_empty() %}
-<p class="go"><a class="btn" href="{{ demo }}">Try the live demo</a>
+<p class="x-go"><a class="x-btn" href="{{ demo }}">Try the live demo</a>
 <span>Demo repos: {{ demo_note }}</span></p>
 {%- endif %}
-<div class="inst" id="install">
+<div class="x-inst" id="install">
 <pre><i>$ </i><b>{{ cmd }}</b>
 <i>$ </i>git terrace  <em># serves on {{ addr }}</em></pre>
-<div class="side"><button class="copy" type="button" data-copy="{{ cmd }}"
-aria-live="polite">Copy</button>
-<a href="/docs/getting-started/#install">Other ways</a></div>
+<div class="x-side"><a href="/docs/getting-started/#install">Other ways</a></div>
 </div>
 </div>
-<figure class="shots">
-<div class="win">
-<div class="strip"><span>http://{{ addr }}</span>
-<nav class="marks" aria-label="Views">
+<figure class="x-shots">
+<div class="x-win">
+<div class="x-strip"><span>http://{{ addr }}</span>
+<nav class="x-marks" aria-label="Views">
 {%- for s in reel %}
 <a href="#{{ s.0 }}">{{ s.2 }}</a>
 {%- endfor %}
-</nav>
-<span class="turn" hidden><button type="button">Previous</button>
-<button type="button">Next</button></span></div>
-<div class="reel" id="reel" tabindex="0" role="group" aria-label="Screenshots">
+</nav></div>
+<div class="x-reel" id="reel" tabindex="0" role="group" aria-label="Screenshots">
 {%- for s in reel %}
-<div id="{{ s.0 }}"><picture class="crop c-{{ s.0 }}">
+<div id="{{ s.0 }}"><picture class="x-crop x-c-{{ s.0 }}">
 <source media="(prefers-color-scheme: dark)" srcset="/assets/screenshots/{{ s.0 }}-dark.webp">
 <img src="/assets/screenshots/{{ s.0 }}-light.webp" alt="{{ s.1 }}" width="2560" height="1600"
 {%- if loop.first %} fetchpriority="high" decoding="async"
@@ -47,21 +43,21 @@ aria-live="polite">Copy</button>
 </div>
 </div>
 </figure>
-<div class="levels">
-<section class="lv">
-<p class="label">Hand-off</p>
+<div class="x-levels">
+<section class="x-lv">
+<p class="x-label">Hand-off</p>
 <h2 id="hand-off">Mark lines. Send the finding.</h2>
 {{ handoff|safe }}
-<ul class="to">
+<ul class="x-to">
 {%- for l in handoff_links %}
 <li><a href="/{{ l.1 }}">{{ l.0 }} <span>{{ l.2 }}</span></a></li>
 {%- endfor %}
 </ul>
 </section>
-<div class="lv2"><div class="win"><picture class="crop c-send">
+<div class="x-lv2"><div class="x-win"><picture class="x-crop x-c-send">
 <source media="(prefers-color-scheme: dark)" srcset="/assets/screenshots/{{ send.0 }}-dark.webp">
 <img src="/assets/screenshots/{{ send.0 }}-light.webp" alt="{{ send.1 }}" width="2560"
 height="1600" loading="lazy"></picture></div></div>
 </div>
-<div class="facts" id="your-code">{{ promises|safe }}</div>
+<div class="x-facts" id="your-code">{{ promises|safe }}</div>
 </div>
