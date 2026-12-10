@@ -9,7 +9,12 @@ constants, initialised data, relocations into them) byte for byte, and the load 
 change how it loads, with LC_UUID and LC_CODE_SIGNATURE left out. __LINKEDIT holds the symbol and
 fixup tables the signature covers, and is compared by its fixups only (dyld_info).
 
-Usage: release-identity-check.py <benched> <released> | --self-test
+The benched binary is the one the release check built and smoke-tested on the runner (the
+`measured-macOS` artifact of release-check.yml), never a local build: a local link can not match
+the runner's. `--ci vX.Y.Z` downloads it from the tag's release run, and <released> may be the
+published .tar.gz, from which git-terrace is taken.
+
+Usage: release-identity-check.py <benched> <released> | --ci vX.Y.Z <released> | --self-test
 Exit 0 when the code is the same, 1 naming the first section that differs.
 """
 
@@ -20,7 +25,9 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 # Mach-O 64, little endian.
@@ -104,6 +111,75 @@ def differences(a: Path, b: Path) -> list[str]:
     return diffs
 
 
+def unpack(path: Path, into: Path) -> Path:
+    """The binary of a published archive, or the file itself when it is not one."""
+    if not tarfile.is_tarfile(path):
+        return path
+    with tarfile.open(path) as t:
+        for m in t.getmembers():
+            if m.isfile() and Path(m.name).name == "git-terrace":
+                out = into / "git-terrace"
+                out.write_bytes(t.extractfile(m).read())  # type: ignore[union-attr]
+                return out
+    sys.exit(f"release-identity: no git-terrace in {path}")
+
+
+def ci_binary(tag: str, into: Path, run: Callable[..., subprocess.CompletedProcess[str]]) -> Path:
+    """The binary release-check.yml measured on the runner for `tag`, from its release run."""
+    q = ["gh", "run", "list", "-w", "release.yml", "-b", tag, "-s", "success", "-L", "1"]
+    r = run([*q, "--json", "databaseId", "-q", ".[0].databaseId // empty"])
+    run_id = r.stdout.strip()
+    if r.returncode != 0 or not run_id:
+        sys.exit(f"release-identity: no successful release run for {tag}")
+    d = run(["gh", "run", "download", run_id, "-n", "measured-macOS", "-D", str(into)])
+    if d.returncode != 0 or not (into / "git-terrace").is_file():
+        sys.exit(f"release-identity: run {run_id} has no measured-macOS artifact")
+    return into / "git-terrace"
+
+
+def sh(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(cmd, capture_output=True, text=True, check=False)
+
+
+def plumbing_test() -> None:
+    """The run lookup and archive unpacking, with a fake gh. Runs on any OS."""
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        calls: list[list[str]] = []
+
+        def fake(ok: bool) -> Callable[..., subprocess.CompletedProcess[str]]:
+            def run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+                calls.append(cmd)
+                if cmd[2] == "download":
+                    if ok:
+                        (Path(cmd[-1]) / "git-terrace").write_bytes(b"x")
+                    return subprocess.CompletedProcess(cmd, 0 if ok else 1, "", "")
+                return subprocess.CompletedProcess(cmd, 0, "42\n" if ok else "", "")
+
+            return run
+
+        if (
+            ci_binary("v1.0.0", d, fake(True)) != d / "git-terrace"
+            or calls[0][calls[0].index("-b") + 1] != "v1.0.0"
+        ):
+            sys.exit("release-identity self-test failed: the CI binary of a tag is not fetched")
+        try:
+            ci_binary("v1.0.0", d / "none", fake(False))
+        except SystemExit:
+            pass
+        else:
+            sys.exit("release-identity self-test failed: a tag with no run read as found")
+        (d / "src").mkdir()
+        (d / "src/git-terrace").write_bytes(b"bin")
+        with tarfile.open(d / "a.tar.gz", "w:gz") as t:
+            t.add(d / "src/git-terrace", "gitterrace-x/git-terrace")
+        if (
+            unpack(d / "a.tar.gz", d).read_bytes() != b"bin"
+            or unpack(d / "src/git-terrace", d) != d / "src/git-terrace"
+        ):
+            sys.exit("release-identity self-test failed: the published archive is not unpacked")
+
+
 def self_test(binary: Path) -> bool:
     """A binary is the same code as itself with its UUID and signature changed, and a binary
     with one byte of code flipped is not. False (skipped) for a binary that is not a Mach-O:
@@ -147,14 +223,19 @@ def self_test(binary: Path) -> bool:
 
 def main() -> int:
     if sys.argv[1:2] == ["--self-test"]:
+        plumbing_test()
         if self_test(Path(sys.argv[2])):
             print("release-identity self-test: ok")
         else:
             print(f"release-identity self-test: {sys.argv[2]} is not a Mach-O, skipped")
         return 0
-    if len(sys.argv) != 3:
+    work = Path(tempfile.mkdtemp())
+    if len(sys.argv) == 4 and sys.argv[1] == "--ci":
+        a, b = ci_binary(sys.argv[2], work, sh), unpack(Path(sys.argv[3]), work / "rel")
+    elif len(sys.argv) == 3:
+        a, b = Path(sys.argv[1]), unpack(Path(sys.argv[2]), work)
+    else:
         sys.exit(__doc__)
-    a, b = Path(sys.argv[1]), Path(sys.argv[2])
     for p in (a, b):
         if not is_macho(p):
             sys.exit(f"release-identity: {p} is not a 64-bit Mach-O")

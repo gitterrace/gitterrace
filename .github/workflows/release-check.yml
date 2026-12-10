@@ -110,3 +110,11 @@ jobs:
       - name: Smoke test
         shell: bash
         run: bash scripts/verify/smoke-check.sh "target/dist/git-terrace${{ runner.os == 'Windows' && '.exe' || '' }}"
+      # The binary the smoke test ran, kept for scripts/verify/release-identity-check.py --ci:
+      # the published macOS binary is compared with this runner build, never a local one.
+      - if: runner.os == 'macOS'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: measured-macOS
+          path: target/dist/git-terrace
+          if-no-files-found: error
