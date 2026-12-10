@@ -28,8 +28,9 @@ HTTP. Nothing outside `gitterrace-git` imports `gix`.
 
 ## Rules
 
-- Read-only: no shelling out to `git` outside test fixtures. The worktree is
-  read only in `gitterrace-git/src/worktree.rs`.
+- Read-only: no shelling out to `git` outside test fixtures and the build
+  script that stamps the version (`crates/gitterrace/build.rs`, `stamp.rs`).
+  The worktree is read only in `gitterrace-git/src/worktree.rs`.
 - Every link goes through `fmt::href` (templates: `c.base`, JS: the `gt-base`
   meta), so a repo works at `/` and at `/r/{name}/`. A crawler test fails on a
   link that escapes its repo.
