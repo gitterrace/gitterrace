@@ -3,9 +3,9 @@
 
 use std::fmt::Write as _;
 
-use gitterrace_api::{ENDPOINTS, ERROR_CODES, McpServer, Param, insight_list};
+use gitterrace_api::{ENDPOINTS, ERROR_CODES, Endpoint, McpServer, Param, insight_list};
 
-use crate::out::Out;
+use crate::{docs_index, out::Out};
 
 const PATH: &str = "docs/api.md";
 /// The warning every content-returning MCP tool carries for the model, said once on the page.
@@ -21,7 +21,30 @@ configured counting defaults, so moving any branch or tag, the cache catching up
 JSON is `snake_case`. The same endpoints as OpenAPI 3.1: [openapi.json](openapi.json).
 
 The API of each repository lives at `/r/{name}/api/v1`.
+
+```sh
+curl \"$BASE/api/v1/log?per_page=5\"
+```
+
+`$BASE` is the address of a running server.
 ";
+
+/// The endpoints by what a reader comes for, each path once. A new endpoint missing here fails
+/// the test below, so none is left off the page.
+const GROUPS: &[(&str, &[&str])] = &[
+    (
+        "Repository and history",
+        &["/", "/repo", "/refs", "/log", "/commits/{id}", "/compare", "/tree", "/blob", "/blame"],
+    ),
+    ("Worktree and review", &["/worktree", "/work_state", "/review_plan", "/findings", "/viewed"]),
+    ("Sessions and checkpoints", &["/commits/{id}/sessions", "/checkpoints"]),
+    ("Insight queries", &["/contributors", "/file_insight", "/insights", "/insights/{name}"]),
+];
+
+/// The query parameters that select and count commits. Every endpoint that takes one takes it
+/// worded the same, so the page describes each once, under Filter.
+const FILTER_PARAMS: &[&str] =
+    &["q", "period", "bots", "merges", "generated", "ignore", "ws", "exclude"];
 
 #[expect(
     clippy::literal_string_with_formatting_args,
@@ -47,13 +70,21 @@ pub fn render() -> Out {
         a.log_page_commits, a.blob_lines, a.blob_kb, a.blame_lines, a.diff_lines
     );
 
-    s.push_str("\n## HTTP (`/api/v1`)\n\n| Endpoint | Query | Returns |\n| --- | --- | --- |\n");
-    let mut generator = gitterrace_api::schema_generator();
-    for e in ENDPOINTS {
-        let query = e.params.iter().map(|p| format!("`{}`", p.name)).collect::<Vec<_>>().join(", ");
-        let _ = writeln!(s, "| `GET {}` | {query} | {} |", e.path, e.returns(&mut generator));
+    s.push_str("\n## HTTP (`/api/v1`)\n\n| Endpoint | Purpose |\n| --- | --- |\n");
+    for e in GROUPS.iter().flat_map(|(_, ps)| ps.iter()).filter_map(|p| by_path(p)) {
+        let _ = writeln!(s, "| [`GET {}`](#{}) | {} |", e.path, anchor(e), brief(e.summary));
     }
-    s.push_str(&parameters());
+    s.push_str(
+        "\nA parameter is optional unless marked required. The filter parameters are described \
+         once, under [Filter](#filter).\n",
+    );
+    let mut generator = gitterrace_api::schema_generator();
+    for (title, paths) in GROUPS {
+        let _ = write!(s, "\n### {title}\n");
+        for e in paths.iter().filter_map(|p| by_path(p)) {
+            s.push_str(&endpoint(e, &e.returns(&mut generator)));
+        }
+    }
 
     s.push_str(&filter_section());
 
@@ -134,75 +165,72 @@ fn filter_section() -> String {
          the span.\n\n",
     );
     s.push_str(&gitterrace_index::query::grammar());
+    s.push_str("\n\nThe filter parameters, the same on every endpoint that takes them:\n\n");
+    s.push_str(&filter_params());
     s.push_str(
-        "\n\nA query key an endpoint does not list is a 400 naming it: `q` is the one way to \
+        "\nA query key an endpoint does not list is a 400 naming it: `q` is the one way to \
          select commits.\n",
     );
     s
 }
 
-/// The parameters of each endpoint. A run that two or more endpoints share word for word (the
-/// counting filters) is listed once, so each endpoint names only what it adds.
-fn parameters() -> String {
-    let mut s = String::from("\n### Parameters\n");
-    let shared = shared_tail();
-    for e in ENDPOINTS.iter().filter(|e| !e.params.is_empty()) {
-        let _ = write!(s, "\n`{}`: {}\n\n", e.path, e.summary);
-        let own = if ends_with(e.params, shared) {
-            &e.params[..e.params.len() - shared.len()]
-        } else {
-            e.params
-        };
-        for p in own {
-            let req = if p.required { ", required" } else { "" };
-            let item = format!("`{}` ({}{req}): {}", p.name, p.ty, p.description);
-            let _ = writeln!(s, "{}", crate::out::wrap_item(&item));
-        }
-        if own.len() < e.params.len() {
-            s.push_str("- The counting parameters below.\n");
-        }
+/// The heading id of `GET <path>`, the one the site gives it.
+fn anchor(e: &Endpoint) -> String {
+    docs_index::slug(&format!("GET {}", e.path))
+}
+
+fn by_path(path: &str) -> Option<&'static Endpoint> {
+    ENDPOINTS.iter().find(|e| e.path == path)
+}
+
+/// The first clause of a summary, for the overview table: up to the first sentence end or colon.
+fn brief(summary: &str) -> &str {
+    let first = summary.split_once(". ").map_or(summary, |(first, _)| first);
+    first.split_once(": ").map_or(first, |(head, _)| head).trim_end_matches('.')
+}
+
+/// One endpoint: its purpose, its own parameters, the filter parameters it takes by name, and
+/// what it returns.
+fn endpoint(e: &Endpoint, returns: &str) -> String {
+    let mut s = format!("\n#### `GET {}`\n", e.path);
+    // The overview table says the first clause; the section adds only what that left out.
+    if e.summary.trim_end_matches('.') != brief(e.summary) {
+        let _ = write!(s, "\n{}\n", e.summary);
+    }
+    let (shared, own): (Vec<&Param>, Vec<&Param>) =
+        e.params.iter().partition(|p| FILTER_PARAMS.contains(&&*p.name));
+    if !own.is_empty() || !shared.is_empty() {
+        s.push('\n');
+    }
+    for p in own {
+        let req = if p.required { ", required" } else { "" };
+        let item = format!("`{}` ({}{req}): {}", p.name, p.ty, p.description);
+        let _ = writeln!(s, "{}", crate::out::wrap_item(&item));
     }
     if !shared.is_empty() {
-        s.push_str("\n`Counting parameters`: shared by every endpoint that counts.\n\n");
-        for p in shared {
-            let item = format!("`{}` ({}): {}", p.name, p.ty, p.description);
-            let _ = writeln!(s, "{}", crate::out::wrap_item(&item));
-        }
+        let names = shared.iter().map(|p| format!("`{}`", p.name)).collect::<Vec<_>>().join(", ");
+        let _ = writeln!(s, "{}", crate::out::wrap_item(&format!("[Filter](#filter): {names}")));
     }
+    let _ = write!(
+        s,
+        "\nReturns: {}.\n",
+        returns.split(", ").map(|f| format!("`{f}`")).collect::<Vec<_>>().join(", ")
+    );
     s
 }
 
-/// Two parameters read the same on the page: name, type and text, both optional.
-fn same(a: &Param, b: &Param) -> bool {
-    a.name == b.name && a.ty == b.ty && a.description == b.description && !a.required
-}
-
-/// Whether `params` ends with `tail`, compared as the page shows them. Never for an empty tail.
-fn ends_with(params: &[Param], tail: &[Param]) -> bool {
-    !tail.is_empty()
-        && params.len() >= tail.len()
-        && params[params.len() - tail.len()..].iter().zip(tail).all(|(a, b)| same(a, b))
-}
-
-/// The longest run of parameters at the end of two or more endpoints, identical in name, type
-/// and text: the counting filters. Empty when no two endpoints share a tail of at least three.
-fn shared_tail() -> &'static [Param] {
-    let mut best: &'static [Param] = &[];
-    for (i, a) in ENDPOINTS.iter().enumerate() {
-        for b in &ENDPOINTS[i + 1..] {
-            let n = a
-                .params
-                .iter()
-                .rev()
-                .zip(b.params.iter().rev())
-                .take_while(|(x, y)| same(x, y))
-                .count();
-            if n >= 3 && n > best.len() {
-                best = &a.params[a.params.len() - n..];
-            }
-        }
+/// The filter parameters, from the first endpoint that takes each.
+fn filter_params() -> String {
+    let mut s = String::new();
+    for name in FILTER_PARAMS {
+        // a_filter_parameter_reads_the_same_on_every_endpoint fails on a name no endpoint takes.
+        let Some(p) = ENDPOINTS.iter().flat_map(|e| e.params).find(|p| p.name == *name) else {
+            continue;
+        };
+        let item = format!("`{}` ({}): {}", p.name, p.ty, p.description);
+        let _ = writeln!(s, "{}", crate::out::wrap_item(&item));
     }
-    best
+    s
 }
 
 #[cfg(test)]
@@ -222,23 +250,43 @@ mod tests {
         assert_eq!(body.matches("untrusted").count(), 1, "{body}");
     }
 
-    /// Guard: listing shared parameters once never drops one. Every parameter of every
-    /// endpoint is still described on the page, and the shared list says each only once.
+    /// Guard: every endpoint is in exactly one group, so none is missing from the page, and
+    /// every parameter of every endpoint is described: its own under it, a filter one once.
     #[test]
-    fn every_endpoint_parameter_is_described_once_shared_or_own() {
-        let Out::File { body, .. } = render() else { panic!("api.md is a file") };
-        let params = body.split("### Parameters").nth(1).expect("a parameters section");
-        let params = params.split("\n## ").next().unwrap_or(params);
+    fn every_endpoint_and_parameter_is_on_the_page_once_described() {
         for e in ENDPOINTS {
+            let n = GROUPS.iter().filter(|(_, ps)| ps.contains(&e.path)).count();
+            assert_eq!(n, 1, "{} is in {n} groups", e.path);
+        }
+        let Out::File { body, .. } = render() else { panic!("api.md is a file") };
+        let flat = body.replace("\n  ", " ");
+        for e in ENDPOINTS {
+            assert!(body.contains(&format!("#### `GET {}`", e.path)), "{} has no section", e.path);
             for p in e.params {
-                let item = format!("- `{}` ({}", p.name, p.ty);
-                assert!(params.contains(&item), "{} `{}` is not described", e.path, p.name);
+                if FILTER_PARAMS.contains(&&*p.name) {
+                    let item = format!("- `{}` ({}): {}", p.name, p.ty, p.description);
+                    assert_eq!(flat.matches(&item).count(), 1, "`{}` is not said once", p.name);
+                } else {
+                    let item = format!("- `{}` ({}", p.name, p.ty);
+                    assert!(flat.contains(&item), "{} `{}` is not described", e.path, p.name);
+                }
             }
         }
-        for p in shared_tail() {
-            let item = format!("- `{}` ({}): {}", p.name, p.ty, p.description);
-            let flat = params.replace("\n  ", " ");
-            assert_eq!(flat.matches(&item).count(), 1, "`{}` repeats", p.name);
+    }
+
+    /// Guard: a filter parameter reads the same on every endpoint, so describing it once is
+    /// true of each.
+    #[test]
+    fn a_filter_parameter_reads_the_same_on_every_endpoint() {
+        for name in FILTER_PARAMS {
+            let mut all = ENDPOINTS.iter().flat_map(|e| e.params).filter(|p| p.name == *name);
+            let first = all.next().expect("on some endpoint");
+            for p in all {
+                assert!(
+                    p.ty == first.ty && p.description == first.description && !p.required,
+                    "`{name}` differs between endpoints"
+                );
+            }
         }
     }
 }
