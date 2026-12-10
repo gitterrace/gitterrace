@@ -379,8 +379,9 @@ release-identity:
 		$(or $(RELEASED),$(error RELEASED=<published binary> is required))
 
 # Writes the section from the commits since the last tag, in place of the generated Unreleased
-# section. The date is the version-bump commit's committer date in UTC (the kit's release-date.sh,
-# which changelog-gen.sh calls), never today's. Needs git-cliff 2.14.2.
+# section. The date is the release's publish day in UTC (the kit's release-date.sh, which
+# changelog-gen.sh calls): the tag's tagger date, or RELEASE_AT
+# while the gate has not tagged yet. Needs git-cliff 2.14.2.
 ## changelog: Prepend the release's section to CHANGELOG.md (VERSION=x.y.z)
 changelog:
 	python3 scripts/release/changelog-run.py

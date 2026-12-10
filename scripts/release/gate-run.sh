@@ -4,10 +4,14 @@
 # Refuses a dirty tree or a HEAD that is not main. The steps, with no early exit after the
 # changelog, so one run lists every failure:
 # 1. The changelog section is regenerated, never taken as written: an old section of x.y.z is
-#    removed, make changelog writes it from the commits dated by the bump commit (the kit's
-#    release-date.sh: its committer date in UTC, never today), and a change is committed. A
-#    hand edit cannot survive, and a gate that runs across midnight changes nothing. The same
-#    script gives SOURCE_DATE_EPOCH, exported for every step that builds.
+#    removed, make changelog writes it from the commits, and a change is committed. A hand
+#    edit cannot survive. The release date is the day it is published: the gate pins one moment
+#    when it starts (RELEASE_AT, which the kit's release-date.sh reads for a version not tagged
+#    yet), dates the section by it, tags with an annotated tag whose tagger date is that moment,
+#    and exports it as SOURCE_DATE_EPOCH for every step that builds. After the tag release-date.sh
+#    reads the date from the tag itself, so the changelog lint and a reproducible rebuild agree
+#    for ever. The gate checks that the tag gives the date the section carries, and refuses the
+#    push when the UTC day has moved since the pin, so the date cannot differ from the push day.
 # 2. Both changelog checks against the candidate, never a stale tag: the untagged-section check
 #    with no v<x.y.z> left, then the shared tagged-section lint with the tag on the candidate.
 # 3. The release check's gate on macOS with the memory budget, and the macOS smoke test.
@@ -53,6 +57,21 @@ EOF2
 act_steps() {
   local job act="act workflow_call -W $check_yml --input plan={}"
   for job in gate "check --matrix os:ubuntu-22.04" deny msrv; do echo "$act -j $job"; done
+}
+
+# The clock the release date is pinned from. TEST_RELEASE_CLOCK is a file holding epoch seconds.
+now() {
+  if [ -n "${TEST_RELEASE_CLOCK:-}" ]; then cat "$TEST_RELEASE_CLOCK"; else date +%s; fi
+}
+
+# The UTC day of epoch seconds $1, on GNU and BSD date.
+day_of() {
+  date -u -d "@$1" +%Y-%m-%d 2>/dev/null || date -u -r "$1" +%Y-%m-%d
+}
+
+# release-date.sh of the kit for repo $1: its flag $2 and the tag or version $3.
+rdate() {
+  bash "$root/vendor/schwarzwald/kit/tools/release-date.sh" --repo "$1" "$2" "$3"
 }
 
 die() {
@@ -110,7 +129,7 @@ ci() {
 
 # Runs the gate in repo $1 for version $2. TEST_RELEASE_STEP replaces each real check command.
 gate() {
-  local repo=$1 version=$2 tag="v$2" sha dir fails=0 line run=""
+  local repo=$1 version=$2 tag="v$2" sha dir fails=0 line run="" at have want
   cd "$repo" || die "no repo $repo"
   [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "VERSION=x.y.z is required, got '$version'"
   [ -z "$(git status --porcelain)" ] || die "the tree is dirty, commit or stash first"
@@ -122,15 +141,20 @@ gate() {
   fi
   # The checks compare against the local tags: a stale one would be read as the release.
   git tag -d "$tag" >/dev/null 2>&1 || true
+  at=$(now)
+  export RELEASE_AT=$at SOURCE_DATE_EPOCH=$at
   changelog "$version"
   sha=$(git rev-parse HEAD)
-  SOURCE_DATE_EPOCH=$(bash "$root/vendor/schwarzwald/kit/tools/release-date.sh" --repo "$repo" \
-    --epoch "$version") || die "no release date for $version"
-  export SOURCE_DATE_EPOCH
   while IFS= read -r line; do
     case $line in
     @tag)
-      git tag "$tag" "$sha" || die "cannot tag $tag"
+      GIT_COMMITTER_DATE="$at +0000" git tag -a -m "$tag" "$tag" "$sha" || die "cannot tag $tag"
+      have=$(sed -n "s/^## \\[$version\\] - //p" CHANGELOG.md | sed -n 1p)
+      want=$(rdate "$repo" --date "$tag") || want=""
+      if [ -z "$have" ] || [ "$have" != "$want" ]; then
+        echo "release-gate: FAIL: the changelog dates $version '$have', the $tag says '$want'" >&2
+        fails=$((fails + 1))
+      fi
       continue
       ;;
     @ci)
@@ -161,6 +185,11 @@ gate() {
     git tag -d "$tag" >/dev/null 2>&1 || echo "release-gate: could not delete the local $tag" >&2
     die "$fails step(s) failed, the local $tag is deleted"
   fi
+  if [ "$(day_of "$(now)")" != "$(day_of "$at")" ]; then
+    git tag -d "$tag" >/dev/null 2>&1 || echo "release-gate: could not delete the local $tag" >&2
+    die "the UTC day moved from $(day_of "$at") since the gate pinned its moment: the date would" \
+      "not be the push day. Run it again, the local $tag is deleted"
+  fi
   dir="$(git rev-parse --git-common-dir)/release-gate"
   mkdir -p "$dir" || die "cannot make $dir"
   printf 'tag %s\nci %s\n' "$tag" "$run" >"$dir/$sha" || die "cannot write the pass record"
@@ -168,6 +197,39 @@ gate() {
   [ "${PUSH:-1}" = 1 ] || return 0
   git push --atomic origin main "+refs/tags/$tag:refs/tags/$tag" ||
     die "the atomic push of main and $tag failed"
+}
+
+# The date a release carries is the day it is tagged, never the day it was prepared.
+release_day_cases() {
+  local d=$tmp/day far=$tmp/day-far.git day2=981288000 e
+  git init -q --bare -b main "$far"
+  git init -q -b main "$d"
+  git -C "$d" config user.name t
+  git -C "$d" config user.email t@t
+  git -C "$d" remote add origin "$far"
+  printf '# Changelog\n\n' >"$d/CHANGELOG.md"
+  printf 'version = "1.0.0"\n' >"$d/Cargo.toml"
+  git -C "$d" add -A
+  GIT_COMMITTER_DATE="2001-02-03T12:00:00Z" git -C "$d" commit -qm "chore: bump to 1.0.0"
+  echo "$day2" >"$TEST_RELEASE_CLOCK"
+  green "a bump of day 1 tagged on day 2" pass bash "$0" --in "$d" 1.0.0
+  grep -q '^## \[1.0.0\] - 2001-02-04$' "$d/CHANGELOG.md" ||
+    fail "a bump of day 1 tagged on day 2 got $(grep '^## \[1.0.0\]' "$d/CHANGELOG.md")"
+  [ "$(git -C "$d" cat-file -t refs/tags/v1.0.0)" = tag ] || fail "the release tag is not annotated"
+  [ "$(git -C "$d" for-each-ref --format='%(taggerdate:unix)' refs/tags/v1.0.0)" = "$day2" ] ||
+    fail "the tag does not carry the pinned moment"
+  [ "$(rdate "$d" --epoch v1.0.0)" = "$day2" ] ||
+    fail "release-date.sh reads the tag as $(rdate "$d" --epoch v1.0.0), not as $day2"
+  # The day moves after the section is written: the push is refused and the local tag goes.
+  git -C "$d" tag -d v1.0.0 >/dev/null
+  git -C "$d" push -q origin :refs/tags/v1.0.0
+  echo e >"$d/f" && git -C "$d" add f && git -C "$d" commit -qm "fix: e"
+  e=981374400 # 2001-02-05 12:00 UTC
+  red "a day that moved before the push" env TEST_RELEASE_STEP="echo $e >$TEST_RELEASE_CLOCK" \
+    TEST_RELEASE_CI=true bash "$0" --in "$d" 1.0.0
+  git -C "$d" rev-parse --verify --quiet refs/tags/v1.0.0 >/dev/null &&
+    fail "a day that moved left the local tag"
+  echo "$day2" >"$TEST_RELEASE_CLOCK"
 }
 
 self_test() {
@@ -182,8 +244,13 @@ self_test() {
   git -C "$tmp/r" remote add origin "$tmp/far.git"
   printf '# Changelog\n\n' >"$tmp/r/CHANGELOG.md"
   echo a >"$tmp/r/f" && git -C "$tmp/r" add f CHANGELOG.md && git -C "$tmp/r" commit -qm a
-  # The fixture's changelog generator: the section from the commits, dated today.
-  export TEST_RELEASE_CHANGELOG="printf '## [1.0.0] - today\n\n- generated\n' >>CHANGELOG.md"
+  # The fixture's changelog generator: the section dated as the kit's changelog-gen.sh dates it,
+  # by release-date.sh. The clock is a file, so a step can move it in the middle of a gate.
+  export TEST_RELEASE_CLOCK="$tmp/clock"
+  echo 981201600 >"$TEST_RELEASE_CLOCK" # 2001-02-03 12:00 UTC
+  export TEST_RELEASE_CHANGELOG="printf '## [1.0.0] - %s\n\n- generated\n' \
+    \"\$(bash $root/vendor/schwarzwald/kit/tools/release-date.sh --repo . --date 1.0.0)\" \
+    >>CHANGELOG.md"
   fail() {
     echo "release-gate self-test: $*" >&2
     fails=$((fails + 1))
@@ -194,7 +261,7 @@ self_test() {
   green() {
     if ! out=$("${@:2}" 2>&1); then fail "$1: want pass, refused: $out"; fi
   }
-  far() { git -C "$tmp/far.git" rev-parse --verify --quiet "$1" 2>/dev/null; }
+  far() { git -C "$tmp/far.git" rev-parse --verify --quiet "$1^{commit}" 2>/dev/null; }
   # The caller's RETAG must not reach the fixture: a release run exports RETAG=1, and the
   # "without RETAG" cases would pass. Each case that wants it sets it after env -u.
   pass() { env -u RETAG TEST_RELEASE_STEP=true TEST_RELEASE_CI=true "$@"; }
@@ -241,18 +308,22 @@ self_test() {
   git -C "$tmp/r" tag -d v1.0.0 >/dev/null
   red "a remote tag without RETAG" pass bash "$0" --in "$tmp/r" 1.0.0
   echo b >"$tmp/r/f" && git -C "$tmp/r" commit -qam "fix: b"
-  # git-cliff's date moved on: the regenerated section differs and is committed again.
-  export TEST_RELEASE_CHANGELOG="printf '## [1.0.0] - tomorrow\n\n- generated\n' >>CHANGELOG.md"
+  # The clock moved on: the regenerated section differs and is committed again.
+  echo 981288000 >"$TEST_RELEASE_CLOCK" # 2001-02-04 12:00 UTC
   green "RETAG=1 moves the tag on both sides" pass RETAG=1 bash "$0" --in "$tmp/r" 1.0.0
   [ "$(far v1.0.0)" = "$(git -C "$tmp/r" rev-parse HEAD)" ] ||
     fail "RETAG=1 left the remote tag behind"
   [ "$(far main)" = "$(far v1.0.0)" ] || fail "RETAG=1 pushed main and the tag apart"
-  grep -q ' - today' "$tmp/r/CHANGELOG.md" && fail "RETAG=1 kept the old date"
+  grep -q ' - 2001-02-03' "$tmp/r/CHANGELOG.md" && fail "RETAG=1 kept the old date"
+  grep -q '^## \[1.0.0\] - 2001-02-04' "$tmp/r/CHANGELOG.md" || fail "RETAG=1 wrote no new date"
   echo c >"$tmp/r/f" && git -C "$tmp/r" commit -qam "fix: c"
   green "a failing informational step does not fail the gate" env TEST_RELEASE_STEP=true \
     TEST_RELEASE_INFO=false TEST_RELEASE_CI=true PUSH=0 RETAG=1 bash "$0" --in "$tmp/r" 1.0.0
   grep -q '^ci ' "$tmp/r/.git/release-gate/$(git -C "$tmp/r" rev-parse HEAD)" 2>/dev/null ||
     fail "an informational failure left no pass record"
+  # A bump committed on day 1 and tagged on day 2 is dated day 2, in the section, the tag and
+  # SOURCE_DATE_EPOCH, and the day moving before the push refuses the release.
+  release_day_cases
   # Both changelog checks, the macOS gate and smoke test, and hosted CI are steps; act is
   # extra, and with ACT=1 every Ubuntu job of the release check runs through it.
   local list jobs job

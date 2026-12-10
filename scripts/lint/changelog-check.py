@@ -4,7 +4,7 @@
 The shared CONV-CHANGELOG lint compares tagged sections only, so a hand edit to the section of
 a release about to be tagged shows first in the release workflow, after the tag is pushed. This
 check closes that window: when the top `## [x.y.z]` has no `v<x.y.z>` tag yet, it must equal
-what the kit's changelog-gen.sh prints for x.y.z (git-cliff, dated by the version bump commit),
+what the kit's changelog-gen.sh prints for x.y.z (git-cliff, dated by release-date.sh),
 and the generated Unreleased block must sit above it, where `make changelog` and the tagged
 releases keep it. The generator is asked, not git-cliff alone: git-cliff stamps an untagged
 section with the clock, so a check made on any day after the bump would refuse the section the
@@ -91,7 +91,7 @@ def self_test() -> bool:
 
 def dated_by_the_bump() -> bool:
     """A section written on the day of the bump still matches on a later day: the check reads
-    the date the generator writes, the bump commit's, and not the clock."""
+    the date the generator writes, and not the clock."""
     if not shutil.which("git-cliff"):
         return True
     with tempfile.TemporaryDirectory() as d:

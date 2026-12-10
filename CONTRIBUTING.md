@@ -256,14 +256,20 @@ on http://127.0.0.1:4343.
    commit, and a main that edits a released section apart from its tag. To
    re-tag an unpublished release, `make release-gate VERSION=x.y.z RETAG=1`.
 
-   The release date comes from one place: the committer date, in UTC, of the
-   commit that set the version (`vendor/schwarzwald/kit/tools/release-date.sh`).
-   `make changelog` writes it, the tagged-section check fails when the
-   changelog says otherwise, and the release gate exports `SOURCE_DATE_EPOCH`
-   from it, so a gate that crosses midnight changes nothing. Commit the version
-   bump before running the gate. From 0.2.3 on, a release is dated by its bump
-   commit's UTC date. Earlier sections keep the dates they were published with
-   (`dates_since` in `schwarzwald/config/lint.toml`).
+   The release date is the day the release is published, and it comes from one
+   place: `vendor/schwarzwald/kit/tools/release-date.sh`. The gate pins one
+   moment when it starts, writes the changelog section by it, tags with an
+   annotated tag whose tagger date is that moment and exports it as
+   `SOURCE_DATE_EPOCH`. From then on `release-date.sh` reads the date from the
+   tag, so the tagged-section check and a reproducible rebuild agree. The gate
+   fails when the tag and the section differ, and refuses the push when the UTC
+   day has moved, so a run across midnight is run again. The date is UTC: a
+   release pushed between 00:00 and 01:00 in +01:00 carries the day before.
+   Releases up to 0.2.2 keep the dates they were published with
+   (`dates_since` in `schwarzwald/config/lint.toml`). v0.2.3 and v0.2.4 are
+   lightweight tags that were dated by their bump commit. Their publish days are
+   corrected in `schwarzwald/config/release-dates`, one reviewed line each with
+   its reason, never by retagging and never by hand in the changelog.
 4. The release workflow builds the binaries, the installer and the formula.
 5. `make deploy` (it refuses until the tag, repository and tap answer, and a site
    that fails a site guard), then `make domains`.
