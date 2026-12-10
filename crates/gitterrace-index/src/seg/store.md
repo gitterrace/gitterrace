@@ -100,15 +100,14 @@ on Windows.
 
 A segment is a sequence of blocks followed by a footer:
 
-1. **Commit table, columnar.** Per commit: oid (20 B), author id (u32), time
-   (i64 delta-varint), offset (i16), flags (merge, shallow), kind and scope ids,
-   parent count plus parent ordinals (index into the walk, not oids), and per
-   option-independent line sums (add, del, rewritten, both raw and code). About
-   48 B per commit: git 4 MB, rust 17 MB, linux 72 MB.
-2. **File rows, grouped by commit.** (path id, add, del, lines, rewritten, code
-   triple when it differs, old path id, binary), varint. About 12 B per row: git
-   3 MB, rust 60 MB, linux about 300 MB. Used by coupling, compare, arbitrary
-   selections.
+1. **Commit columns** (section 1). One fixed 80 B item per commit: author id
+   (u32), time (i64), offset (i32), flags, kind and scope ids, file count, and
+   the line sums (add, del, rewritten, raw and code). About 28 MB on rust.
+2. **File rows, grouped by commit.** They sit in the commit records of section
+   34 (see 2.2): path id, old path id, add, del, lines, rewritten, the code
+   triple when it differs, binary. Section 2 is reserved and never written. The
+   records of rust are about 200 MB, which is why a pass over commits reads
+   section 1 instead. Used by coupling, compare, arbitrary selections.
 3. **Path postings.** Per path id, the commit ordinals and row offsets that
    touch it, delta-varint (about 3 B per entry), plus the rename edges (old to
    new, ordinal). Path logs and `file_history` become O(touches of that path).
@@ -268,8 +267,8 @@ order reaches the file.
 ### 2.2 Commit rows
 
 Three more sections in the segment container, so already named in `MANIFEST`
-with length and footer crc. Sections 1 and 2 stay reserved for the columnar
-tables, 7 and 9 untouched.
+with length and footer crc. Section 2 stays reserved and unwritten, the file
+rows live in 34.
 
 - 34 rows: one record per local ordinal, ordinal order, little endian: oid 20 B,
   raw identity id u32 (`name\0email`), time i64 as written, offset i32, flags u8
@@ -452,7 +451,8 @@ same case: the server finds no set and rebuilds (`app/records.rs`).
 
 One exception: a cache written by a _newer_ build is left untouched (two
 binaries would otherwise rebuild over each other). The older binary shows the
-`newer_version` page with one sentence (which format it found, which it reads,
+indexing page with one sentence in a notice (`pending` in
+`gitterrace-web/src/routes.rs`) (which format it found, which it reads,
 how to proceed) and no statistics.
 
 A CRC failure at page time rebuilds the whole index (tens of minutes on linux
@@ -466,6 +466,7 @@ cut at 0, 1, half and len-1 bytes, one flipped byte in each section, a missing
 footer, and a crash at every step of the write sequence (simulated by stopping
 after each file operation): open, assert the cache is rebuilt or the previous
 set served whole, and assert the rebuilt files equal a fresh build byte for
-byte. A newer `VERSION` must stay untouched and render the `newer_version` page.
+byte. A newer `VERSION` must stay untouched, and update, rebuild and records
+must refuse it.
 A web test requests every `WARM_PAGES` path against each corrupted cache and
 asserts no 500.
