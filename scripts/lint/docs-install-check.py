@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SPAWN_FENCES = {"json", "toml", "ini", "xml", "dockerfile", "yaml"}
-BARE = re.compile(r"(?<![\w/.\-])git-terrace(?![\w\-])")
+BARE = re.compile(r"(?<![\w/.#\-])git-terrace(?![\w\-])")
 CARGO = re.compile(r"\bcargo install\b(?!\s+(?:cargo-|--locked\s+cargo-))[^\n]*\bgitterrace\b")
 BREW = re.compile(r"\bbrew (?:install|upgrade)\b")
 EXPLAINS = "which git runs as"

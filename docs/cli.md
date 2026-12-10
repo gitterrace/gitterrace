@@ -7,6 +7,21 @@ Everything the `git terrace` command line accepts, read from the same definition
 the binary parses with. `git terrace --help` and `git terrace <command> --help`
 print the same text. The global flags work on every command.
 
+| Command | Does |
+| --- | --- |
+| [`git terrace`](#git-terrace) | Browse a git repository in your browser, offline. |
+| [`git terrace serve`](#git-terrace-serve) | Serve the repository in the browser (the default). |
+| [`git terrace config`](#git-terrace-config) | Print the effective configuration and where each value comes from. |
+| [`git terrace mcp`](#git-terrace-mcp) | Run a read-only MCP server over stdio for agents. |
+| [`git terrace insights`](#git-terrace-insights) | Print one insight of the first repository as JSON, or list them. |
+| [`git terrace open`](#git-terrace-open) | Open a `gitterrace://` or `/go` permalink in the browser, starting a server if needed. |
+| [`git terrace launch`](#git-terrace-launch) | Open the running server in the browser as its owner, so actions and settings can write. |
+| [`git terrace remove`](#git-terrace-remove) | Take a repository off the running server. Its pages then answer 404. |
+| [`git terrace install-handler`](#git-terrace-install-handler) | Register (or with `--uninstall` remove) this program as the `gitterrace://` link handler. |
+| [`git terrace service`](#git-terrace-service) | Run the server at login, as a systemd user unit or launchd agent. |
+| [`git terrace init`](#git-terrace-init) | Write a documented `config.toml` and the pre-filled `actions.toml` to the config folder. |
+| [`git terrace export`](#git-terrace-export) | Write a static copy of the site to a folder, for sharing or hosting. |
+
 ## `git terrace`
 
 Browse a git repository in your browser, offline.
@@ -24,18 +39,24 @@ git terrace [OPTIONS] [PATHS]... [COMMAND]
 ## Global flags
 
 - `<PATHS>...`: Repositories to serve (any path inside one), or folders to
-  search `multi.depth` levels deep (two by default). Other commands use the
-  first. Default: `.`.
+  search `multi.depth` levels deep (2 by default). Other commands use the first.
+  Default: `.`.
+
+**Server**
+
 - `--addr <ADDR>`: Address to listen on. Local only by default. Overrides
   `server.addr`.
 - `--no-watch`: Do not watch for changes: no live updates, and a restart or
   reload picks up new commits. Overrides `watch.enabled`.
+- `--public`: Serve read-only to other machines: committed history only.
+  Required with any `--addr` that is not loopback. Overrides `server.is_public`.
+
+**Configuration**
+
 - `--config <DIR>`: Folder holding `config.toml` (and `actions.toml`). Default:
   the XDG config folder.
 - `--no-actions`: Never run user actions, even when `actions.toml` declares
   some.
-- `--public`: Serve read-only to other machines: committed history only.
-  Required with any `--addr` that is not loopback. Overrides `server.is_public`.
 
 ## `git terrace serve`
 
@@ -70,19 +91,28 @@ git terrace mcp [OPTIONS] [PATHS]...
 
 ## `git terrace insights`
 
-Print one insight of the first repository as JSON, or list them: the numbers of
-the web pages, `/api/v1/insights/{name}` and the MCP `insight` tool, byte for
-byte. Reads the repository of the current folder, offline.
+Print one insight of the first repository as JSON, or list them.
+
+The output is the numbers of the web pages, `/api/v1/insights/{name}` and the
+MCP `insight` tool, byte for byte. Reads the repository of the current folder,
+offline.
 
 ```sh
 git terrace insights [OPTIONS] [NAME] [PATHS]...
 ```
 
 - `<NAME>`: The insight to compute. Omit it to list every insight.
+- `--json`: List as JSON too. An insight is always printed as JSON.
+
+**Filter**
+
 - `--rev <REV>`: Branch, tag, sha or HEAD. Default HEAD.
 - `--period <PERIOD>`: `1w`, `1m`, `3m`, `1y` or `all` (default).
 - `--q <Q>`: Commit filter, as the web pages' text, for example
   `author:ann !merge`.
+
+**Per insight**
+
 - `--label <LABEL>`: `kind` (default) or `scope`, for the label insights.
 - `--metric <METRIC>`: `commits` (default), `added`, `deleted` or `net`, for
   `contributors`.
@@ -94,7 +124,6 @@ git terrace insights [OPTIONS] [NAME] [PATHS]...
   `coupling`.
 - `--author <AUTHOR>`: The person to report, for `knowledge_risk`. `--path`
   drills a directory.
-- `--json`: List as JSON too. An insight is always printed as JSON.
 
 ## `git terrace open`
 
@@ -159,8 +188,7 @@ git terrace install-handler [OPTIONS] [PATHS]...
 
 ## `git terrace service`
 
-Run the server at login: print, install or uninstall a systemd user unit or
-launchd agent.
+Run the server at login, as a systemd user unit or launchd agent.
 
 The unit runs this program with the given paths (made absolute) and `--addr` if
 set, restarts on failure and logs to journald (Linux) or
@@ -194,29 +222,34 @@ git terrace init [OPTIONS] [PATHS]...
 
 Write a static copy of the site to a folder, for sharing or hosting.
 
+A folder an earlier export made is replaced whole. Any other non-empty folder is
+refused without `--force`, and so are a symlink and a folder holding a
+repository being exported. An export folder that records no ownership is
+refused: remove it and export again.
+
 ```sh
 git terrace export [OPTIONS] [OUT] [PATHS]...
 ```
 
 - `<OUT>`: Folder to write into (created if missing). Default:
   `./gitterrace-export`. Give it first, before any repositories:
-  `export site repo1 repo2`. A folder an earlier export made is replaced whole.
-  Any other non-empty folder is refused without `--force`, and so are a symlink
-  and a folder holding a repository being exported. An export folder that
-  records no ownership is refused: remove it and export again.
+  `export site repo1 repo2`.
 - `--force`: Write into a non-empty folder that no earlier export made. Its
   files are kept, a file in the site's way is replaced, a folder in its way
   fails the export. Later exports replace only what an export put there.
+- `-q`, `--quiet`: Print no progress. Progress goes to stderr: one updating line
+  on a terminal, a line every few seconds otherwise.
+- `--project <NAME=URL>`: Credit a repository that is someone else's project (a
+  demo), as `name=url`: its pages name and link it in the snapshot banner.
+  `name` is the repository's folder name. Repeat it for several repositories.
+
+**Size limits**
+
 - `--commits <N>`: Newest commits to include as pages. Default: `500`.
 - `--file-kb <KIB>`: Largest file to include as a page, in KiB. Larger files are
   left out of the export. Default: `512`.
 - `--export-pages <N>`: Most pages to write, folded diff fragments included.
   Overrides `limits.export_pages`. Unset, every page in scope is written. Past a
   set cap the export stops and writes nothing.
-- `-q`, `--quiet`: Print no progress. Progress goes to stderr: one updating line
-  on a terminal, a line every few seconds otherwise.
-- `--project <NAME=URL>`: Credit a repository that is someone else's project (a
-  demo), as `name=url`: its pages name and link it in the snapshot banner.
-  `name` is the repository's folder name. Repeat it for several repositories.
 
 <!-- END GENERATED: cli -->

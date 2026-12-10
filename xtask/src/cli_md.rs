@@ -20,16 +20,37 @@ pub fn render() -> Out {
     let mut root = cli::Cli::command().bin_name("git terrace");
     root.build();
     let mut s = String::from(INTRO);
+    overview(&mut s, &root);
     s.push_str("\n## `git terrace`\n\n");
     command_body(&mut s, &root);
     let globals: Vec<&Arg> = visible(&root).filter(|a| a.is_global_set()).collect();
-    s.push_str("\n## Global flags\n\n");
-    table(&mut s, &globals);
+    s.push_str("\n## Global flags\n");
+    grouped(&mut s, &globals);
     for sub in root.get_subcommands().filter(|c| c.get_name() != "help") {
         let _ = write!(s, "\n## `git terrace {}`\n\n", sub.get_name());
         command_body(&mut s, sub);
     }
     Out::block(PATH, "cli", s)
+}
+
+/// One row per command, so a reader finds the one they want before the details.
+fn overview(s: &mut String, root: &Command) {
+    s.push_str("\n| Command | Does |\n| --- | --- |\n");
+    let rows = std::iter::once(("git terrace".to_owned(), root)).chain(
+        root.get_subcommands()
+            .filter(|c| c.get_name() != "help")
+            .map(|c| (format!("git terrace {}", c.get_name()), c)),
+    );
+    for (name, c) in rows {
+        let about = c.get_about().map(ToString::to_string).unwrap_or_default();
+        let about = cell(&about);
+        let dot = if about.ends_with('.') { "" } else { "." };
+        let _ = writeln!(s, "| [`{name}`](#{}) | {about}{dot} |", anchor(&name));
+    }
+}
+
+fn anchor(name: &str) -> String {
+    name.replace(' ', "-")
 }
 
 fn visible(c: &Command) -> impl Iterator<Item = &Arg> {
@@ -50,8 +71,28 @@ fn command_body(s: &mut String, c: &Command) {
     let _ = writeln!(s, "```sh\n{}\n```", usage.trim_start_matches("Usage: ").trim());
     let own: Vec<&Arg> = visible(c).filter(|a| !a.is_global_set()).collect();
     if !own.is_empty() {
+        grouped(s, &own);
+    }
+}
+
+/// The arguments under their `help_heading`, the ungrouped ones first and unlabelled.
+fn grouped(s: &mut String, args: &[&Arg]) {
+    let mut groups: Vec<(Option<&str>, Vec<&Arg>)> = Vec::new();
+    for a in args {
+        let h = a.get_help_heading();
+        match groups.iter_mut().find(|g| g.0 == h) {
+            Some(g) => g.1.push(a),
+            None => groups.push((h, vec![a])),
+        }
+    }
+    groups.sort_by_key(|g| g.0.is_some());
+    let named = groups.iter().any(|g| g.0.is_some());
+    for (h, list) in &groups {
         s.push('\n');
-        table(s, &own);
+        if let (true, Some(h)) = (named, h) {
+            let _ = write!(s, "**{h}**\n\n");
+        }
+        table(s, list);
     }
 }
 

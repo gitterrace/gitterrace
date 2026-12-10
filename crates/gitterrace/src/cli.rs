@@ -10,25 +10,25 @@ use clap::{Parser, Subcommand};
 #[command(version = option_env!("GITTERRACE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")))]
 pub(crate) struct Cli {
     /// Repositories to serve (any path inside one), or folders to search
-    /// `multi.depth` levels deep (two by default). Other commands use the first.
+    /// `multi.depth` levels deep (2 by default). Other commands use the first.
     #[arg(default_value = ".", global = true, num_args = 1..)]
     pub(crate) paths: Vec<PathBuf>,
     /// Address to listen on. Local only by default. Overrides `server.addr`.
-    #[arg(long, global = true)]
+    #[arg(long, global = true, help_heading = "Server")]
     pub(crate) addr: Option<SocketAddr>,
     /// Do not watch for changes: no live updates, and a restart or reload picks up new commits.
     /// Overrides `watch.enabled`.
-    #[arg(long, global = true)]
+    #[arg(long, global = true, help_heading = "Server")]
     pub(crate) no_watch: bool,
     /// Folder holding `config.toml` (and `actions.toml`). Default: the XDG config folder.
-    #[arg(long, global = true, value_name = "DIR")]
+    #[arg(long, global = true, value_name = "DIR", help_heading = "Configuration")]
     pub(crate) config: Option<PathBuf>,
     /// Never run user actions, even when `actions.toml` declares some.
-    #[arg(long, global = true)]
+    #[arg(long, global = true, help_heading = "Configuration")]
     pub(crate) no_actions: bool,
     /// Serve read-only to other machines: committed history only. Required with any `--addr`
     /// that is not loopback. Overrides `server.is_public`.
-    #[arg(long, global = true)]
+    #[arg(long, global = true, help_heading = "Server")]
     pub(crate) public: bool,
     /// Open the compare page for `A..B` (commits in B that A lacks) or `A...B` (since B left A,
     /// from their merge base) in the first repository, starting a server if needed. An empty
@@ -68,29 +68,30 @@ pub(crate) enum Command {
         #[arg(long)]
         served: bool,
     },
-    /// Print one insight of the first repository as JSON, or list them: the numbers of the web
-    /// pages, `/api/v1/insights/{name}` and the MCP `insight` tool, byte for byte. Reads the
-    /// repository of the current folder, offline.
+    /// Print one insight of the first repository as JSON, or list them.
+    ///
+    /// The output is the numbers of the web pages, `/api/v1/insights/{name}` and the MCP
+    /// `insight` tool, byte for byte. Reads the repository of the current folder, offline.
     Insights {
         /// The insight to compute. Omit it to list every insight.
         name: Option<String>,
         /// Branch, tag, sha or HEAD. Default HEAD.
-        #[arg(long)]
+        #[arg(long, help_heading = "Filter")]
         rev: Option<String>,
         /// `1w`, `1m`, `3m`, `1y` or `all` (default).
-        #[arg(long)]
+        #[arg(long, help_heading = "Filter")]
         period: Option<String>,
         /// Commit filter, as the web pages' text, for example `author:ann !merge`.
-        #[arg(long)]
+        #[arg(long, help_heading = "Filter")]
         q: Option<String>,
         /// `kind` (default) or `scope`, for the label insights.
-        #[arg(long)]
+        #[arg(long, help_heading = "Per insight")]
         label: Option<String>,
         /// `commits` (default), `added`, `deleted` or `net`, for `contributors`.
-        #[arg(long)]
+        #[arg(long, help_heading = "Per insight")]
         metric: Option<String>,
         /// Most rows, for the insights that list rows.
-        #[arg(long)]
+        #[arg(long, help_heading = "Per insight")]
         limit: Option<usize>,
         #[command(flatten)]
         coupling: CouplingArgs,
@@ -138,7 +139,7 @@ pub(crate) enum Command {
         #[arg(long)]
         uninstall: bool,
     },
-    /// Run the server at login: print, install or uninstall a systemd user unit or launchd agent.
+    /// Run the server at login, as a systemd user unit or launchd agent.
     ///
     /// The unit runs this program with the given paths (made absolute) and `--addr` if set,
     /// restarts on failure and logs to journald (Linux) or `~/Library/Logs/gitterrace.log`
@@ -159,12 +160,14 @@ pub(crate) enum Command {
     /// run this again.
     Init,
     /// Write a static copy of the site to a folder, for sharing or hosting.
+    ///
+    /// A folder an earlier export made is replaced whole. Any other non-empty folder is refused
+    /// without `--force`, and so are a symlink and a folder holding a repository being
+    /// exported. An export folder that records no ownership is refused: remove it and export
+    /// again.
     Export {
         /// Folder to write into (created if missing). Default: `./gitterrace-export`. Give it
-        /// first, before any repositories: `export site repo1 repo2`. A folder an earlier
-        /// export made is replaced whole. Any other non-empty folder is refused without
-        /// `--force`, and so are a symlink and a folder holding a repository being exported.
-        /// An export folder that records no ownership is refused: remove it and export again.
+        /// first, before any repositories: `export site repo1 repo2`.
         out: Option<PathBuf>,
         /// Write into a non-empty folder that no earlier export made. Its files are kept, a
         /// file in the site's way is replaced, a folder in its way fails the export. Later
@@ -172,16 +175,16 @@ pub(crate) enum Command {
         #[arg(long)]
         force: bool,
         /// Newest commits to include as pages.
-        #[arg(long, value_name = "N", default_value_t = 500)]
+        #[arg(long, value_name = "N", default_value_t = 500, help_heading = "Size limits")]
         commits: usize,
         /// Largest file to include as a page, in KiB. Larger files are left out of the export.
-        #[arg(long, value_name = "KIB", default_value_t = 512)]
+        #[arg(long, value_name = "KIB", default_value_t = 512, help_heading = "Size limits")]
         file_kb: u64,
         /// Most pages to write, folded diff fragments included. Overrides
         /// `limits.export_pages`. Unset, every page in scope is written. Past a set cap the
         /// export stops and writes nothing.
-        #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..=10_000_000)
-        )]
+        #[arg(long, value_name = "N", help_heading = "Size limits",
+            value_parser = clap::value_parser!(u64).range(1..=10_000_000))]
         export_pages: Option<u64>,
         /// Print no progress. Progress goes to stderr: one updating line on a terminal, a
         /// line every few seconds otherwise.
@@ -199,16 +202,16 @@ pub(crate) enum Command {
 #[derive(clap::Args, Debug, Clone, Default)]
 pub struct CouplingArgs {
     /// Focus file, for `coupling`.
-    #[arg(long)]
+    #[arg(long, help_heading = "Per insight")]
     pub path: Option<String>,
     /// Shared commits a pair needs, for `coupling`. Default 3.
-    #[arg(long = "support")]
+    #[arg(long = "support", help_heading = "Per insight")]
     pub min_support: Option<usize>,
     /// `1` lists pairs across directories too, for `coupling`.
-    #[arg(long)]
+    #[arg(long, help_heading = "Per insight")]
     pub cross_dir: Option<String>,
     /// The person to report, for `knowledge_risk`. `--path` drills a directory.
-    #[arg(long)]
+    #[arg(long, help_heading = "Per insight")]
     pub author: Option<String>,
 }
 
