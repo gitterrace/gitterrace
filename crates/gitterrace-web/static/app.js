@@ -367,6 +367,9 @@
   var V = new URL(HERE).search;
   var body = document.body;
   var STATIC = body.dataset.static !== undefined;
+  // False until every deferred script has run (see gtLazy).
+  var parsed = false;
+  document.addEventListener("DOMContentLoaded", function () { parsed = true; });
   var CSS = {
     send: "send.css", card: "card.css", checkpoints: "checkpoints.css", basket: "basket.css"
   };
@@ -395,7 +398,13 @@
       var t = document.createElement("script");
       t.src = new URL(name + ".js" + V, HERE).href;
       t.onload = one;
-      document.head.appendChild(t);
+      // An added script runs as soon as it arrives, which on a cached reload can be before
+      // nav.js, deferred after this file, has set window.gtNav. Add it once every deferred
+      // script has run: they all run before DOMContentLoaded.
+      if (parsed) document.head.appendChild(t);
+      else document.addEventListener("DOMContentLoaded", function () {
+        document.head.appendChild(t);
+      });
     }
     if (!done) return;
     if (s.ready) done(); else s.wait.push(done);
