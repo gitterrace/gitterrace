@@ -71,12 +71,8 @@ pub const PAGES: &[Page] = &[
     page("`/search`", "Code and commit search", &["/search"]),
     page(
         "`/stats`, `/stats/{page}`",
-        concat!(
-            "Insights on the shared filter and period: activity (with commit types and code ",
-            "frequency), contributors, hotspots (with patterns and coupling), languages, ",
-            "ownership (with knowledge risk, and one page per person). ",
-            "`?rev=` follows any ref",
-        ),
+        "Insights on the shared filter: activity, contributors, hotspots, languages, \
+        ownership, see [using.md](using.md). `?rev=` follows any ref",
         &[
             "/stats",
             "/stats/languages",
@@ -125,27 +121,20 @@ pub const PAGES: &[Page] = &[
     ),
     page(
         "`POST /_repos`, `DELETE /_repos`, `GET /_repos?nonce=N`",
-        "Adds a repository to the running server for `git terrace open`, or takes one off for `git \
-        terrace remove`: loopback, no browser, secret from a 0600 file. The GET proves the secret \
-        by hashing it with the nonce",
+        "Adds or removes a repository on the running server for `git terrace open` and `remove`, \
+        loopback only, see [security.md](security.md)",
         &["/_repos"],
     ),
     page(
         "`POST /_checkpoint`, `GET`/`POST /_viewed`, `POST /_viewed/all`",
-        concat!(
-            "The working tree page's writes: take a checkpoint, mark files viewed, ",
-            "read the marks without the API. Same-origin ",
-            "with the owner cookie, local servers only, and they write only `.git/gitterrace`"
-        ),
+        "The working tree page's writes: take a checkpoint, mark files viewed. Owner-only, see \
+        [security.md](security.md)",
         &["/_checkpoint", "/_viewed", "/_viewed/all"],
     ),
     page(
         "`/_findings`",
-        concat!(
-            "The review basket: `GET` lists it with where each finding's code is now, `POST` ",
-            "adds one, `DELETE` removes some or all. Writes are same-origin with the owner ",
-            "cookie, local servers only, and touch only `.git/gitterrace`"
-        ),
+        "The review basket: `GET` lists, `POST` adds, `DELETE` removes. Writes are owner-only, see \
+        [security.md](security.md)",
         &["/_findings"],
     ),
     page(
@@ -156,11 +145,27 @@ pub const PAGES: &[Page] = &[
     ),
     page(
         "`/_settings`, `/_settings/file`, `POST /_settings/check`",
-        concat!(
-            "The settings page: a form and a plain editor for `config.toml` and `actions.toml`, ",
-            "read, checked and saved on local servers only, same-origin with the owner cookie, ",
-            "never a path from the request"
-        ),
+        "The settings page: a form and an editor for `config.toml` and `actions.toml`, local \
+        servers only, see [security.md](security.md)",
         &["/_settings", "/_settings/file", "/_settings/check"],
     ),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::PAGES;
+
+    /// Long cells wrap the table into a tall column on a phone: the details belong in the
+    /// linked page. Catches any row, not only the ones that were cut.
+    const MAX_DOES: usize = 150;
+
+    #[test]
+    fn route_descriptions_stay_short_enough_for_a_phone_table() {
+        let long: Vec<(&str, usize)> = PAGES
+            .iter()
+            .map(|p| (p.shown, p.does.chars().count()))
+            .filter(|(_, n)| *n > MAX_DOES)
+            .collect();
+        assert!(long.is_empty(), "cells over {MAX_DOES} chars: {long:?}");
+    }
+}

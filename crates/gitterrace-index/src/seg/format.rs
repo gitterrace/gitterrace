@@ -1,4 +1,4 @@
-//! The container layout: header, blocks, table of contents, footer. See docs/architecture.md.
+//! The container layout: header, blocks, table of contents, footer. See seg/store.md.
 //!
 //! A 16 B header, blocks, a table of contents and a 64 B footer. Encoding and the checks of a
 //! parsed footer and toc live here, file access lives in `read` and `write`.

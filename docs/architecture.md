@@ -330,18 +330,18 @@ the prefix.
 | `/commit/{id}`, `/diff/{rev}/{index}`, `/diff-find/{rev}` | A commit's diff, large files fold and load on demand |
 | `/refs`, `/tag/{name}`, `/worktrees`, `/stashes`, `/worktree`, `/worktree/diff/{path}`, `/worktree/find`, `/worktree/raw/{path}`, `/worktree/blob/{path}` | Git state: branches, tags, worktrees, stashes and uncommitted changes, each file as diff, bytes or page |
 | `/search` | Code and commit search |
-| `/stats`, `/stats/{page}` | Insights on the shared filter and period: activity (with commit types and code frequency), contributors, hotspots (with patterns and coupling), languages, ownership (with knowledge risk, and one page per person). `?rev=` follows any ref |
+| `/stats`, `/stats/{page}` | Insights on the shared filter: activity, contributors, hotspots, languages, ownership, see [using.md](using.md). `?rev=` follows any ref |
 | `/events`, `/api/{files,refs,last,insight,progress}` | Live updates and the fragments pages fetch, such as a file's card |
 | `/api/v1/...` | JSON API, see [api.md](api.md) |
 | `/go/{repo-id}/{sha}/{path}` | Permalink: finds the served repository by id |
 | `/_send/targets` | Send to targets as JSON template parts, filled in by the page |
 | `/r/{name}/...`, `/api/repos` | The prefix of every per-repository row above, also when one is served; and the server-wide list the switcher reads |
 | `/_dirty` | The repositories with uncommitted work, as JSON the home page fetches to fill its chips after the rows render |
-| `POST /_repos`, `DELETE /_repos`, `GET /_repos?nonce=N` | Adds a repository to the running server for `git terrace open`, or takes one off for `git terrace remove`: loopback, no browser, secret from a 0600 file. The GET proves the secret by hashing it with the nonce |
-| `POST /_checkpoint`, `GET`/`POST /_viewed`, `POST /_viewed/all` | The working tree page's writes: take a checkpoint, mark files viewed, read the marks without the API. Same-origin with the owner cookie, local servers only, and they write only `.git/gitterrace` |
-| `/_findings` | The review basket: `GET` lists it with where each finding's code is now, `POST` adds one, `DELETE` removes some or all. Writes are same-origin with the owner cookie, local servers only, and touch only `.git/gitterrace` |
+| `POST /_repos`, `DELETE /_repos`, `GET /_repos?nonce=N` | Adds or removes a repository on the running server for `git terrace open` and `remove`, loopback only, see [security.md](security.md) |
+| `POST /_checkpoint`, `GET`/`POST /_viewed`, `POST /_viewed/all` | The working tree page's writes: take a checkpoint, mark files viewed. Owner-only, see [security.md](security.md) |
+| `/_findings` | The review basket: `GET` lists, `POST` adds, `DELETE` removes. Writes are owner-only, see [security.md](security.md) |
 | `/_launch` | Owner launch: `POST` hands the holder of the 0600 secret a one-time ticket, `GET ?t=` spends it and sets the HttpOnly owner cookie every write needs |
-| `/_settings`, `/_settings/file`, `POST /_settings/check` | The settings page: a form and a plain editor for `config.toml` and `actions.toml`, read, checked and saved on local servers only, same-origin with the owner cookie, never a path from the request |
+| `/_settings`, `/_settings/file`, `POST /_settings/check` | The settings page: a form and an editor for `config.toml` and `actions.toml`, local servers only, see [security.md](security.md) |
 
 <!-- END GENERATED: routes -->
 

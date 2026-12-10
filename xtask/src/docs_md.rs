@@ -78,7 +78,7 @@ mod tests {
         ("payload", 154),
         ("scripts", 322),
         ("cache", 165),
-        ("routes", 270),
+        ("routes", 263),
     ];
     use crate::facts;
     use crate::out::Out;
