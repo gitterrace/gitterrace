@@ -1,0 +1,11 @@
+id: no-bare-digit-absence
+valid:
+  - 'fn t() { assert!(!body.contains("1970-01-01")); }'
+  - 'fn t() { assert!(body.contains("1970")); }'
+  - 'fn t() { assert!(!body.contains("v12x")); }'
+  - 'fn t() { assert!(!body.contains(r#"data-n="0""#)); }'
+invalid:
+  - 'fn t() { assert!(!body.contains("1970")); }'
+  - 'fn t() { assert!(!body.contains("1970"), "{body}"); }'
+  - 'fn t() { assert!(!page.html().contains("404"), "page"); }'
+  - 'fn t() { assert!( ! body.contains(&"0") ); }'
