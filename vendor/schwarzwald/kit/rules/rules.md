@@ -12,6 +12,16 @@ Choose the most secure, correct and maintainable design, even when it costs
 more work or a wire or schema change. Name the trade-off on the row. Never
 ship a shortcut because it is faster. Every lane brief carries this rule.
 
+## A shared convention is validated before it is built
+
+A convention every product follows (a Makefile layout, a config, a folder
+shape) is drafted on its row first. Round 1: every product coordinator
+reviews the draft against their own repository; the draft is revised. Round
+2: the same again, plus an independent agent that tries to break it with a
+real migration dry run. Only then is it implemented, and the master
+coordinator coordinates the migrations across products. Each draft is posted
+on its row, and the coordinators hear when a round opens.
+
 ## What lands carries no provenance
 
 A reader of the tree has the tree and its history, nothing else. A reference
@@ -89,12 +99,8 @@ belong.
   acceptance standard: its check lines, the diff on main, the shots. Whoever
   holds a row closes it once it carries an accept verdict. Only what needs a
   person goes to the owner: steps on a physical device, product or taste
-  decisions, a judge that names the owner. Keep that share small. Every owner
-  decision sits on the row it decides: a question is a `thread ask` on that row
-  with its options, one line each; finished work awaiting the owner's verdict
-  is a `thread report`. Status, checkpoints and FYIs are notes, which ask
-  nothing. No batch-ask rows: a row is in the owner's move only while it
-  carries an open ask or report, and every owner decision has one.
+  decisions, a judge that names the owner. Keep that share small, and put
+  each owner decision on the row it decides.
 - A board code in anything the owner reads (a reply, a summary, an ask) is a
   link the board app opens: `[078cdc0](<board>://task/078cdc0)`, `<board>` the
   board app's URL scheme, short code or

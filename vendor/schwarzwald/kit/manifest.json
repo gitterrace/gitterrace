@@ -2,7 +2,7 @@
   "version": 2,
   "schwarzwald": null,
   "dirty": false,
-  "date": "2026-12-10T00:10:54Z",
+  "date": "2026-12-10T03:36:38Z",
   "items": [
     "bin",
     "changelog-gen",
@@ -80,7 +80,7 @@
     "tools"
   ],
   "files": {
-    "README.md": "2de8a3f974ca3b35cad7aa072088f17b8159352c2eac9f516c1fd3d4c51f16f1",
+    "README.md": "5059197b8ea91f365b0a2864c1cd86677dadc6f90f864b38cd6f356665eae095",
     "check.py": "3ed3a64974920449634d1ce730ed0866944aebec2b0ae50d4d2e062a887fb58c",
     "common/Cargo.toml": "2e24d8efea4c1c0d85086ec9fb88207c554efe7992dbf53eec9e052adae498d0",
     "common/rustfmt.toml": "dd70402f4c840303db9ec2afce7480a63198f972d1ae7b4cb07327511b4da4fa",
@@ -1073,9 +1073,9 @@
     "lint/shortcut-switch.py": "40b4c9ce172d5c4fe4ff07d35fa9bcc638f7a61bd4cf138e16c9386470ddcfe2",
     "lint/site-frame.py": "bc13057e043ddc0915be6cc0965e2ca54487b902e18f9a83c064ac226d16390a",
     "rules/deny.toml": "23d5b06ab976d0ac310af02689174f72bdd4c9d0337a4ed4428e35fb07ca9a6b",
-    "rules/rules.md": "b12bd1cc033f08e20d972c62b70d5524c3c3627b8c46f723f2a0fb55d5c6bc6d",
+    "rules/rules.md": "5078cdace27be296f5496588b9628ab17dc5232a5911b8767e1060bcc509f982",
     "site/csp.txt": "ecfe3c921feb32934cbbd8ef9b7cdb80babc28c3d0623f0696e2a97c6b14ac2f",
-    "site/frame.css": "3c0cf22d94fa81ece0fad79b12c3c9d1ce7114e8ef49caa50bb3d714ebf4bba7",
+    "site/frame.css": "9c94ba403ad927d2bc0ec68b37b0715788af0a5bcf3a20bf9e28d46bfdd75c65",
     "site/landing.css": "14657219a0e39bcccce57a8c688bdbbfa2d8a46767338978eb4aecb18dd07617",
     "site/outline.js": "83678e309ac445a6cdeb27a180a170e3f35ed9eef0b161d956c86c4e3982eb46",
     "site/outline.sha256": "61e34465cafde1eae37535874c9f202e587b689f2867554e762762b881d40770",

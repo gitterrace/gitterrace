@@ -116,7 +116,10 @@ body:not([data-kind=landing]) .frame>main{max-width:760px}
    and links: the brand is the way home. */
 @media (max-width:640px){
 .top .docsmenu{display:block}
-.bar:has(>.docsmenu)>.brand,.bar:has(>.docsmenu)>a:not(.gh){display:none}}
+.bar:has(>.docsmenu)>.brand,.bar:has(>.docsmenu)>a:not(.gh){display:none}
+/* A bar with neither menu cannot fold its links: on a phone it keeps the brand (it goes home)
+   and the source link, and the other links wait in the footer, so nothing runs past the edge. */
+.bar:not(:has(>.docsmenu,>.more))>a:not(.brand,.gh){display:none}}
 @media (max-width:999px){
 .frame{display:block}
 .frame>.rail{display:none}
