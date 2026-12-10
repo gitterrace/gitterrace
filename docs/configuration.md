@@ -4,53 +4,57 @@
 
 One optional file, `config.toml`, in `$XDG_CONFIG_HOME/gitterrace` or
 `~/.config/gitterrace`, or `%APPDATA%\gitterrace` on Windows (`--config DIR`
-picks another folder). It is never read from a served repository. A flag beats
-the file, the file beats the default. Unknown keys warn, invalid values stop
-startup naming the key. `git terrace config` prints what is in force and where
-each value came from. `git terrace init` writes the file with every setting
-commented out at its default, and keeps one that exists.
+picks another folder). It is never read from a served repository. Actions live
+in their own file, `actions.toml`, because they run commands.
+
+## How it is read
+
+A flag beats the file, the file beats the default. Unknown keys warn, invalid
+values stop startup naming the key. `git terrace config` prints what is in force
+and where each value came from. `git terrace init` writes the file with every
+setting commented out at its default, and keeps one that exists.
+
+## Reloading
 
 A running server reloads `config.toml` within a second of an edit. An invalid
 edit is logged with the key and the old settings stay. Open pages show "Updated,
 refresh". Settings marked "Needs a restart" log a warning and keep their running
 value.
 
-Per-repository overrides go under `[repo.NAME]` (the repository's folder name)
-and take `exclude`, a list of path globs added to `insights.exclude`.
-`[repo.NAME.features]` turns a feature off for that repository only, with the
-keys of `[features]` set to `false`. It never turns one on, and the server-wide
-ones (`repo_admin_enabled`, `settings_enabled`, `picker_enabled`,
-`credit_enabled`, `api_enabled`, `mcp_resources_enabled`) are refused there.
+## Per repository
+
+Overrides go under `[repo.NAME]` (the repository's folder name):
+
+- `exclude`: a list of path globs added to `insights.exclude`.
+- `[repo.NAME.features]`: turns a feature off for that repository only, with the
+  keys of `[features]` set to `false`. It never turns one on, and the
+  server-wide ones (`repo_admin_enabled`, `settings_enabled`, `picker_enabled`,
+  `credit_enabled`, `api_enabled`, `mcp_resources_enabled`) are refused there.
+
+## Public servers
 
 A feature that shows this machine or changes it (working tree, live updates,
 actions, adding repositories, the settings page) stays off on a public server
 whatever `[features]` says: the file can turn a feature off, never past what
 `--public` or the loopback check allows.
 
-Actions live in their own file, `actions.toml`, because they run commands.
+## Sections
 
-## Names
-
-One rule for every key and flag. A renamed key gets no alias: the old name warns
-as unknown and the default applies.
-
-| Holds | Form | Example |
-| --- | --- | --- |
-| a size | integer ending in `_kb` or `_mb` (KiB, MiB), `_px` or `_chars` | `limits.text_kb` |
-| a duration | integer ending in `_ms` or `_secs` | `watch.rescan_secs` |
-| a count | integer ending in the plural it counts | `api.blame_lines` |
-| a switch | bool with a predicate prefix (`is_`, `has_`, `needs_`, `include_`) or the `enabled` gate of its section | `insights.include_bots` |
-| a feature switch | `[features]` bool ending in `_enabled`: whether a feature or loop runs. `include_` only says what data counts | `features.blame_enabled` |
-| any key | snake_case, never `max` or `min`: the section already says it is a limit | `limits.log_pages` |
-| a flag that sets a key | the key's name with dashes, `--no-<section>` for an `enabled` gate | `--export-pages` sets `limits.export_pages` |
-
-Exceptions, each on purpose:
-
-| Name | Why |
+| Section | Holds |
 | --- | --- |
-| `multi.depth` | a level, not a count |
-| `index.build_on_start` | a predicate prefix hides what it does |
-| `--public` (sets `server.is_public`) | the terse surface of a precise key |
+| [`[server]`](#server) | Address, public mode, host names, live streams, request timeout. |
+| [`[watch]`](#watch) | Noticing new commits and refs while running. |
+| [`[index]`](#index) | Building the commit index. |
+| [`[resources]`](#resources) | Memory and job budgets. |
+| [`[limits]`](#limits) | Sizes and counts that cap what a page, a search, an action or an export handles. |
+| [`[api]`](#api) | Caps on JSON API answers. |
+| [`[insights]`](#insights) | What the insights pages count and show. |
+| [`[display]`](#display) | Theme, dates, diff and sidebar look. |
+| [`[features]`](#features) | Switches for every feature and loop. |
+| [`[review]`](#review) | Checkpoints, the review basket and the review plan. |
+| [`[multi]`](#multi) | Searching folders for repositories. |
+| [`[links]`](#links) | Permalink form and where `git terrace open` looks. |
+| [`[agents]`](#agents) | Matching agent sessions to commits. |
 
 ## `[server]`
 
@@ -179,12 +183,20 @@ Exceptions, each on purpose:
 - `period` (string, default `"all"`): Period the insights pages use when the URL
   names none: `1w`, `1m`, `3m`, `1y` or `all`. The API and MCP default to `all`.
   Their `period` parameter picks one.
-- `pages` (list of strings, default
-  `["activity", "contributors", "hotspots", "languages", "ownership", "types", "frequency", "patterns"]`):
-  Insights pages, in the order the tabs show them: `activity`, `contributors`,
-  `hotspots`, `languages` and `ownership`, plus the sections `types` and
-  `frequency` (on Activity) and `patterns` (on Hotspots). Leave one out to stop
-  serving it. `features.insights_enabled` switches them all.
+- `pages` (list of strings): Insights pages, in the order the tabs show them:
+  `activity`, `contributors`, `hotspots`, `languages` and `ownership`, plus the
+  sections `types` and `frequency` (on Activity) and `patterns` (on Hotspots).
+  Leave one out to stop serving it. `features.insights_enabled` switches them
+  all.
+  Default:
+  - `activity`
+  - `contributors`
+  - `hotspots`
+  - `languages`
+  - `ownership`
+  - `types`
+  - `frequency`
+  - `patterns`
 
 ## `[display]`
 
@@ -297,12 +309,23 @@ Exceptions, each on purpose:
   the notes you wrote.
 - `plan_files` (integer, default `200`): Most files `review_plan` lists. The
   rest count in `total_files`.
-- `test_siblings` (list of strings, default
-  `["{dir}/{stem}_test.{ext}", "{dir}/{stem}.test.{ext}", "{dir}/{stem}.spec.{ext}", "{dir}/test_{stem}.{ext}", "{dir}/{stem}_spec.{ext}", "{dir}/{stem}_tests.{ext}", "{dir}/tests.{ext}", "{dir}/{stem}/tests.{ext}", "{dir}/__tests__/{stem}.*", "{dir}/tests/{stem}.*", "tests/**/{stem}.*", "tests/{stem}_*.*"]`):
-  Patterns that say a file has a test next to it. `{dir}`, `{stem}` and `{ext}`
-  stand for the changed file's folder, name and extension. A file that matches
-  one, or sits under a `test`, `tests`, `__tests__` or `spec` folder, is a test
-  itself.
+- `test_siblings` (list of strings): Patterns that say a file has a test next to
+  it. `{dir}`, `{stem}` and `{ext}` stand for the changed file's folder, name
+  and extension. A file that matches one, or sits under a `test`, `tests`,
+  `__tests__` or `spec` folder, is a test itself.
+  Default:
+  - `{dir}/{stem}_test.{ext}`
+  - `{dir}/{stem}.test.{ext}`
+  - `{dir}/{stem}.spec.{ext}`
+  - `{dir}/test_{stem}.{ext}`
+  - `{dir}/{stem}_spec.{ext}`
+  - `{dir}/{stem}_tests.{ext}`
+  - `{dir}/tests.{ext}`
+  - `{dir}/{stem}/tests.{ext}`
+  - `{dir}/__tests__/{stem}.*`
+  - `{dir}/tests/{stem}.*`
+  - `tests/**/{stem}.*`
+  - `tests/{stem}_*.*`
 
 ## `[multi]`
 
@@ -330,3 +353,26 @@ Exceptions, each on purpose:
 - `roots` (list of strings, default `["~/.claude/projects"]`): Folders holding
   the transcripts, each an absolute path or one starting with `~/`. No other
   expansion is done and a relative path is refused.
+
+## Names
+
+One rule for every key and flag. A renamed key gets no alias: the old name warns
+as unknown and the default applies.
+
+| Holds | Form | Example |
+| --- | --- | --- |
+| a size | integer ending in `_kb` or `_mb` (KiB, MiB), `_px` or `_chars` | `limits.text_kb` |
+| a duration | integer ending in `_ms` or `_secs` | `watch.rescan_secs` |
+| a count | integer ending in the plural it counts | `api.blame_lines` |
+| a switch | bool with a predicate prefix (`is_`, `has_`, `needs_`, `include_`) or the `enabled` gate of its section | `insights.include_bots` |
+| a feature switch | `[features]` bool ending in `_enabled`: whether a feature or loop runs. `include_` only says what data counts | `features.blame_enabled` |
+| any key | snake_case, never `max` or `min`: the section already says it is a limit | `limits.log_pages` |
+| a flag that sets a key | the key's name with dashes, `--no-<section>` for an `enabled` gate | `--export-pages` sets `limits.export_pages` |
+
+Exceptions, each on purpose:
+
+| Name | Why |
+| --- | --- |
+| `multi.depth` | a level, not a count |
+| `index.build_on_start` | a predicate prefix hides what it does |
+| `--public` (sets `server.is_public`) | the terse surface of a precise key |
