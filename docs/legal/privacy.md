@@ -45,7 +45,7 @@ in your browser, and only when you trigger it:
 
 | Key                | Storage      | What it is                      |
 | ------------------ | ------------ | ------------------------------- |
-| `gitterrace-theme` | localStorage | The light/dark theme you picked |
+| `site-theme`       | localStorage | The color theme you picked      |
 
 It is not an identifier, it is not readable by anyone but your own browser, and
 it is not transmitted anywhere. No consent banner is needed: § 25 (2) No. 2
