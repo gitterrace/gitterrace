@@ -3,6 +3,17 @@
 What gitterrace protects, from whom, and what holds each door shut. To report a
 vulnerability, see [SECURITY.md](../SECURITY.md).
 
+| Section | Answers |
+| --- | --- |
+| [What it writes](#what-it-writes) | What gitterrace stores, and where |
+| [Assets](#assets) | What is worth protecting |
+| [Actors](#actors) | Who might attack |
+| [Verifying a release](#verifying-a-release) | How to check a download |
+| [Doors and what holds them](#doors-and-what-holds-them) | The protection of each entry point |
+| [Agent transcripts](#agent-transcripts) | The caps and redaction on transcript reads |
+| [Multi-user host](#multi-user-host) | Loopback on a shared machine |
+| [Accepted risks](#accepted-risks) | What is left, and why |
+
 ## What it writes
 
 gitterrace never writes your repository or your working tree: no object, ref,
@@ -52,18 +63,22 @@ them, owner-only, and removed when the feature is switched off.
 
 Every archive has a `.sha256` file and a build provenance attestation:
 `gh attestation verify <archive> --repo gitterrace/gitterrace`. The Linux
-archives also rebuild byte for byte. Check out the release tag with its tags
-(`git clone --branch vX.Y.Z`), install the toolchain `rust-toolchain.toml`
-names, then run
-`bash vendor/schwarzwald/kit/tools/repro-check.sh --version X.Y.Z .`. It builds
-the release binary and the archive twice, in two trees at different
-paths, and fails naming the file, the offset and any host path that differs.
+archives also rebuild byte for byte. CI runs the check on every push. macOS and
+Windows builds are not reproducible: ld64 and codesign stamp their own data.
+
+To rebuild a release:
+
+1. Check out the release tag with its tags (`git clone --branch vX.Y.Z`).
+2. Install the toolchain `rust-toolchain.toml` names.
+3. Run `bash vendor/schwarzwald/kit/tools/repro-check.sh --version X.Y.Z .`. It
+   builds the release binary and the archive twice, in two trees at different
+   paths, and fails naming the file, the offset and any host path that differs.
+
 To compare with a download, run `bash scripts/release/repro-run.sh
 x86_64-unknown-linux-gnu` inside `eval "$(bash
 vendor/schwarzwald/kit/tools/repro-env.sh X.Y.Z)"` and compare
 `sha256sum target/repro/gitterrace-x86_64-unknown-linux-gnu.tar.gz` with the
-release's `.sha256`. macOS and Windows builds are not reproducible: ld64 and
-codesign stamp their own data. CI runs the check on every push.
+release's `.sha256`.
 
 ## Doors and what holds them
 
@@ -83,13 +98,31 @@ codesign stamp their own data. CI runs the check on every push.
 | `open` and `gitterrace://` | the OS | Strict link parse, only known clones, no network for an unknown id |
 | Static export | wherever it is hosted | No local pages, the content security policy in a `_headers` file the host must apply |
 | Action arguments | the runner | A repository name or path that starts with `-` never opens an argv element without a `--` or a literal prefix: refused at load, and again by the runner |
-| Agent transcripts | loopback only, off by default | `agents.enabled` read from `config.toml` alone, so no repository can turn it on. Roots are absolute or `~/` paths with no other expansion. Only the folders computed from the served repository's own directories are read, never listed from the root. No link is followed and only regular `<uuid>.jsonl` files open, under caps on line, file, file count and total bytes. A prompt snippet that looks like a credential is replaced whole, lines under 12 characters are never hashed, and the page asks the API from the browser so no transcript text sits in a cached page. Answered 404 on a public server, absent from an export, and with the feature off nothing is listed or opened |
+| Agent transcripts | loopback only, off by default | `agents.enabled` read from `config.toml` alone, so no repository can turn it on. Answered 404 on a public server, absent from an export. [More below](#agent-transcripts) |
 | Repository content | rendered pages | Escaped, inline script refused, actions never load from the repository |
 
 Tests walk every route of the built server, so a new route is covered without a
 new test. Each must be classified public or local, dark on a public server when
 local, send `nosniff` and the policy, read nothing outside the tree, and refuse
 a write without its token.
+
+## Agent transcripts
+
+What holds the door for `agents.enabled`:
+
+- `agents.enabled` is read from `config.toml` alone, so no repository can turn
+  it on.
+- Roots are absolute or `~/` paths with no other expansion.
+- Only the folders computed from the served repository's own directories are
+  read, never listed from the root.
+- No link is followed and only regular `<uuid>.jsonl` files open, under caps on
+  line, file, file count and total bytes.
+- A prompt snippet that looks like a credential is replaced whole, and lines
+  under 12 characters are never hashed.
+- The page asks the API from the browser, so no transcript text sits in a
+  cached page.
+- Answered 404 on a public server, absent from an export, and with the feature
+  off nothing is listed or opened.
 
 ## Multi-user host
 
@@ -157,15 +190,17 @@ nothing about who is asking, and a secret in a page is a secret given away.
   account or a folder other users can write to is not supported.
 - Styles allow inline rules on a response that renders a mermaid diagram, and
   on no other page. Mermaid writes a `<style>` and style attributes into its
-  SVG, and neither takes a nonce or a hash. The page policy is strict by
-  default (`style-src 'self'`). A page that renders a diagram carries a
-  response extension the guard reads, and only that response gets
-  `'unsafe-inline'`. An absent extension means strict. A style cannot run
-  code, but it can restyle the page or leak through selectors, so the scope
-  stays as narrow as the diagram. A static export writes the strict policy for
-  every path and one rule per page with a diagram that swaps in the loose one.
-  A host applies rules in file order, so the swap detaches the header and sets
-  it again. A path a host rule cannot name, or a page past the rule limit,
-  keeps the strict policy and its diagram stays unstyled. The crawl in
-  `crawl_tests.rs` fails on an inline style or a loose policy anywhere else,
-  and the `csp-style` browser check loads a diagram page and plain pages.
+  SVG, and neither takes a nonce or a hash.
+  - The page policy is strict by default (`style-src 'self'`). A page that
+    renders a diagram carries a response extension the guard reads, and only
+    that response gets `'unsafe-inline'`. An absent extension means strict.
+  - A style cannot run code, but it can restyle the page or leak through
+    selectors, so the scope stays as narrow as the diagram.
+  - A static export writes the strict policy for every path and one rule per
+    page with a diagram that swaps in the loose one. A host applies rules in
+    file order, so the swap detaches the header and sets it again. A path a
+    host rule cannot name, or a page past the rule limit, keeps the strict
+    policy and its diagram stays unstyled.
+  - The crawl in `crawl_tests.rs` fails on an inline style or a loose policy
+    anywhere else, and the `csp-style` browser check loads a diagram page and
+    plain pages.
