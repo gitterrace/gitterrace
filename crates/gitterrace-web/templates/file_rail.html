@@ -7,5 +7,7 @@
 {%- endfor %}
 </ul>
 {%- if !more_anchor.is_empty() %}
-<p class="muted more"><a href="#{{ more_anchor }}">and {{ more }} more files</a></p>
+<p class="muted more">{#- -#}
+<a href="#{{ more_anchor }}" data-rail-more data-batch="{{ batch }}">{#- -#}
+and {{ more }} more files</a></p>
 {%- endif %}</nav>

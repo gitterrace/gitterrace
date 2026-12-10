@@ -50,10 +50,60 @@
   // A click names the file at once: the observer catches up once the page has scrolled.
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("[data-rail] a");
-    if (a) {
+    if (a && !a.hasAttribute("data-rail-more")) {
       pinned = a.getAttribute("href").slice(1);
       mark(pinned);
     }
+  });
+  // The rail lists a capped number of files. The control after them adds the next batch from
+  // the file sections, so every file is reachable from the rail. Without this script it stays
+  // a link to the first file left out.
+  function rowFor(sec) {
+    var path = sec.getAttribute("data-path") || "";
+    var cut = path.lastIndexOf("/");
+    var li = document.createElement("li");
+    li.setAttribute("data-f", sec.id);
+    var a = document.createElement("a");
+    a.href = "#" + sec.id;
+    a.title = path;
+    var b = document.createElement("b");
+    b.textContent = path.slice(cut + 1);
+    var dir = document.createElement("span");
+    dir.className = "dir";
+    dir.textContent = cut < 0 ? "" : path.slice(0, cut + 1);
+    a.appendChild(b);
+    a.appendChild(dir);
+    li.appendChild(a);
+    var counts = sec.querySelector("header .counts");
+    if (counts) li.appendChild(counts.cloneNode(true));
+    return li;
+  }
+  function showMore(ctl) {
+    var list = ctl.closest("[data-rail]").querySelector("ul");
+    var secs = Array.prototype.slice.call(document.querySelectorAll("section.file[id]"));
+    var batch = parseInt(ctl.getAttribute("data-batch"), 10) || 50;
+    var from = list.querySelectorAll("li[data-f]").length;
+    var first = null;
+    secs.slice(from, from + batch).forEach(function (s) {
+      var li = rowFor(s);
+      first = first || li;
+      list.appendChild(li);
+    });
+    var left = secs.length - list.querySelectorAll("li[data-f]").length;
+    if (left > 0) {
+      ctl.textContent = "and " + left + " more files";
+      ctl.setAttribute("href", "#" + secs[from + batch].id);
+    } else {
+      ctl.parentNode.remove();
+    }
+    if (first) first.querySelector("a").focus();
+    start();
+  }
+  document.addEventListener("click", function (e) {
+    var ctl = e.target.closest && e.target.closest("[data-rail-more]");
+    if (!ctl || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    showMore(ctl);
   });
   // Viewed state is read from the sections diffs-viewed.js marks, so the two never disagree.
   function viewed() {

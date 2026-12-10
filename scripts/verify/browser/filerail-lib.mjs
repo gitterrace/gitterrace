@@ -9,6 +9,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { eachBrowser, serve, sh, commitAll, ready } from '../../lib/browser-lib.mjs';
+import { clickThrough } from '../../lib/click-lib.mjs';
 
 function makeRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'gt-rail-'));
@@ -105,5 +106,56 @@ export function checks(env) {
       rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   }
-  return { fileRail, railNameDir };
+  // A working tree of 60 changed files lists 50 in the rail. "and 10 more files" is a control:
+  // it keeps off the rail's edge, a press adds the rest as rows, and the keyboard reaches it.
+  async function railMore() {
+    const dir = mkdtempSync(join(tmpdir(), 'gt-railmore-'));
+    sh(dir, 'git', 'init', '-q', '-b', 'main');
+    const names = Array.from({ length: 60 }, (_, i) => `d/f${String(i).padStart(2, '0')}.txt`);
+    mkdirSync(join(dir, 'd'));
+    for (const n of names) writeFileSync(join(dir, n), 'one\n');
+    commitAll(dir, 'init');
+    for (const n of names) writeFileSync(join(dir, n), 'two\n');
+    const srv = await serve(bin, dir, cfg);
+    try {
+      await eachBrowser(browsers, context, async (ctx, name) => {
+        const where = `rail-more ${name}`;
+        const p = await ctx.newPage({ viewport: { width: 1440, height: 900 } });
+        await p.goto(`${srv.base}/worktree`, { waitUntil: 'load' });
+        await ready(p, 'diffs-rail');
+        const n0 = await p.$$eval('[data-rail] li', (l) => l.length);
+        say(n0 === 50, `${where}: 50 rows to begin with`, `${where}: ${n0} rows`);
+        const gap = await p.$eval('[data-rail-more]', (a) => {
+          const r = a.closest('[data-rail]').getBoundingClientRect();
+          const b = a.getBoundingClientRect();
+          return Math.min(b.left - r.left, r.right - b.right);
+        });
+        say(gap >= 8, `${where}: the control keeps off the rail's edge`,
+          `${where}: the control is ${gap}px from the edge`);
+        await p.focus('[data-rail-more]');
+        await p.keyboard.press('Enter');
+        const n1 = await p.waitForFunction(() =>
+          document.querySelectorAll('[data-rail] li').length === 60, null,
+        { timeout: 5000 }).then(() => true, () => false);
+        say(n1, `${where}: the control adds the rest of the files`,
+          `${where}: rows after the press: ${await p.$$eval('[data-rail] li', (l) => l.length)}`);
+        const gone = await p.$('[data-rail-more]');
+        say(!gone, `${where}: the control goes when none are left`, `${where}: control stays`);
+        // The worktree page is live: clickThrough clicks again when a refresh ate the press.
+        const cur = await clickThrough(p, '[data-rail] li[data-f="f59"] a', (q, t) =>
+          q.waitForFunction(() =>
+            document.querySelector('[data-rail] li[aria-current]')
+              ?.getAttribute('data-f') === 'f59', null, { timeout: t }),
+        'marked f59 current', 5000).then(() => true, () => false);
+        say(cur, `${where}: an added row jumps to its file`, `${where}: added row not current`);
+        await p.close();
+      });
+    } catch (e) {
+      r.fail(`rail-more: ${e && e.stack}`);
+    } finally {
+      srv.stop();
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
+  }
+  return { fileRail, railNameDir, railMore };
 }

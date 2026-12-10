@@ -1,7 +1,8 @@
 //! The file rail beside a diff: one list row per changed file, linking to the file's `#fN`
 //! anchor. At most `DOM_ROWS` rows are written and a link to the first file left out follows,
-//! so a diff of thousands of files stays inside its DOM budget. The page script marks the
-//! current and the viewed rows.
+//! so a diff of thousands of files stays inside its DOM budget. Without script the link jumps
+//! to that file. The page script turns it into a control that adds the next `DOM_ROWS` rows
+//! from the file sections. The page script marks the current and the viewed rows.
 
 use askama::Template;
 
@@ -23,6 +24,8 @@ struct Rail {
     /// The anchor of the first file not listed, empty when all are.
     more_anchor: String,
     more: usize,
+    /// How many rows one press of the control adds.
+    batch: usize,
 }
 
 /// The rail for `files`, or `""` when there is none to list (the page then keeps one column).
@@ -35,7 +38,7 @@ pub(crate) fn render<'a>(files: impl IntoIterator<Item = &'a FileStatRow>) -> St
     let more = all.len().saturating_sub(DOM_ROWS);
     let more_anchor = all.get(DOM_ROWS).map(|f| f.anchor.clone()).unwrap_or_default();
     // A template that fails leaves the rail out: the files card still lists every file.
-    Rail { rows, more_anchor, more }.render().unwrap_or_default()
+    Rail { rows, more_anchor, more, batch: DOM_ROWS }.render().unwrap_or_default()
 }
 
 fn row(f: &FileStatRow) -> RailRow {
@@ -92,7 +95,7 @@ mod tests {
         let files: Vec<FileStatRow> = (0..120).map(|i| row(i, "d/f.rs")).collect();
         let html = render(&files);
         assert_eq!(html.matches("<li ").count(), super::DOM_ROWS);
-        assert!(html.contains("href=\"#f50\">and 70 more files"));
+        assert!(html.contains("href=\"#f50\" data-rail-more data-batch=\"50\">and 70 more files"));
         let few: Vec<FileStatRow> = (0..3).map(|i| row(i, "d/f.rs")).collect();
         assert!(!render(&few).contains("more files"));
     }
