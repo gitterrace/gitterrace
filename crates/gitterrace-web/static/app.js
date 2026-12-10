@@ -367,8 +367,10 @@
   var V = new URL(HERE).search;
   var body = document.body;
   var STATIC = body.dataset.static !== undefined;
-  // False until every deferred script has run (see gtLazy).
-  var parsed = false;
+  // False until every deferred script has run (see gtLazy). This file must be deferred, so it
+  // runs before DOMContentLoaded. Loaded any later (async, injected) the event is already
+  // gone, so a finished document counts as parsed instead of waiting forever.
+  var parsed = document.readyState === "complete";
   document.addEventListener("DOMContentLoaded", function () { parsed = true; });
   var CSS = {
     send: "send.css", card: "card.css", checkpoints: "checkpoints.css", basket: "basket.css"
