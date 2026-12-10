@@ -61,11 +61,21 @@ if full="$(git -C "$repo" rev-parse --symbolic-full-name "${rev:-HEAD}" 2>/dev/n
 fi
 if [ -n "$remote" ]; then
     limit="${CLONE_FETCH_TIMEOUT:-60}"
-    git -C "$repo" fetch -q "$remote" & fpid=$!
-    ( sleep "$limit"; kill "$fpid" 2>/dev/null ) >/dev/null 2>&1 & wpid=$!
-    frc=0; wait "$fpid" || frc=$?
-    kill "$wpid" 2>/dev/null || true
-    wait "$wpid" 2>/dev/null || true
+    # The fetch carries its own deadline, so no sleeper outlives a quick fetch.
+    frc=0
+    if command -v timeout >/dev/null 2>&1; then
+        timeout "$limit" git -C "$repo" fetch -q "$remote" || frc=$?
+    elif command -v gtimeout >/dev/null 2>&1; then
+        gtimeout "$limit" git -C "$repo" fetch -q "$remote" || frc=$?
+    else
+        git -C "$repo" fetch -q "$remote" & fpid=$!
+        sleep "$limit" & spid=$!
+        # A subshell cannot wait on a sibling: it polls the sleeper, which the parent ends.
+        ( while kill -0 "$spid" 2>/dev/null; do sleep 1; done; kill "$fpid" 2>/dev/null ) >/dev/null 2>&1 & wpid=$!
+        wait "$fpid" || frc=$?
+        kill "$spid" "$wpid" 2>/dev/null || true
+        wait "$spid" "$wpid" 2>/dev/null || true
+    fi
     [ "$frc" = 0 ] ||
         { echo "clone.sh: refused: fetching remote '$remote' failed or took over ${limit}s (rc=$frc); '${rev}' may be stale" >&2; exit 1; }
 fi

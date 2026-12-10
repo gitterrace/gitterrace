@@ -30,6 +30,14 @@ MUTANTS = {
         'fake = fake_dir / "cargo"',
         'fake = fake_dir / "cargx"',
     ),
+    "probe timeout": (
+        "cmd, capture_output=True, text=True, timeout=PROBE_SECONDS",
+        "cmd, capture_output=True, text=True",
+    ),
+    "no list no prune": (
+        "    if live is None:\n        return [",
+        "    if live is None and False:\n        return [",
+    ),
     "busy gate": (
         '    if not quiet():\n        return "\\n".join',
         "    if False:\n        return \"\\n\".join",

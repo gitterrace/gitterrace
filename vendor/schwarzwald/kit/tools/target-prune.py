@@ -51,6 +51,8 @@ from pathlib import Path
 
 HASH = re.compile(r"^(?:.*-)?([0-9a-f]{16})$")
 DAY = 86400
+# A process listing that does not answer (paused system daemons) must never hold a gate open.
+PROBE_SECONDS = 10.0
 
 
 def unit_hash(name: str) -> str | None:
@@ -185,36 +187,44 @@ def prune_profile(profile: Path, cutoff: float, tally: Tally) -> bool:
         lock.close()
 
 
+def probe(cmd: list[str]) -> subprocess.CompletedProcess[str] | None:
+    """Runs a process query, None when it cannot start or does not answer in time."""
+    try:
+        return subprocess.run(
+            cmd, capture_output=True, text=True, timeout=PROBE_SECONDS
+        )
+    except subprocess.TimeoutExpired:
+        print(
+            f"target-prune: {cmd[0]} gave no answer in {PROBE_SECONDS:g}s, nothing pruned",
+            file=sys.stderr,
+        )
+        return None
+    except OSError:
+        return None
+
+
 def cargo_quiet() -> bool:
-    """No cargo or rustc process on the machine (pgrep exits 1 on no match)."""
+    """No cargo or rustc process on the machine (pgrep exits 1 on no match). A pgrep that
+    does not answer reads as busy, so the prune is skipped and the caller goes on."""
     for name in ("cargo", "rustc"):
-        try:
-            rc = subprocess.call(
-                ["pgrep", "-x", name],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-        except OSError:
-            return False
+        done = probe(["pgrep", "-x", name])
+        rc = -1 if done is None else done.returncode
         if rc != 1:
             return False
     return True
 
 
-def running_command_lines() -> str:
-    try:
-        return subprocess.run(
-            ["ps", "-Ao", "command="], capture_output=True, text=True
-        ).stdout
-    except OSError:
-        return ""
+def running_command_lines() -> str | None:
+    """Every command line, None when ps does not answer."""
+    done = probe(["ps", "-Ao", "command="])
+    return None if done is None else done.stdout
 
 
 def prune_also(
     root: Path,
     cutoff: float,
     tally: Tally,
-    running: Callable[[], str] = running_command_lines,
+    running: Callable[[], str | None] = running_command_lines,
 ) -> list[str]:
     """Children of root by age. Keeps the newest child and any a live process names."""
     if not root.is_dir() or root.is_symlink():
@@ -225,6 +235,8 @@ def prune_also(
         reverse=True,
     )
     live = running()
+    if live is None:
+        return [f"SKIP no process list, {root} not pruned"]
     lines: list[str] = []
     for d in kids[1:]:
         if newest_mtime(d) >= cutoff:
@@ -242,7 +254,7 @@ def run(
     dry_run: bool,
     quiet: Callable[[], bool] = cargo_quiet,
     also: list[Path] | None = None,
-    running: Callable[[], str] = running_command_lines,
+    running: Callable[[], str | None] = running_command_lines,
 ) -> str:
     cutoff = time.time() - days * DAY
     verb = "would remove" if dry_run else "removed"
@@ -360,10 +372,11 @@ def self_test() -> int:
                     proc = subprocess.Popen([str(fake)])
                     try:
                         time.sleep(0.3)
-                        seen = subprocess.run(
-                            ["pgrep", "-x", "cargo"], capture_output=True, text=True
-                        ).stdout.split()
-                        if proc.poll() is not None:
+                        listing = probe(["pgrep", "-x", "cargo"])
+                        seen = [] if listing is None else listing.stdout.split()
+                        if listing is None:
+                            fail.append("pgrep gave no answer, test invalid")
+                        elif proc.poll() is not None:
                             fail.append(
                                 f"fake cargo died before the check (exit {proc.returncode}), test invalid"
                             )
@@ -381,6 +394,39 @@ def self_test() -> int:
                         proc.wait()
             finally:
                 shutil.rmtree(fake_dir, ignore_errors=True)
+
+        # A pgrep that hangs (paused system daemons) must read as busy within the probe
+        # timeout, never block. Second defect caught: a ps that hangs in the --also path.
+        hang_dir = Path(tempfile.mkdtemp(prefix="hangpgrep-"))
+        global PROBE_SECONDS
+        saved_path, saved_wait = os.environ.get("PATH", ""), PROBE_SECONDS
+        try:
+            for tool in ("pgrep", "ps"):
+                (hang_dir / tool).write_text("#!/bin/sh\nexec sleep 5\n")
+                (hang_dir / tool).chmod(0o755)
+            os.environ["PATH"] = f"{hang_dir}{os.pathsep}{saved_path}"
+            PROBE_SECONDS = 0.5
+            began = time.monotonic()
+            busy_read = not cargo_quiet()
+            listed = running_command_lines()
+            took = time.monotonic() - began
+            if not busy_read:
+                fail.append("a pgrep that gave no answer read as quiet")
+            if listed is not None:
+                fail.append("a ps that gave no answer still produced a process list")
+            if took > 3:
+                fail.append(f"a hanging pgrep or ps held the tool for {took:.1f}s")
+            runs = hang_dir / "runs"
+            for kid in ("a", "b"):
+                (runs / kid).mkdir(parents=True)
+                set_age(runs / kid, 9)
+            prune_also(runs, time.time() - 7 * DAY, Tally(False))
+            if sorted(p.name for p in runs.iterdir()) != ["a", "b"]:
+                fail.append("--also pruned with no process list to tell what runs")
+        finally:
+            os.environ["PATH"] = saved_path
+            PROBE_SECONDS = saved_wait
+            shutil.rmtree(hang_dir, ignore_errors=True)
 
         with open(prof / ".cargo-lock") as held:
             fcntl.flock(held.fileno(), fcntl.LOCK_EX)

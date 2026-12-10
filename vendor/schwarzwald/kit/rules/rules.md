@@ -6,6 +6,12 @@ subject and body of every commit. A product's own `AGENTS.md` adds its product
 rules on top and links this file. Nothing here names a product: each product
 names its own gate command, crate prefix and make targets.
 
+## The best long-term solution, never the quickest
+
+Choose the most secure, correct and maintainable design, even when it costs
+more work or a wire or schema change. Name the trade-off on the row. Never
+ship a shortcut because it is faster. Every lane brief carries this rule.
+
 ## What lands carries no provenance
 
 A reader of the tree has the tree and its history, nothing else. A reference
@@ -77,6 +83,32 @@ belong.
   stack onto main, gates it and lands what is green. It may gate small
   file-disjoint stacks together, and it decides whether a red is the stack, a
   known flake or main.
+- Agents settle work on the board. A report gets its verdict from an agent that
+  did not write it (`thread verdict`: accept closes the row, send-back returns
+  it with a concrete reason), after checking the evidence against the row's
+  acceptance standard: its check lines, the diff on main, the shots. Whoever
+  holds a row closes it once it carries an accept verdict. Only what needs a
+  person goes to the owner: steps on a physical device, product or taste
+  decisions, a judge that names the owner. Keep that share small. Every owner
+  decision sits on the row it decides: a question is a `thread ask` on that row
+  with its options, one line each; finished work awaiting the owner's verdict
+  is a `thread report`. Status, checkpoints and FYIs are notes, which ask
+  nothing. No batch-ask rows: a row is in the owner's move only while it
+  carries an open ask or report, and every owner decision has one.
+- A board code in anything the owner reads (a reply, a summary, an ask) is a
+  link the board app opens: `[078cdc0](<board>://task/078cdc0)`, `<board>` the
+  board app's URL scheme, short code or
+  full id. A bare code makes the owner copy it into a search; the link is one
+  click.
+- Inside the board itself (a task's notes, a thread note, an ask, an answer, a
+  report) every task code carries a hash: `#5352be6`, never bare. Only the hash
+  form becomes a live link and shows under Links to here and Linked from; a bare
+  code is invisible there. A commit sha stays bare.
+- Before a row starts, read its links: Links to here, Linked from, depends_on,
+  parent and subtasks. Linked rows that touch the same code or the same design
+  are solved together in one lane, one commit per row, when that is technically
+  sound. Rows that only mention each other, or that would grow the change past
+  one reviewable stack, stay separate, and the lane notes why on the row.
 - At most six pieces of feature work at once, plus the runner. Above load 60 the
   cap is four. Above 100 nothing new starts until running work finishes.
 - Clones: `<repo>/.wt/<label>`, one per piece of work, made by `clone.sh` (a
@@ -88,7 +120,14 @@ belong.
   into it, and only its runner builds: a new test binary path pays the macOS
   first-run scan, and one target per clone costs the disk.
 - Scratch (logs, probes, notes) goes in the session's scratch directory, never
-  `/tmp` and never in a clone's tracked tree.
+  `/tmp` and never in a clone's tracked tree. Scratch is disposable: idle
+  entries go to the Trash after 7 days (the kit's scratch prune, the one place
+  the Trash is used), so no prompt, rule or row points into it.
+- What must outlive a session goes to git or the board, never to scratch:
+  prompts, skills and rules live in the kit's `internal/harness/` and are linked
+  into the harness home by the kit; a handover is the note on the
+  role's resume-state row, updated at each checkpoint; a question for the owner
+  is an ask on its row. No handover or owner-list files.
 - Before anything destructive: `git bundle create --all` into
   `~/Backups/<project>-backups/<what>-<yyyymmdd-hhmm>/`.
 - Removing: `tools/bin.sh PATH`, never `rm -rf` and never `~/.Trash`, which

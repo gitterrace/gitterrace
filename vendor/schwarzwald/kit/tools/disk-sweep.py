@@ -110,10 +110,28 @@ def snapshot_warning() -> str:
     return mod.snapshot_warning(mod.snapshots())
 
 
+QUERY_SECONDS = float(os.environ.get("DISK_SWEEP_QUERY_SECONDS", "30"))
+
+
+def query(cmd: list[str]) -> str:
+    """A process listing (ps, lsof) with a deadline. A listing that fails or hangs stops the sweep:
+    without it no process is known to be quiet, so nothing may go (fail closed)."""
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=QUERY_SECONDS)
+    except subprocess.TimeoutExpired:
+        raise SystemExit(f"disk-sweep: {cmd[0]} gave no answer in {QUERY_SECONDS}s, nothing swept") from None
+    except OSError as e:
+        raise SystemExit(f"disk-sweep: {cmd[0]} did not run ({e}), nothing swept") from None
+    # lsof exits 1 when some process could not be read, with the rest listed; only no output fails.
+    if r.returncode != 0 and not r.stdout:
+        raise SystemExit(f"disk-sweep: {cmd[0]} failed (exit {r.returncode}), nothing swept")
+    return r.stdout
+
+
 def processes() -> list[tuple[str, str]]:
     """(command line, working dir) of every process this user can see: the command line from ps,
     the working dir from /proc or, where there is none (macOS), from lsof."""
-    out = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True).stdout
+    out = query(["ps", "-axww", "-o", "pid=,command="])
     cmds = {}
     for line in out.splitlines():
         pid, _, cmd = line.strip().partition(" ")
@@ -126,7 +144,7 @@ def processes() -> list[tuple[str, str]]:
             except OSError:
                 pass
     elif shutil.which("lsof"):
-        out = subprocess.run(["lsof", "-n", "-P", "-w", "-a", "-d", "cwd", "-Fpn"], capture_output=True, text=True).stdout
+        out = query(["lsof", "-n", "-P", "-w", "-a", "-d", "cwd", "-Fpn"])
         pid = ""
         for ln in out.splitlines():
             if ln.startswith("p"):
@@ -140,7 +158,7 @@ def open_paths(dirs: list[Path]) -> list[str]:
     """Every path under dirs a process has open (lsof +D-free: one lsof, filtered here)."""
     if not shutil.which("lsof") or not dirs:
         return []
-    out = subprocess.run(["lsof", "-n", "-P", "-w", "-Fn"], capture_output=True, text=True).stdout
+    out = query(["lsof", "-n", "-P", "-w", "-Fn"])
     return [ln[1:] for ln in out.splitlines() if ln.startswith("n/") and any(under(ln[1:], d) for d in dirs)]
 
 
