@@ -10,12 +10,19 @@ All notable changes are listed here. The format follows
 ### Added
 
 - Put the site on the kit frame (header, footer, search, csp)
+- lint: fail when release.yml drifts from the dist config
+- release: compare the published binary with the runner's build
 
 ### Fixed
 
 - Name the footer test's values and raise the other-page budget for the kit
   scripts
 - Use the kit's tracked-only file-length lint and sync the kit to 75a4d19
+- Wrap the browser checks to the line cap and regenerate the changelog
+- site: wrap the install lines on a phone instead of clipping them
+- release: let a retag's hosted CI see the candidate tag
+- release: keep a release run's RETAG out of the gate self-test
+- web: add a lazy script only after the deferred scripts have run
 
 <!-- END GENERATED: unreleased -->
 
