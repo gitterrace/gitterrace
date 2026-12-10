@@ -160,7 +160,7 @@ again. A new cache format rebuilds the cache by itself.
   free port.
 - **A setting has no effect:** `git terrace config` prints every value and the
   file it came from.
-- **"A newer gitterrace owns this cache":** run the newer binary, or delete
-  `.git/gitterrace/` to rebuild for this one.
+- **"A newer gitterrace owns the insights cache":** run the newer binary, or
+  delete `.git/gitterrace/` to rebuild for this one.
 - **Insights show indexing:** the cache is being built or was unreadable and is
   being rebuilt. Code and history pages work meanwhile.
