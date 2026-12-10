@@ -7,6 +7,18 @@ run.
 
 A pull request is offered under the MIT license ([LICENSE](LICENSE)).
 
+## Which section when
+
+| You want to | Read |
+| --- | --- |
+| Build and run the checkout | [Setup](#setup) |
+| Know the house rules | [Rules](#rules), [Lint](#lint), [Testing](#testing) |
+| Write a commit message | [Commits](#commits) |
+| Choose which checks to run | [Before a pull request](#before-a-pull-request) |
+| Push main | [Pushing main](#pushing-main) |
+| Cut a release (maintainers) | [Releasing](#releasing-maintainers) |
+| Report a vulnerability | [Security](#security) |
+
 ## Setup
 
 You need git. `make deps` installs the rest at the versions CI uses: the Rust
@@ -88,7 +100,7 @@ is a cut, not coverage.
   table-driven test. A test that cannot fail is deleted.
 - A test-only change that merges or drops tests carries its proof, the
   `make coverage-check` run described under
-  [Before a pull request](#before-a-pull-request).
+  [Test-only changes](#test-only-changes).
 
 `scripts/lint/test-layout-check.py` enforces the first and third rules, with a
 red and a green case in its self test.
@@ -115,73 +127,102 @@ a plain `git commit`, so commit in a clone and land from it.
 
 ## Before a pull request
 
-The local gate is the one that counts. Hosted CI runs the Linux `make check`,
-the browser checks (`make browser-check` on a release build, every case in
-chromium, webkit and firefox, uploading `browser-check.log` when red), cargo
-deny, the counted work, the reproducible build, the MSRV check and, when a
-Docker path changed, the image. The release
-gate runs the browser checks locally too, skipped with a loud note only when
-`make browser-deps` has not run. `scripts/lint/browser-gate-check.py` fails when the
-`browser` job is missing or narrows the run. macOS
-and Windows run nightly when main has moved since the last green nightly, on
-demand and for every tag. The macOS gate is two
-parallel jobs (static analysis and docs, then tests and lint), so each stays
-well inside its timeout. `scripts/verify/ci-budget-check.py` is a step of
-`make release-gate` (its self-test is in `make lint`), skipped with a note
-without `gh`. It fails when a job's median over
-recent successful main runs passes 75% of its `timeout-minutes`: split the
-job, never raise the timeout.
+The local gate is the one that counts. Pick what your change needs:
 
-- `make check` always
-- `make browser-check BIN=target/debug/git-terrace` if you changed templates,
-  CSS or `static/` (Playwright). Run `make browser-deps` once per clone first.
-  Flags are in `scripts/verify/browser/browser-check.mjs`.
-  A same-origin 4xx or 5xx fails a case unless its `EXPECT` entry lists it.
-- `make work-check` if you changed how pages, the index or the export do their
-  work: it counts the work and is the performance gate
-- `make bench` when the machine is free and you want times (optional,
-  informational, see [benchmarks](docs/benchmarks.md))
-- Other systems locally: `scripts/dev/wine-run.sh` (Windows),
-  `scripts/dev/linux-run.sh` (Docker) and `scripts/dev/macos-run.sh` (clean
-  HOME and PATH) build and smoke-test the binary, and `linux-run.sh --full` or
-  `macos-run.sh --full` runs `make check` there. Those two exit 2 on a bad
-  argument.
-- `make coverage-check BASE=<parent> REV=<commit>` if the change only moves or
-  merges tests. It fails when a product line covered at `BASE` is uncovered at
-  `REV`, a crate's branch percentage drops or a caught mutant is missed. Set
-  `MUTANTS_PKG` and `MUTANTS_FILES` (src globs) to add cargo-mutants on the
-  files whose tests moved. Install once with
-  `cargo install cargo-llvm-cov cargo-mutants` and
-  `rustup toolchain install nightly --component llvm-tools-preview`: branch
-  coverage is nightly-only on the pinned compiler, so both sides run on the
-  same `NIGHTLY` (default `nightly`). Not part of `make check`.
+| Run | When |
+| --- | --- |
+| `make check` | always |
+| `make browser-check BIN=target/debug/git-terrace` | you changed templates, CSS or `static/` (Playwright) |
+| `make work-check` | you changed how pages, the index or the export do their work: it counts the work and is the performance gate |
+| `make coverage-check BASE=<parent> REV=<commit>` | the change only moves or merges tests, see [below](#test-only-changes) |
+| `make bench` | optional: the machine is free and you want times (informational, see [benchmarks](docs/benchmarks.md)) |
+
+For the browser check, run `make browser-deps` once per clone first. Flags are
+in `scripts/verify/browser/browser-check.mjs`. A same-origin 4xx or 5xx fails a
+case unless its `EXPECT` entry lists it.
+
+Other systems locally:
+
+- `scripts/dev/wine-run.sh` (Windows), `scripts/dev/linux-run.sh` (Docker) and
+  `scripts/dev/macos-run.sh` (clean HOME and PATH) build and smoke-test the
+  binary.
+- `linux-run.sh --full` or `macos-run.sh --full` runs `make check` there. Those
+  two exit 2 on a bad argument.
+
+### Test-only changes
+
+`make coverage-check` fails when a product line covered at `BASE` is uncovered
+at `REV`, a crate's branch percentage drops or a caught mutant is missed. It is
+not part of `make check`.
+
+- Set `MUTANTS_PKG` and `MUTANTS_FILES` (src globs) to add cargo-mutants on the
+  files whose tests moved.
+- Install once with `cargo install cargo-llvm-cov cargo-mutants` and
+  `rustup toolchain install nightly --component llvm-tools-preview`.
+- Branch coverage is nightly-only on the pinned compiler, so both sides run on
+  the same `NIGHTLY` (default `nightly`).
+
+### What hosted CI runs
+
+- **On every push:** the Linux `make check`, the browser checks, cargo deny, the
+  counted work, the reproducible build, the MSRV check and, when a Docker path
+  changed, the image.
+- **Browser checks:** `make browser-check` on a release build, every case in
+  chromium, webkit and firefox, uploading `browser-check.log` when red. The
+  release gate runs them locally too, skipped with a loud note only when
+  `make browser-deps` has not run. `scripts/lint/browser-gate-check.py` fails
+  when the `browser` job is missing or narrows the run.
+- **macOS and Windows:** nightly when main has moved since the last green
+  nightly, on demand and for every tag. The macOS gate is two parallel jobs
+  (static analysis and docs, then tests and lint), so each stays well inside its
+  timeout.
+- **Job time budget:** `scripts/verify/ci-budget-check.py` is a step of
+  `make release-gate` (its self-test is in `make lint`), skipped with a note
+  without `gh`. It fails when a job's median over recent successful main runs
+  passes 75% of its `timeout-minutes`: split the job, never raise the timeout.
 
 ## Pushing main
 
 Main stays green on the hosted runners, so what is pushed has run CI first.
+
+### The local pass
+
 `make act-check` runs `ci.yml`'s push jobs through `act` (needs Docker) on a
 clean clone of main and records the pass in `.git/act-pass/<sha>`.
-`scripts/hooks/pre-push` refuses to push main at a commit without that record
-or a `make release-gate` one. `make act-check` also runs the browser checks in
-the pinned Linux Playwright container (`make browser-linux`) and records that
-pass in `.git/browser-pass/<sha>`, which the hook demands too (a release-gate
-pass has the hosted browser job instead). Run it after the last land, never
-before it: the record names one commit.
 
-Both `make act-check` and the hook also ask the host (`gh run list`) for the hosted
-CI result of the remote's current main. A failed job (named in the message) or a
-run still in progress refuses the push, so a hosted-only job such as the
-reproducible build cannot stay red unnoticed. A run whose only jobs that are not
-green were cancelled before a step started (the host had no runner for them) has
-no verdict either: the push waits for its re-run, it is neither a failure nor a
-pass. Without `gh` or a network they only warn. The harness sets
-`TEST_ALLOW_PENDING_CI=1` to pass a run without a verdict.
+- `scripts/hooks/pre-push` refuses to push main at a commit without that record
+  or a `make release-gate` one.
+- `make act-check` also runs the browser checks in the pinned Linux Playwright
+  container (`make browser-linux`) and records that pass in
+  `.git/browser-pass/<sha>`, which the hook demands too (a release-gate pass has
+  the hosted browser job instead).
+- Run it after the last land, never before it: the record names one commit.
+
+### The hosted result
+
+Both `make act-check` and the hook also ask the host (`gh run list`) for the
+hosted CI result of the remote's current main.
+
+- A failed job (named in the message) or a run still in progress refuses the
+  push, so a hosted-only job such as the reproducible build cannot stay red
+  unnoticed.
+- A run whose only jobs that are not green were cancelled before a step started
+  (the host had no runner for them) has no verdict either: the push waits for
+  its re-run, it is neither a failure nor a pass.
+- Without `gh` or a network they only warn.
+- The harness sets `TEST_ALLOW_PENDING_CI=1` to pass a run without a verdict.
+
+### Fixing a red main
+
 The push that fixes a red main sets `TEST_ALLOW_RED_CI=<run id>`,
 comma-separated when the commit has more than one failed run (its push and a
-manual full run): it passes only when the failed runs are exactly the ones named
-(a stale or partial list matches nothing), prints a loud line naming each run
-and its failed jobs, and every other rule still runs. Do not use
-`git push --no-verify`, which skips them all.
+manual full run).
+
+- It passes only when the failed runs are exactly the ones named (a stale or
+  partial list matches nothing).
+- It prints a loud line naming each run and its failed jobs, and every other
+  rule still runs.
+- Do not use `git push --no-verify`, which skips them all.
 
 ## Releasing (maintainers)
 
@@ -196,20 +237,24 @@ on http://127.0.0.1:4343.
    fails if it has passed or is over a year out.
 2. Optional: on the release candidate commit, in a clean clone on a quiet
    machine, `make bench LARGE=1` and commit the results. No release waits on it.
-3. `make release-gate VERSION=x.y.z` on main: it removes any old x.y.z
-   section, writes it with `make changelog` and commits it, so a hand edit or
-   an old date never ships. It then runs both changelog checks with the tag on
-   that commit, the gate on macOS, the smoke test, the counted-work gate (`make work-check`),
-   the timed bench checks (`bench-match-check.py`, `bench-report.py --regress`) as
-   informational steps that never fail the gate, and `ci.yml` with
-   `full=true` on the hosted runners for that exact commit (pushed to a temporary branch,
-   deleted after): some races show only on x86_64 runners, never in `act` on
-   an arm64 Mac. `ACT=1` adds the Ubuntu jobs through `act`. On pass it pushes
-   main and the tag in one atomic push. Never tag or push a tag by hand:
-   `scripts/hooks/pre-push` refuses a tag without a pass record naming its CI
-   run, a tag apart from a main at the same commit, and a main that edits a
-   released section apart from its tag. To re-tag an unpublished release,
-   `make release-gate VERSION=x.y.z RETAG=1`.
+3. `make release-gate VERSION=x.y.z` on main. It:
+   - removes any old x.y.z section, writes it with `make changelog` and commits
+     it, so a hand edit or an old date never ships;
+   - runs both changelog checks with the tag on that commit, the gate on macOS,
+     the smoke test and the counted-work gate (`make work-check`);
+   - runs the timed bench checks (`bench-match-check.py`,
+     `bench-report.py --regress`) as informational steps that never fail the
+     gate;
+   - runs `ci.yml` with `full=true` on the hosted runners for that exact commit
+     (pushed to a temporary branch, deleted after): some races show only on
+     x86_64 runners, never in `act` on an arm64 Mac. `ACT=1` adds the Ubuntu
+     jobs through `act`;
+   - on pass, pushes main and the tag in one atomic push.
+
+   Never tag or push a tag by hand: `scripts/hooks/pre-push` refuses a tag
+   without a pass record naming its CI run, a tag apart from a main at the same
+   commit, and a main that edits a released section apart from its tag. To
+   re-tag an unpublished release, `make release-gate VERSION=x.y.z RETAG=1`.
 
    The release date comes from one place: the committer date, in UTC, of the
    commit that set the version (`vendor/schwarzwald/kit/tools/release-date.sh`).
