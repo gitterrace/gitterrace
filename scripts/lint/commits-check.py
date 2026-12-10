@@ -372,13 +372,14 @@ PROOF_PATHS = ("crates/", "Cargo.toml", "Cargo.lock")
 
 def lacks_compile_proof(files: list[str], tip: str, root: Path | None = None) -> bool:
     """A range that touches the Rust workspace needs a compile-proof record for its tip
-    (scripts/dev/proof-run.py): the lane proved the delivery compiles before handing over."""
+    (scripts/dev/proof-run.py): the lane proved the delivery compiles and passes clippy
+    before handing over. A record without the clippy line counts as missing."""
     if not any(f.startswith(PROOF_PATHS) for f in files):
         return False
     cwd = str(root or ROOT)
     return (
         subprocess.run(
-            [PY, str(ROOT / "scripts/dev/proof-run.py"), "--has", tip],
+            [PY, str(ROOT / "scripts/dev/proof-run.py"), "--has-clippy", tip],
             cwd=cwd,
             capture_output=True,
             check=False,
@@ -446,7 +447,9 @@ def self_test() -> int:
         _, sha = run(["git", "-C", d, "rev-parse", "HEAD"])
         ok = ok and lacks_compile_proof(["crates/a/src/x.rs"], "HEAD", Path(d))
         Path(d, ".git/compile-proof").mkdir()
-        Path(d, ".git/compile-proof", sha).write_text(sha, encoding="utf-8")
+        Path(d, ".git/compile-proof", sha).write_text(f"{sha}\ncargo check\n", encoding="utf-8")
+        ok = ok and lacks_compile_proof(["crates/a/src/x.rs"], "HEAD", Path(d))  # red: no clippy
+        Path(d, ".git/compile-proof", sha).write_text(f"{sha}\nc\nclippy: c\n", encoding="utf-8")
         ok = ok and not lacks_compile_proof(["crates/a/src/x.rs"], "HEAD", Path(d))  # green
     mk = (ROOT / "Makefile").read_text(encoding="utf-8")
     ok = ok and not ungated(mk)
@@ -528,7 +531,7 @@ def main() -> int:
         _, tip = a.range.partition("..")[::2]
         miss = lacks_compile_proof(files, tip or "HEAD")
         if miss:
-            print("no compile-proof record for the tip: run scripts/dev/proof-run.py in the clone")
+            print("no compile-proof record with clippy for the tip: run scripts/dev/proof-run.py in the clone")
         print(f"{'FAIL' if miss else 'PASS'} compile-proof")
         fails += miss
     if any(f.endswith(".rs") for f in files):

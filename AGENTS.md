@@ -101,15 +101,19 @@ HTTP. Nothing outside `gitterrace-git` imports `gix`.
   the one entry point at the top, and `hooks`, `guards` and `ast-grep` hold
   data other tools name. Make targets are `<area>[-<verb>]`, harness-only env
   vars use a `TEST_` prefix. `make names` enforces it.
-- Work that changes Rust proves it compiles before handing over. It may run
+- Work that changes Rust proves it compiles and lints before handing
+  over. It may run
   `cargo test -p <crate>` for the crates it touched, never `make check`, the
   land gate or a bench. After the last commit it runs
   `python3 scripts/dev/proof-run.py` in its clone: one
-  `cargo check --all-targets --locked` of the committed tip, queued behind the
+  `cargo check --all-targets --locked` and one
+  `cargo clippy --workspace --all-targets --locked -- -D warnings` of the
+  committed tip, queued behind the
   machine-wide build lock in the shared target `.wt/.proof-target`, which
   leaves `.git/compile-proof/<sha>`. A red proof is fixed and proved again.
   The hand-over names that tip. `commits-check.py --range` fails a range that
-  touches `crates/` or the Cargo files when the tip has no record, so an
+  touches `crates/` or the Cargo files when the tip has no record with a clippy line (an
+  older check-only record counts as none: run proof-run again), so an
   unproven delivery goes back unread.
 - Parallel work follows the shared rules
   ([Parallel work](vendor/schwarzwald/kit/rules/rules.md#parallel-work)); this
