@@ -154,25 +154,22 @@ fn every_row_names_its_rust_source() {
 /// The site generator's sites. Its input is the repository's own docs and constants, never a
 /// served repository, so each value is markup the generator built.
 const SITE_SITES: &[(&str, &str, &str)] = &[
-    ("bar.html", "demo_icon", "xtask site/bar.rs: a constant icon"),
-    ("bar.html", "docs_icon", "xtask site/bar.rs: a constant icon"),
-    ("bar.html", "docs_menu", "xtask site/docnav.rs: docnav.html, titles escaped"),
-    ("bar.html", "theme_button", "xtask site/bar.rs: a constant button"),
+    ("bar.html", "docs_list", "xtask site/docnav.rs: docnav.html, titles escaped"),
     ("docnav.html", "d.current", "xtask site/docnav.rs: a fixed attribute or empty"),
-    ("docnav.html", "docs_icon", "xtask site/bar.rs: a constant icon"),
     ("landing.html", "handoff", "xtask site/landing.rs: pulldown-cmark of landing.md"),
     ("landing.html", "promises", "xtask site/landing.rs: pulldown-cmark of landing.md"),
     ("landing.html", "why", "xtask site/landing.rs: pulldown-cmark of landing.md"),
     ("page.html", "bar", "xtask site/bar.rs bar"),
+    ("page.html", "csp", "xtask site/frame.rs meta_policy: the kit csp.txt, a constant"),
     ("page.html", "docnav", "xtask site/docnav.rs"),
     ("page.html", "footer", "xtask site/footer.rs"),
     ("page.html", "head", "xtask site/agents.rs json_ld: serde_json with every < escaped"),
     ("page.html", "inner", "xtask site/docs.rs body: pulldown-cmark of repository docs"),
     ("page.html", "menus", "xtask site/frame.rs: built by the site's templates"),
+    ("page.html", "outline_js", "xtask site/frame.rs OUTLINE_JS: the kit script, CSP-hashed"),
     ("page.html", "pager", "xtask site/frame.rs: built by the site's templates"),
     ("page.html", "rail", "xtask site/frame.rs: built by the site's templates"),
-    ("page.html", "s", "xtask site/frame.rs: the site's own script"),
-    ("page.html", "theme_init", "xtask site/frame.rs: the hashed theme snippet"),
+    ("page.html", "theme_js", "xtask site/frame.rs THEME_JS: the kit script, CSP-hashed"),
 ];
 
 #[test]
