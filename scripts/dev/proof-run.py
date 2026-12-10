@@ -4,9 +4,9 @@
 A lane that writes Rust may not run `make` or a workspace test, yet a delivery that never
 compiled costs a full round trip when land-check finds out. This is the one cheap proof that
 fits both limits: a `cargo check --all-targets --locked` (no codegen, no test run) then
-`cargo clippy --workspace --all-targets --locked -- -D warnings`, so a lint red is found before
-the gate does, against the committed tip, serialized behind the machine-wide build lock so concurrent lanes
-queue instead of fighting over cargo's own lock.
+`cargo clippy --workspace --all-targets --locked -- -D warnings`, so a lint red is found
+before the gate does, against the committed tip, serialized behind the machine-wide build
+lock so concurrent lanes queue instead of fighting over cargo's own lock.
 
   python3 scripts/dev/proof-run.py             check HEAD, write .git/compile-proof/<sha>
   python3 scripts/dev/proof-run.py --has <rev>   exit 0 when <rev> has a record, else 1
@@ -103,12 +103,17 @@ def prove(cwd: Path) -> int:
         print(f"proof-run: {' '.join(lint)}", flush=True)
         rc = subprocess.run(lint, cwd=cwd, env=env, check=False).returncode
     if rc:
-        print(f"proof-run: FAIL, {sha[:9]} has clippy warnings; fix, commit, run again", file=sys.stderr)
+        print(
+            f"proof-run: FAIL, {sha[:9]} has clippy warnings; fix, commit, run again",
+            file=sys.stderr,
+        )
         return rc
     d = record_dir(cwd)
     d.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-    (d / sha).write_text(f"{sha}\n{' '.join(cmd)}\nclippy: {' '.join(lint)}\n{stamp}\n", encoding="utf-8")
+    (d / sha).write_text(
+        f"{sha}\n{' '.join(cmd)}\nclippy: {' '.join(lint)}\n{stamp}\n", encoding="utf-8"
+    )
     print(f"proof-run: PASS, recorded {d / sha}")
     return 0
 

@@ -531,7 +531,10 @@ def main() -> int:
         _, tip = a.range.partition("..")[::2]
         miss = lacks_compile_proof(files, tip or "HEAD")
         if miss:
-            print("no compile-proof record with clippy for the tip: run scripts/dev/proof-run.py in the clone")
+            print(
+                "no compile-proof record with clippy for the tip:"
+                " run scripts/dev/proof-run.py in the clone"
+            )
         print(f"{'FAIL' if miss else 'PASS'} compile-proof")
         fails += miss
     if any(f.endswith(".rs") for f in files):

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Refuses to start a bench on a machine that is not idle. It only reads: the load average and
 the CPU idle share over a window (`top -l` on macOS, /proc/stat on Linux, any other system
-reads as busy because nothing can be measured). It never pauses, signals or reconfigures anything. A busy
-machine is fixed by rebooting it and starting the bench before anything else runs.
+reads as busy because nothing can be measured). It never pauses, signals or reconfigures
+anything. A busy machine is fixed by rebooting it and starting the bench before anything else runs.
 
   bench-idle-check.py              check the machine, exit 0 when idle, 1 when busy
   bench-idle-check.py --self-test  run the rules on fake readings, no machine needed

@@ -16,8 +16,9 @@
 //!     the bar: without the preload the first page paints the stand-in and the next one the
 //!     real face, so bar items change width between pages.
 //!
-//! 9. a page over its kind's byte budget (landing, docs with the legal pages, other), the budgets in the `[counts]`
-//!    of `ratchet.toml` that only fall, so an unminified inline SVG or a pasted blob fails.
+//! 9. a page over its kind's byte budget (landing, docs with the legal pages, other), the
+//!    budgets in the `[counts]` of `ratchet.toml` that only fall, so an unminified inline SVG
+//!    or a pasted blob fails.
 //!
 //! 10. a page over its kind's request budget (`site_requests_*`): the stylesheets, scripts and
 //!     images it loads at once. A byte budget lets a page add a second stylesheet or an eager
