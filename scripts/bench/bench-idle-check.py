@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Refuses to start a bench on a machine that is not idle. It only reads: the load average and
-the CPU idle share over a window. It never pauses, signals or reconfigures anything. A busy
+the CPU idle share over a window (`top -l` on macOS, /proc/stat on Linux, any other system
+reads as busy because nothing can be measured). It never pauses, signals or reconfigures anything. A busy
 machine is fixed by rebooting it and starting the bench before anything else runs.
 
   bench-idle-check.py              check the machine, exit 0 when idle, 1 when busy
@@ -13,6 +14,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 # 1-minute load average under this share of the core count.
 MAX_LOAD_PER_CORE = 0.25
@@ -46,12 +48,42 @@ def verdict(load: float | None, cores: int, idles: list[float]) -> list[str]:
     return why
 
 
+def proc_stat_cpu() -> tuple[int, int] | None:
+    """(idle, total) jiffies from the aggregate cpu line of /proc/stat."""
+    try:
+        with open("/proc/stat", encoding="ascii") as f:
+            fields = [int(x) for x in f.readline().split()[1:]]
+    except (OSError, ValueError):
+        return None
+    if len(fields) < 5:
+        return None
+    return fields[3] + fields[4], sum(fields[:8])
+
+
+def idle_pcts_linux(gap: int) -> list[float]:
+    """Idle share of each gap-second interval, from /proc/stat deltas."""
+    prev = proc_stat_cpu()
+    pcts: list[float] = []
+    for _ in range(SAMPLES):
+        time.sleep(gap)
+        cur = proc_stat_cpu()
+        if prev is None or cur is None or cur[1] <= prev[1]:
+            return []
+        pcts.append(100.0 * (cur[0] - prev[0]) / (cur[1] - prev[1]))
+        prev = cur
+    return pcts
+
+
 def read_machine() -> tuple[float | None, int, list[float]]:
     try:
         load: float | None = os.getloadavg()[0]
     except OSError:
         load = None
     gap = max(1, WINDOW_SECS // SAMPLES)
+    if sys.platform.startswith("linux"):
+        return load, os.cpu_count() or 1, idle_pcts_linux(gap)
+    if sys.platform != "darwin":
+        return load, os.cpu_count() or 1, []
     out = subprocess.run(
         ["top", "-l", str(SAMPLES + 1), "-s", str(gap), "-n", "0"],
         capture_output=True,

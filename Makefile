@@ -339,6 +339,7 @@ act-check:
 
 ## bench: Benchmark the pinned corpus (needs the network). LARGE=1 adds linux (about 30 GB)
 bench: build
+	python3 scripts/bench/bench-idle-check.py
 	$(if $(LARGE),BENCH_LARGE=1 )python3 scripts/bench/bench-run.py --bin $(RELEASE_BIN) \
 		$(if $(LARGE),--large,$(BENCH_REPOS))
 	python3 scripts/bench/bench-report.py
