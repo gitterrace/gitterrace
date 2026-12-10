@@ -1,7 +1,10 @@
 # Benchmarks
 
-gitterrace should feel instant on large repositories. Each run is kept, named by
-date and CPU, and each warm time is compared with the previous run.
+gitterrace aims to stay quick on large repositories. The harness times it on a
+pinned corpus, keeps the newest runs, named by date and CPU, and compares each
+warm time with the previous run. The newest published run is under
+[Results](#results), with the release it measured. A release is gated on
+counted work, not on a timed run.
 
 | Section | Covers |
 | --- | --- |
@@ -126,8 +129,9 @@ Runs are made on a quiet machine: the harness waits for it to settle, and
   and which `make docs-check` refuses for a published run.
 
 Runs from before harness 5 recorded no foreign CPU and are reported as
-unchecked. The published run is made once per release, on the release candidate
-commit.
+unchecked. A published run is made by hand on a quiet machine, on one commit.
+Releases do not wait for one, so the newest run can be older than the newest
+release.
 
 ### Unattended nightly runs
 
@@ -231,11 +235,11 @@ The warm-up builds the languages chain and renders the page before the
 repository turns ready, so the first request is a memo hit. The walk's cost
 sits in the warm-up, and `the_first_page_after_ready_is_served_from_the_warm_up`
 fails on a render or a chain walk after ready. The server renders these pages
-right after the index is ready, so most visitors get them from memory in a few
-milliseconds. `make speed-check` measures them on the rust and linux clones
-and fails on a page over its target. The overview, statistics,
-contributors and hotspot period pages are rendered before the repository turns
-ready, so their target is a memory hit's, 300 ms.
+right after the index is ready, so a visitor gets them from memory.
+`make speed-check` measures them on the rust and linux clones and fails on a
+page over its target. The overview, statistics, contributors and hotspot period
+pages are rendered before the repository turns ready, so their target is a
+memory hit's, 300 ms.
 
 ### Commit search with the message column
 
