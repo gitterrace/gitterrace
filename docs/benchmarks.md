@@ -143,16 +143,13 @@ A nightly run is opportunistic.
 
 The rules are `scripts/bench/bench-night-lib.py`, with its self-test.
 
-Pausing the background daemons needs root. To let the nightly run do it without
-a password, the machine owner may install a sudoers drop-in with `visudo -f
-/etc/sudoers.d/gitterrace-bench`, naming the owner's login and the checkout
-path. Nothing in the repository installs it:
-
-```text
-# Allow the owner to quiet and restore the machine for a bench, nothing else.
-<login> ALL = (root) NOPASSWD: /bin/bash <checkout>/.wt/.tools/bench-quiet.sh, \
-    /bin/bash <checkout>/.wt/.tools/bench-loud.sh
-```
+A bench never pauses or reconfigures anything on the machine. To get a quiet
+one, reboot and start the bench before anything else runs.
+`scripts/bench/bench-idle-check.py` reads the 1-minute load average and the CPU
+idle share over a 30 second window, and refuses to start (exit 1, with the
+reasons) unless the load is under a quarter of the core count and the machine
+is at least 95% idle. A missing reading counts as busy. It has a self-test
+on fake readings.
 
 ### Count in the gate, time when the machine is free
 
