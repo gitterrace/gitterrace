@@ -118,11 +118,13 @@ a plain `git commit`, so commit in a clone and land from it.
 The local gate is the one that counts. Hosted CI runs the Linux `make check`,
 the browser checks (`make browser-check` on a release build, every case in
 chromium, webkit and firefox, uploading `browser-check.log` when red), cargo
-deny, the MSRV check and, when a Docker path changed, the image. The release
+deny, the counted work, the reproducible build, the MSRV check and, when a
+Docker path changed, the image. The release
 gate runs the browser checks locally too, skipped with a loud note only when
 `make browser-deps` has not run. `scripts/lint/browser-gate-check.py` fails when the
 `browser` job is missing or narrows the run. macOS
-and Windows run weekly, on demand and for every tag. The macOS gate is two
+and Windows run nightly when main has moved since the last green nightly, on
+demand and for every tag. The macOS gate is two
 parallel jobs (static analysis and docs, then tests and lint), so each stays
 well inside its timeout. `scripts/verify/ci-budget-check.py` is a step of
 `make release-gate` (its self-test is in `make lint`), skipped with a note
@@ -188,9 +190,8 @@ deploy workflow or token in the repository. It refuses a dirty tree and builds
 the site from HEAD into `target/site`. `make site-preview` serves the same site
 on http://127.0.0.1:4343.
 
-1. For the first release, set `Effective:` in `docs/legal/privacy.md` to the
-   launch date. After that it moves only when the policy's content does.
-   security.txt's `Expires` needs no step: `xtask/src/security_expires.rs`
+1. `Effective:` in `docs/legal/privacy.md` moves only when the policy's
+   content does. security.txt's `Expires` needs no step: `xtask/src/security_expires.rs`
    derives it from the newest changelog release plus a fixed span, and a test
    fails if it has passed or is over a year out.
 2. Optional: on the release candidate commit, in a clean clone on a quiet
