@@ -298,7 +298,7 @@ mod tests {
     }
 
     #[test]
-    fn one_slow_sample_among_fast_ones_stays_green() {
+    fn slow_early_samples_are_forgiven_once_a_later_run_is_under_the_ceiling() {
         let mut slow_first = vec![900, 100, 100, 100];
         slow_first.extend([900; 8]);
         assert_eq!(best_until(400, MAX_RUNS, series(&slow_first)).expect("ok"), 100);
