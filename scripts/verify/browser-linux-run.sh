@@ -41,6 +41,11 @@ if [ "${1:-}" = --self-test ]; then
   exit 0
 fi
 
+if [ "${1:-}" = -h ] || [ "${1:-}" = --help ]; then
+  sed -n '2,/^# Usage/p' "$0" | sed 's/^# \{0,1\}//'
+  exit 0
+fi
+
 rev=${1:-main}
 # Re-run under the lock once, waiting up to 10 minutes for it.
 if [ -z "${BROWSER_LINUX_LOCKED:-}" ]; then
