@@ -26,11 +26,15 @@ export function checks(env) {
           // A docs control is a visible "Docs" link or menu, or the bar's docs menu, which on a
           // phone carries the product's name (the kit frame folds the brand into it).
           const sel = 'header a, header summary, main a, main summary';
-          const docs = await p.evaluate((q) => [...document.querySelectorAll(q)]
-            .filter((e) => (e.textContent.trim() === 'Docs' || e.matches('header .docsmenu>summary'))
+          // The bar's docs menu counts only when its menu links every docs page.
+          const docs = await p.evaluate(([q, want]) => [...document.querySelectorAll(q)]
+            .filter((e) => (e.textContent.trim() === 'Docs'
+              || (e.matches('header .docsmenu>summary') && want.every((w) =>
+                [...e.parentElement.querySelectorAll('a')]
+                  .some((a) => new URL(a.href).pathname === w))))
               && e.getClientRects().length > 0
               && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden')
-            .map((e) => e.tagName), sel);
+            .map((e) => e.tagName), [sel, all]);
           if (docs.length !== 1 || docs[0] !== 'SUMMARY') {
             why.push(`docs controls in view: ${JSON.stringify(docs)}`);
           }

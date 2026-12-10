@@ -202,7 +202,7 @@ export function checks(env) {
             const list = await p.$eval('.frame>.docnav', (n) => n.getClientRects().length > 0);
             if (list !== width >= 1280) bad.push(`${path}: docs list shown ${list}`);
             if (width < 1280) {
-              const why = await narrowMenus(p, all.length, width >= 1000);
+              const why = await narrowMenus(p, all, width >= 1000);
               if (why.length) bad.push(`${path}: ${why.join(', ')}`);
             }
             const want = width >= 1000 && m.h2 >= 3;
@@ -363,8 +363,10 @@ export function checks(env) {
             heads.add(m.head);
             const dark = scheme === 'dark';
             if (m.theme !== t) why.push(`${t}: picked, page says ${m.theme}`);
-            if (m.head !== m.lane) why.push(`${t}: header ${m.head} is not the theme's header surface ${m.lane}`);
-            if (m.head === m.body) why.push(`${t}: header ${m.head} is the body's colour, not its own lane`);
+            if (m.head !== m.lane)
+              why.push(`${t}: header ${m.head} is not the theme's header surface ${m.lane}`);
+            if (m.head === m.body)
+              why.push(`${t}: header ${m.head} is the body's colour, not its own lane`);
             const off = dark
               ? lum(m.head) > 0.1 || lum(m.text) < 0.5
               : lum(m.head) < 0.5 || lum(m.text) > 0.3;
@@ -489,16 +491,26 @@ function tableProbe() {
 }
 
 /** The folded menus of a docs page at a narrow width: what is wrong, empty when all works.
- * @param {any} p the page @param {number} docs how many docs pages there are */
+ * @param {any} p the page @param {string[]} docs every docs page path */
 async function narrowMenus(p, docs, railed) {
   const why = [];
   const menus = [await p.$('header.top details.docsmenu'), await p.$('.menus > details')];
   if (!menus[0]) return ['no Docs menu'];
   await menus[0].evaluate((d) => d.querySelector('summary').click());
-  const listed = await menus[0].evaluate((d) => d.open
+  // The menu also holds the docs overview and the bar's other links (Demo): compare the docs
+  // pages it links, as a set, with the docs pages the site has.
+  const listed = await menus[0].evaluate((d) => (d.open
     && d.querySelector('.pop').getBoundingClientRect().right <= innerWidth + 0.5
-    ? d.querySelectorAll('a').length : -1);
-  if (listed !== docs) why.push(`Docs menu lists ${listed} of ${docs}`);
+    ? [...new Set([...d.querySelectorAll('a')].map((a) => new URL(a.href).pathname)
+      .filter((h) => /^\/docs\/.+\/$/.test(h)))].sort() : null));
+  const want = [...docs].sort();
+  if (!listed) why.push('Docs menu not open inside the window');
+  else if (listed.join() !== want.join()) {
+    const miss = want.filter((d) => !listed.includes(d));
+    const more = listed.filter((d) => !want.includes(d));
+    why.push(`Docs menu lists ${listed.length} of ${want.length} docs`
+      + ` (missing ${miss}, extra ${more})`);
+  }
   await menus[0].evaluate((d) => { d.open = false; });
   const rail = await p.$$eval('nav.outline.rail a', (as) => as.map((a) => a.getAttribute('href')));
   // Beside the rail the "On this page" menu has no reason to show.
