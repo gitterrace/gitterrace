@@ -23,10 +23,12 @@ JSON is `snake_case`. The same endpoints as OpenAPI 3.1: [openapi.json](openapi.
 The API of each repository lives at `/r/{name}/api/v1`.
 
 ```sh
-curl \"$BASE/api/v1/log?per_page=5\"
+curl \"$BASE/r/$NAME/api/v1/log?per_page=5\"
 ```
 
-`$BASE` is the address of a running server.
+`$BASE` is the address of a running server and `$NAME` the name of the
+repository, as in `/r/{name}/`. Every repository sits under `/r/{name}`, also
+when only one is served.
 ";
 
 /// The endpoints by what a reader comes for, each path once. A new endpoint missing here fails

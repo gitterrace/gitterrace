@@ -13,10 +13,12 @@ tag, the cache catching up or a changed `insights` setting invalidates it.
 The API of each repository lives at `/r/{name}/api/v1`.
 
 ```sh
-curl "$BASE/api/v1/log?per_page=5"
+curl "$BASE/r/$NAME/api/v1/log?per_page=5"
 ```
 
-`$BASE` is the address of a running server.
+`$BASE` is the address of a running server and `$NAME` the name of the
+repository, as in `/r/{name}/`. Every repository sits under `/r/{name}`, also
+when only one is served.
 
 | Status | `code` | Meaning |
 |---|---|---|
