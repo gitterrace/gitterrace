@@ -25,7 +25,7 @@ pub fn render() -> Out {
          `[repo.NAME.features]` turns a feature off for that repository only, with the keys of \
          `[features]` set to `false`. It never turns one on, and the server-wide ones \
          (`repo_admin_enabled`, `settings_enabled`, `picker_enabled`, `credit_enabled`, \
-         `api_enabled`) are refused there.\n\n\
+         `api_enabled`, `mcp_resources_enabled`) are refused there.\n\n\
          A feature that shows this machine or changes it (working tree, live updates, actions, \
          adding repositories, the settings page) stays off on a public server whatever \
          `[features]` says: the file can \
