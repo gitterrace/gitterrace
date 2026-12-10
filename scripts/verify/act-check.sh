@@ -23,7 +23,10 @@ docker info >/dev/null 2>&1 || die "docker is not running"
 sha=$(git -C "$root" rev-parse --verify --quiet "$rev^{commit}") || die "no commit $rev"
 tmp=$(mktemp -d) || die "no temp dir"
 trap 'rm -rf "$tmp"' EXIT
-git clone -q --no-checkout "$root" "$tmp/r" || die "cannot clone"
+# --no-local: a local clone hardlinks the loose objects, and a hardlinked file read through
+# Docker's file sharing fails now and then (gix: "Could not read loose object"). A clone
+# over the git protocol writes its own pack.
+git clone -q --no-local --no-checkout "$root" "$tmp/r" || die "cannot clone"
 git -C "$tmp/r" checkout -q "$sha" || die "cannot check out $sha"
 echo "act: ci.yml push jobs on ${sha:0:12}"
 arch=$(uname -m | sed 's/x86_64/amd64/')
