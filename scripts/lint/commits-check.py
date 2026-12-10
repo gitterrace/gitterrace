@@ -42,7 +42,7 @@ def lint_step(name: str) -> list[str]:
 TOOLS = {"pyright": "npx", "tsc": "npm", "vale-rs": "vale", "vale-md": "vale"}
 # (gate, command, the suffixes or path prefixes that select it; empty selects on any change)
 GATES: list[Gate] = [
-    ("lines", [PY, "scripts/lint/lines-check.py", "--repo", "."], ()),
+    ("lines", [PY, "vendor/schwarzwald/kit/lint/file-length.py", "--repo", "."], ()),
     ("names", [PY, "scripts/lint/names-check.py"], ()),
     ("text", [PY, "scripts/lint/text-check.py"], ()),
     ("stubs", [PY, "scripts/lint/stubs-check.py"], (".rs",)),

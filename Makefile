@@ -167,7 +167,7 @@ size:
 # lines: Source files stay under 600 lines, comments carry no process labels, and a release
 # section about to be tagged is exactly what git-cliff makes
 lines:
-	python3 scripts/lint/lines-check.py --repo .
+	python3 vendor/schwarzwald/kit/lint/file-length.py --repo .
 	python3 scripts/lint/text-check.py --self-test && python3 scripts/lint/text-check.py
 	python3 scripts/lint/stubs-check.py --self-test && python3 scripts/lint/stubs-check.py
 	python3 scripts/lint/types-check.py --self-test && python3 scripts/lint/types-check.py

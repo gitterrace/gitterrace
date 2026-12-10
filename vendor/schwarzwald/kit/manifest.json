@@ -2,7 +2,7 @@
   "version": 2,
   "schwarzwald": null,
   "dirty": false,
-  "date": "2026-12-09T03:52:39Z",
+  "date": "2026-12-09T05:57:44Z",
   "items": [
     "bin",
     "changelog-gen",
@@ -80,7 +80,7 @@
     "tools"
   ],
   "files": {
-    "README.md": "f80b4f6c3ddede3cdcea16bedc78b8693cce4de6ee59327e8a6a01f13b9366e4",
+    "README.md": "9f44e7f5ecd3602849190f548e9e0998c4c52b9dddd74b24c6eab2f88735f189",
     "check.py": "f2010c9104de3029c23dbee64dc417efbd1ec27ddcbe9f158f118263657c6947",
     "common/Cargo.toml": "2e24d8efea4c1c0d85086ec9fb88207c554efe7992dbf53eec9e052adae498d0",
     "common/rustfmt.toml": "dd70402f4c840303db9ec2afce7480a63198f972d1ae7b4cb07327511b4da4fa",

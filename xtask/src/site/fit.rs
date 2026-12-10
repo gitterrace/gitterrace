@@ -5,8 +5,9 @@
 //! A line breaks only where a newline means what the character it replaces or precedes means:
 //! at a space in text, at the space between two attributes, at a space inside a text attribute
 //! (`alt`, `content`, `title`, `aria-label`), before a block tag, or between table tags. `<pre>`,
-//! `<script>`, `<style>`, `<textarea>`, an `http-equiv` meta and comments are kept as written. A run with no such
-//! place (one long URL) is left whole: it is the only kind of line allowed to stay wider.
+//! `<script>`, `<style>`, `<textarea>`, an `http-equiv` meta and comments are kept as
+//! written. A run with no such place (one long URL) is left whole: it is the only kind of
+//! line allowed to stay wider.
 
 /// The widest line a page may have.
 pub(crate) const WIDTH: usize = 100;
