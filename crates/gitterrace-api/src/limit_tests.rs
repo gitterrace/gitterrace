@@ -1,21 +1,19 @@
 //! Each `[api]` setting reaches its answer: a smaller value caps what one answer carries.
 
 use gitterrace_config::Config;
-use gitterrace_testkit::git;
+use gitterrace_testkit::{Fixture, git};
 
 use crate::ApiState;
 
 /// Ten commits, each adding one line to `a.txt`.
 fn state(dir: &std::path::Path) -> ApiState {
-    git(dir, &["init", "-q", "-b", "main"]);
+    let mut fx = Fixture::init(dir);
     let mut text = String::new();
     for i in 0..10 {
         text += "line ";
         text += &i.to_string();
         text.push('\n');
-        std::fs::write(dir.join("a.txt"), &text).expect("write");
-        git(dir, &["add", "."]);
-        git(dir, &["commit", "-q", "-m", &format!("c{i}")]);
+        fx = fx.write("a.txt", &text).commit(&format!("c{i}"));
     }
     ApiState::open(dir).expect("open")
 }

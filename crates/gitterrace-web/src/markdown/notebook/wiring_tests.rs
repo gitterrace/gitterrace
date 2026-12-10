@@ -1,7 +1,7 @@
 //! The file page shows a Jupyter notebook as its cells beside the source, and a notebook that
 //! does not parse as source alone.
 
-use gitterrace_testkit::git;
+use gitterrace_testkit::Fixture;
 
 use crate::tests::get;
 
@@ -9,14 +9,10 @@ use crate::tests::get;
 async fn notebook_blob_renders_its_cells_beside_the_source() {
     let dir = tempfile::tempdir().expect("tempdir");
     let p = dir.path();
-    git(p, &["init", "-q", "-b", "main"]);
     let nb = r##"{"cells":[{"cell_type":"markdown","source":"# Hi"},
         {"cell_type":"code","source":"x = 1","outputs":[{"output_type":"display_data",
         "data":{"text/html":"<script>bad()</script>"}}]}]}"##;
-    std::fs::write(p.join("a.ipynb"), nb).expect("write");
-    std::fs::write(p.join("b.ipynb"), "{broken").expect("write");
-    git(p, &["add", "."]);
-    git(p, &["commit", "-q", "-m", "feat: nb"]);
+    let _ = Fixture::init(p).write("a.ipynb", nb).write("b.ipynb", "{broken").commit("feat: nb");
     let app = crate::tests::new_app(p);
     let (s, body) = get(&app, "/blob/HEAD/a.ipynb").await;
     assert_eq!(s, 200);

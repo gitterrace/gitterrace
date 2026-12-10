@@ -1,15 +1,10 @@
 //! With a non-default branch selected, every repo nav link, the repo name link and the insights
 //! tabs keep that branch, whether the page took it from its path or from `?rev=`.
-#![expect(clippy::expect_used, reason = "setup failures should panic")]
 
-use gitterrace_testkit::{git, page};
+use gitterrace_testkit::{Fixture, page};
 
 fn repo(dir: &std::path::Path) {
-    git(dir, &["init", "-q", "-b", "main"]);
-    std::fs::write(dir.join("a.txt"), "a\n").expect("write");
-    git(dir, &["add", "."]);
-    git(dir, &["commit", "-qm", "feat: a"]);
-    git(dir, &["branch", "dev"]);
+    Fixture::init(dir).write("a.txt", "a\n").commit("feat: a").git(&["branch", "dev"]);
 }
 
 /// The `href`s of the repo name link and of every link in the top nav and the insights tabs.

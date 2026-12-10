@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use gitterrace_git::Repo;
 use gitterrace_index::{CommitRecord, CommitSource, Index, Selected};
-use gitterrace_testkit::git;
+use gitterrace_testkit::{Fixture, git};
 
 /// The real repository, counting history walks.
 struct Counting {
@@ -43,16 +43,19 @@ impl CommitSource for Counting {
     }
 }
 
+/// `main` with three commits, each rewriting `a.txt`.
+fn three_commits(path: &std::path::Path) {
+    let mut fx = Fixture::init(path);
+    for n in 0..3 {
+        fx = fx.write("a.txt", &format!("{n}\n")).commit(&format!("c{n}"));
+    }
+}
+
 #[test]
 fn the_built_tip_opens_without_a_history_walk() {
     let dir = tempfile::tempdir().expect("tmp");
     let path = dir.path();
-    git(path, &["init", "-q", "-b", "main"]);
-    for n in 0..3 {
-        std::fs::write(path.join("a.txt"), format!("{n}\n")).expect("write");
-        git(path, &["add", "."]);
-        git(path, &["commit", "-q", "-m", &format!("c{n}")]);
-    }
+    three_commits(path);
     let src = Counting { repo: Repo::discover(path).expect("repo"), walks: AtomicUsize::new(0) };
     let index = Index::open_dir(dir.path().join("cache")).expect("index");
     index.update(&src, "HEAD", &|_| {}).expect("update");
@@ -74,12 +77,7 @@ fn the_built_tip_opens_without_a_history_walk() {
 fn source_for_picks_the_set_then_the_reach_view() {
     let dir = tempfile::tempdir().expect("tmp");
     let path = dir.path();
-    git(path, &["init", "-q", "-b", "main"]);
-    for n in 0..3 {
-        std::fs::write(path.join("a.txt"), format!("{n}\n")).expect("write");
-        git(path, &["add", "."]);
-        git(path, &["commit", "-q", "-m", &format!("c{n}")]);
-    }
+    three_commits(path);
     let repo = Repo::discover(path).expect("repo");
     let index = Index::open_dir(dir.path().join("cache")).expect("index");
     let tip = CommitSource::resolve(&repo, "HEAD").expect("tip");
