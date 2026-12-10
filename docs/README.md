@@ -43,6 +43,7 @@ then read [why](why.md) it exists. Contributors start at
 | Document | Covers |
 | --- | --- |
 | [architecture](architecture.md) | Crates, decisions, the cache, routes, security guards and their tests |
+| [measurement](design/measurement.md) | How the performance gate counts work instead of timing it |
 
 ## Legal
 

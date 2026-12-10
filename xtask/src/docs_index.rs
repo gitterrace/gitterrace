@@ -97,6 +97,11 @@ const DOCS: &[(&str, Kind, &str)] = &[
         Kind::Contribute,
         "Crates, decisions, the cache, routes, security guards and their tests",
     ),
+    (
+        "docs/design/measurement.md",
+        Kind::Contribute,
+        "How the performance gate counts work instead of timing it",
+    ),
     ("docs/legal/imprint.md", Kind::Legal, "Who runs the site, as the law requires"),
     ("docs/legal/privacy.md", Kind::Legal, "What the site does with visitors' data"),
     ("CONTRIBUTING.md", Kind::Project, "Setup, the checks, commits, releasing"),
