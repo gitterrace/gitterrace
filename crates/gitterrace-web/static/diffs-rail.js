@@ -58,14 +58,18 @@
   // The rail lists a capped number of files. The control after them adds the next batch from
   // the file sections, so every file is reachable from the rail. Without this script it stays
   // a link to the first file left out.
+  // A rename reads `old -> new` in the section's header link. The rail names the file as it is
+  // now and keeps the whole label as the title, as file_rail.rs does.
   function rowFor(sec) {
-    var path = sec.getAttribute("data-path") || "";
+    var link = sec.querySelector("header a");
+    var label = link ? link.textContent : sec.getAttribute("data-path") || "";
+    var path = label.split(" -> ").pop();
     var cut = path.lastIndexOf("/");
     var li = document.createElement("li");
     li.setAttribute("data-f", sec.id);
     var a = document.createElement("a");
     a.href = "#" + sec.id;
-    a.title = path;
+    a.title = label;
     var b = document.createElement("b");
     b.textContent = path.slice(cut + 1);
     var dir = document.createElement("span");
@@ -80,19 +84,22 @@
   }
   function showMore(ctl) {
     var list = ctl.closest("[data-rail]").querySelector("ul");
-    var secs = Array.prototype.slice.call(document.querySelectorAll("section.file[id]"));
     var batch = parseInt(ctl.getAttribute("data-batch"), 10) || 50;
-    var from = list.querySelectorAll("li[data-f]").length;
+    // Sections without a row yet, by id: the rail's order is not assumed to match the page's.
+    var listed = {};
+    list.querySelectorAll("li[data-f]").forEach(function (li) { listed[li.dataset.f] = true; });
+    var todo = Array.prototype.slice.call(document.querySelectorAll("section.file[id]"))
+      .filter(function (s) { return !listed[s.id]; });
     var first = null;
-    secs.slice(from, from + batch).forEach(function (s) {
+    todo.slice(0, batch).forEach(function (s) {
       var li = rowFor(s);
       first = first || li;
       list.appendChild(li);
     });
-    var left = secs.length - list.querySelectorAll("li[data-f]").length;
+    var left = todo.length - batch;
     if (left > 0) {
       ctl.textContent = "and " + left + " more files";
-      ctl.setAttribute("href", "#" + secs[from + batch].id);
+      ctl.setAttribute("href", "#" + todo[batch].id);
     } else {
       ctl.parentNode.remove();
     }
