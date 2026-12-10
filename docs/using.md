@@ -188,7 +188,7 @@ status says what happened to the code, never whether the finding was dealt
 with. Lines are looked up as the same text, so moved lines stay `untouched`
 with their new range. Lines that were edited are followed through the diff and
 reported as `lines edited` at the span they became, or `lines changed` when they
-were all deleted. A consumer that matches the statuses must accept the new one.
+were all deleted. A consumer that matches the statuses must accept `lines edited`.
 When line anchoring is impossible (a binary file, a range
 past the end) the answer is about the whole file. Both are refused on a public
 server, and neither writes: adding and removing is a web action. Pass
@@ -259,7 +259,9 @@ A commit whose message ends with an `Agent-Session: <id>` trailer shows the
 session and a `claude --resume <id>` command on its page. A `Co-authored-by:`
 trailer that names a coding agent shows too. Only the message is read, so this
 needs no setting and no file outside the repository. Matching a commit to the
-agent's own session files is not done.
+agent's own session files is off by default: it needs `agents.enabled` in
+`config.toml`, never on a public server
+([how](mcp.md#find-the-session-behind-a-commit)).
 
 ## Read the insights
 
