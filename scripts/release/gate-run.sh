@@ -195,7 +195,11 @@ self_test() {
     if ! out=$("${@:2}" 2>&1); then fail "$1: want pass, refused: $out"; fi
   }
   far() { git -C "$tmp/far.git" rev-parse --verify --quiet "$1" 2>/dev/null; }
-  pass() { env TEST_RELEASE_STEP=true TEST_RELEASE_CI=true "$@"; }
+  # The caller's RETAG must not reach the fixture: a release run exports RETAG=1, and the
+  # "without RETAG" cases would pass. Each case that wants it sets it after env -u.
+  pass() { env -u RETAG TEST_RELEASE_STEP=true TEST_RELEASE_CI=true "$@"; }
+  # Run as a release run would: with RETAG=1 exported. A case that forgets to clear it is red.
+  export RETAG=1
   red "a version that is not x.y.z" pass bash "$0" --in "$tmp/r" 1.0
   echo dirty >"$tmp/r/f"
   red "a dirty tree" pass bash "$0" --in "$tmp/r" 1.0.0
