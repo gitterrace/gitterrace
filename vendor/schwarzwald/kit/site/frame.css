@@ -144,6 +144,11 @@ border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) ro
 .menus>.menu,.top .docsmenu{position:static}
 .top .docsmenu>summary{padding:0;color:var(--fg);font:600 var(--text-lg)/1 var(--serif);
 text-transform:none;letter-spacing:0}
+/* The fullest phone bar (docs menu, search, source link) fits 320 px: the menu's name keeps to
+   112 px, and under 400 px the gaps close to 12 px and the search field to 88 px. Budget:
+   24 + 112 + 12 + 88 + 12 + 44 + 24 = 316. frame-fit_test.py holds the sum. */
+.top .docsmenu>summary{max-width:112px}
+.top .docsmenu>summary>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Every panel stays inside the viewport: never wider than it less a gutter each side. */
 .pop{position:absolute;left:0;top:calc(100% + var(--space-1));z-index:20;
 width:min(320px,100%);max-width:calc(100vw - 2*var(--space-6));max-height:60vh;overflow:auto;padding:var(--space-2);
@@ -266,6 +271,7 @@ border-radius:var(--radius);background:var(--bg);color:var(--fg);font:var(--text
 @media (max-width:640px){.find input{width:112px}
 .find{position:static}
 .find .hits{left:var(--space-6);right:var(--space-6);width:auto}}
+@media (max-width:399px){.bar{gap:var(--space-3)}.find input{width:88px}}
 
 /* A list page: a group label, then each entry as its title and one muted line. */
 .groups section+section{margin-top:var(--space-8)}
