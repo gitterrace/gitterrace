@@ -39,9 +39,9 @@ Get-Content .\gitterrace-x86_64-pc-windows-msvc.zip.sha256
 
 Every release archive also carries a build provenance attestation, and the
 binaries are built auditable, so `cargo audit bin` on the installed binary lists
-the dependencies they were built from. Each release carries a CycloneDX SBOM for
-the workspace crates, `gitterrace.cdx.xml`. [Check your download](#check-your-download)
-shows the commands.
+the dependencies they were built from. Each release carries one CycloneDX SBOM
+per workspace crate, named `<crate>.cdx.xml`, such as `gitterrace.cdx.xml`.
+[Check your download](#check-your-download) shows the commands.
 
 ### Install in an MCP client
 
