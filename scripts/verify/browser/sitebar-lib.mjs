@@ -346,6 +346,16 @@ export function checks(env) {
               return {
                 head: getComputedStyle(top).backgroundColor,
                 body: getComputedStyle(document.body).backgroundColor,
+                // The kit frame paints the bar on the theme's header surface (--header), a shade
+                // apart from the page: read it through a probe, so the colour is resolved.
+                lane: (() => {
+                  const d = document.createElement('div');
+                  d.style.background = 'var(--header)';
+                  document.body.append(d);
+                  const c = getComputedStyle(d).backgroundColor;
+                  d.remove();
+                  return c;
+                })(),
                 text: getComputedStyle(name).color,
                 theme: document.documentElement.dataset.theme,
               };
@@ -353,7 +363,8 @@ export function checks(env) {
             heads.add(m.head);
             const dark = scheme === 'dark';
             if (m.theme !== t) why.push(`${t}: picked, page says ${m.theme}`);
-            if (m.head !== m.body) why.push(`${t}: header ${m.head} is not the body's ${m.body}`);
+            if (m.head !== m.lane) why.push(`${t}: header ${m.head} is not the theme's header surface ${m.lane}`);
+            if (m.head === m.body) why.push(`${t}: header ${m.head} is the body's colour, not its own lane`);
             const off = dark
               ? lum(m.head) > 0.1 || lum(m.text) < 0.5
               : lum(m.head) < 0.5 || lum(m.text) > 0.3;
@@ -364,7 +375,7 @@ export function checks(env) {
           if (heads.size < 2) why.push('the header takes the same background under every theme');
           const where = `header-theme ${name} site ${scheme}`;
           if (why.length) r.fail(`${where}: ${why.join('; ')}`);
-          else r.ok(`${where}: header follows the picked theme with the body`);
+          else r.ok(`${where}: header follows the picked theme on its header surface`);
           await ctx.close();
         }
         for (const [what, base] of [['app', srv.base + '/']]) {

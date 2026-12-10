@@ -23,9 +23,12 @@ export function checks(env) {
         for (const path of all) {
           await p.goto(url + path, { waitUntil: 'load' });
           const why = [];
+          // A docs control is a visible "Docs" link or menu, or the bar's docs menu, which on a
+          // phone carries the product's name (the kit frame folds the brand into it).
           const sel = 'header a, header summary, main a, main summary';
           const docs = await p.evaluate((q) => [...document.querySelectorAll(q)]
-            .filter((e) => e.textContent.trim() === 'Docs' && e.getClientRects().length > 0
+            .filter((e) => (e.textContent.trim() === 'Docs' || e.matches('header .docsmenu>summary'))
+              && e.getClientRects().length > 0
               && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden')
             .map((e) => e.tagName), sel);
           if (docs.length !== 1 || docs[0] !== 'SUMMARY') {
