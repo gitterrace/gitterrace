@@ -37,33 +37,53 @@ theme, lints, hooks and guards.
 The API crate's entry points are in its rustdoc. The naming rule for config
 keys lives in `gitterrace_config::naming`.
 
+| Section | Covers |
+| --- | --- |
+| [Decisions](#decisions) | Why it is built this way: reads and guards, serving, repositories and links, build and release |
+| [Cache](#cache) | The files in `.git/gitterrace/`, user state, checkpoints, the index and how pages read it |
+| [Routes](#routes) | Every route and what it shows |
+| [Security guards](#security-guards) | Each door, what holds it and the test that proves it |
+| [Syntax highlighting](#syntax-highlighting) | The grammars and the languages they cover |
+
 ## Decisions
 
-- **The theme is a snapshot, not a design.** Colors, type, space and motion come
-  only from `vendor/schwarzwald/kit/`, replaced as a whole, never edited.
-  `xtask/src/theme.rs` writes the block in `tokens.css`.
-  `make theme` fails on drift. Components use the role aliases, never a raw
-  color, and charts are server-rendered SVG colored by class.
+Four groups: [reads, writes and guards](#reads-writes-and-guards),
+[serving](#serving), [repositories and links](#repositories-and-links) and
+[build and release](#build-and-release).
+
+### Reads, writes and guards
+
 - **Read-only, pinned.** Every read takes a resolved commit id, so a commit
-  landing mid-request cannot tear a page. Only the uncommitted view reads the
-  worktree, and so does the review basket: an anchor is checked against it.
-  The file, blame and diff views mark the anchored lines of the basket
-  (`blob_marks.rs`, from the same anchors, a hollow dot for `lines edited`,
-  drawn on the page and never kept in the highlight memo).
-  Every findings surface (page, JSON API, MCP tool and review prompt) is
-  gated on `worktree_enabled`, file-wide or per repository, and is refused on
-  a public server. The repository and the worktree are never written: the
-  only writes
-  are the files of the cache folder, all through `cache.rs`. Of those, the index
-  is disposable, while the user's files (see [Cache](#cache)) survive every
-  reset (`USER_FILES` in `store.rs`).
+  landing mid-request cannot tear a page.
+  - Only the uncommitted view reads the worktree, and so does the review
+    basket: an anchor is checked against it.
+  - The file, blame and diff views mark the anchored lines of the basket
+    (`blob_marks.rs`, from the same anchors, a hollow dot for `lines edited`,
+    drawn on the page and never kept in the highlight memo).
+  - Every findings surface (page, JSON API, MCP tool and review prompt) is
+    gated on `worktree_enabled`, file-wide or per repository, and is refused on
+    a public server.
+  - The repository and the worktree are never written. The only writes are the
+    files of the cache folder, all through `cache.rs`. Of those, the index is
+    disposable, while the user's files (see [Cache](#cache)) survive every
+    reset (`USER_FILES` in `store.rs`).
+- **One guard** (`gitterrace-web/src/guard.rs`): loopback Host, no cross-site
+  requests, hashed inline script CSP.
+- **Features switch off at the route.** Each `[features]` switch owns its routes
+  (`gitterrace-web/src/features.rs`). One gate answers an off route with 404,
+  and pages ask the same table, so no link is left behind. Off always wins.
 - **MCP resolves a permalink by id, never by path.** `resolve_permalink` and
   the `gitterrace://` resources parse with the strict `Link` of
   `gitterrace-actions`, look the repository id up in the scope fixed at
   start and read through `blob`, so the caps and the refusals of `read_file`
-  apply. Clones in scope share an id: a link reads from the first one holding
-  its commit, and an overview or basket resource names its clone (`#<name>`)
-  instead of answering from whichever comes first. Payload v1 is unchanged.
+  apply. Payload v1 is unchanged.
+  - Clones in scope share an id: a link reads from the first one holding its
+    commit.
+  - An overview or basket resource names its clone (`#<name>`) instead of
+    answering from whichever comes first.
+
+### Serving
+
 - **Browsing never waits on the cache.** Only insights pages show "Indexing
   history" while the index builds. The overview shows no progress.
 - **The index builds in a child process.** The server starts its own executable
@@ -73,33 +93,22 @@ keys lives in `gitterrace_config::naming`.
   (`gitterrace-web/src/app/child.rs`).
 - **Assets are versioned by build.** Every `/static/` asset is linked as
   `/static/<name>?v=<build hash>` (`asset_url` in
-  `gitterrace-web/src/routes/assets.rs`). At the current version it is
-  immutable for a year, otherwise `no-cache`. Exports keep `/static/*` a year,
-  and the site versions `/assets/*` by content sha.
-- **Work is counted, not timed, on every push.** A clock moves with the
-  runner, so a time budget needs a band wide enough to miss a slow scan.
-  `make work-check` exports small fixture repositories at three sizes and
-  reads counters (`gitterrace-types/src/work.rs`): objects pages read, bytes
-  the link scan examined, pages written. Counts hold no clock, so they are
-  compared exactly with `schwarzwald/config/work-baseline.json`, which
-  `make work-baseline` rewrites, and the work per added page and per byte of
-  one growing page must stay flat. The counters exist only under the
-  `count-work` feature, and `make work-guard` fails when a normal build would
-  enable it. Instruction counts (valgrind) are left out: they differ by
-  machine and add a tool to every runner.
-- **One guard** (`gitterrace-web/src/guard.rs`): loopback Host, no cross-site
-  requests, hashed inline script CSP.
+  `gitterrace-web/src/routes/assets.rs`).
+  - At the current version it is immutable for a year, otherwise `no-cache`.
+  - Exports keep `/static/*` a year, and the site versions `/assets/*` by
+    content sha.
 - **Live.** A watcher pushes changes over `/events`, and config files reload on
-  change, and a joining repository appears in open switchers. OS file events
-  watch the git folder always and the working tree while a tab shows it. A burst
-  of events is one cheap check. Dropped events (a loaded Mac) are caught by the
-  `watch.rescan_secs` rescan. Without file events the server
-  checks once a second.
-- **Features switch off at the route.** Each `[features]` switch owns its routes
-  (`gitterrace-web/src/features.rs`). One gate answers an off route with 404,
-  and pages ask the same table, so no link is left behind. Off always wins.
+  change, and a joining repository appears in open switchers.
+  - OS file events watch the git folder always and the working tree while a
+    tab shows it.
+  - A burst of events is one cheap check.
+  - Dropped events (a loaded Mac) are caught by the `watch.rescan_secs` rescan.
+  - Without file events the server checks once a second.
 - **Markdown renders as the hosts do.** Heading anchors are the plain slugs
   (`#getting-started`). Only an id the page itself uses gets a prefix.
+
+### Repositories and links
+
 - **Every repo under `/r/{name}/`**, also when it is the only one, resolved only
   through the repository table. `/` forwards to a lone repository and lists
   several. A link never moves when another repository joins.
@@ -110,36 +119,64 @@ keys lives in `gitterrace_config::naming`.
   a state folder the rule runs against the table alone.
 - **A running server grows, it is never replaced.** `git terrace open` and a
   second `git terrace` add repositories through `POST /_repos`, and
-  `git terrace remove` takes one off with `DELETE /_repos`. The gate (loopback
-  only, browser headers refused, a 0600 token, a nonce check of the listener) is
-  in [SECURITY.md](../SECURITY.md). A foreign listener gets no path: `open`
-  starts its own server and `serve` binds as usual. A second `serve` opens every
-  root before it adds any, then exits 0. Once adding starts, a refused add is an
-  error, never a bind on the held address. `--public` never joins. Removal keeps
-  the index and name, stops its refresher and drops it from open switchers. The
-  last repository stays. No page offers remove, since a page has no token. An
-  added repository gets what a startup one does, and one holding `actions.toml`
-  is refused.
+  `git terrace remove` takes one off with `DELETE /_repos`.
+  - The gate (loopback only, browser headers refused, a 0600 token, a nonce
+    check of the listener) is in [SECURITY.md](../SECURITY.md).
+  - A foreign listener gets no path: `open` starts its own server and `serve`
+    binds as usual.
+  - A second `serve` opens every root before it adds any, then exits 0. Once
+    adding starts, a refused add is an error, never a bind on the held address.
+  - `--public` never joins.
+  - Removal keeps the index and name, stops its refresher and drops it from
+    open switchers. The last repository stays. No page offers remove, since a
+    page has no token.
+  - An added repository gets what a startup one does, and one holding
+    `actions.toml` is refused.
 - **`gitterrace://` permalinks name what, not where.**
   `gitterrace://<repo-id>/<sha>/<path>` is the `/go` tuple without a host.
-  `git terrace open` finds the clone among repositories served before
-  (`$XDG_STATE_HOME/gitterrace/repos.json`, else `~/.local/state/gitterrace`)
-  and under `links.roots`, and rechecks its id. A link is input from outside:
-  one strict parser in `gitterrace-actions/src/link.rs`, nothing from a link is
-  stored, and an unknown id never clones or fetches.
+  - `git terrace open` finds the clone among repositories served before
+    (`$XDG_STATE_HOME/gitterrace/repos.json`, else `~/.local/state/gitterrace`)
+    and under `links.roots`, and rechecks its id.
+  - A link is input from outside: one strict parser in
+    `gitterrace-actions/src/link.rs`, nothing from a link is stored, and an
+    unknown id never clones or fetches.
+
+### Build and release
+
+- **The theme is a snapshot, not a design.** Colors, type, space and motion come
+  only from `vendor/schwarzwald/kit/`, replaced as a whole, never edited.
+  `xtask/src/theme.rs` writes the block in `tokens.css`.
+  `make theme` fails on drift. Components use the role aliases, never a raw
+  color, and charts are server-rendered SVG colored by class.
+- **Work is counted, not timed, on every push.** A clock moves with the
+  runner, so a time budget needs a band wide enough to miss a slow scan.
+  - `make work-check` exports small fixture repositories at three sizes and
+    reads counters (`gitterrace-types/src/work.rs`): objects pages read, bytes
+    the link scan examined, pages written.
+  - Counts hold no clock, so they are compared exactly with
+    `schwarzwald/config/work-baseline.json`, which `make work-baseline`
+    rewrites, and the work per added page and per byte of one growing page must
+    stay flat.
+  - The counters exist only under the `count-work` feature, and
+    `make work-guard` fails when a normal build would enable it.
+  - Instruction counts (valgrind) are left out: they differ by machine and add
+    a tool to every runner.
 - **The MCP registry lists one bundle per target.** The registry takes a local
   stdio binary only as an `mcpb` package, a URL with "mcp" in it and the file's
-  sha256. A bundle names operating systems, not architectures, so each dist
-  target gets its own `.mcpb` with that one binary and `THIRD-PARTY-NOTICES`.
-  A hand-written workflow in dist's global-artifacts slot packs them from the
-  archives (`scripts/release/mcpb-pack.py`, byte for byte repeatable) and renders
-  `scripts/release/mcpb/server.json`, so host ships them in the same `gh release create` as the
-  archives and a release never exists without them. A publish job lists the
-  version after host, with `mcp-publisher` at a pinned, verified version and the
-  job's OIDC login, no secret. The registry refuses a version twice, so it is
-  the last job and every check runs before it. `release-mcpb-check.py` holds the
-  templates, the dist targets, the tag and the bytes in step. The registry name
-  in the registry manifest is permanent.
+  sha256.
+  - A bundle names operating systems, not architectures, so each dist target
+    gets its own `.mcpb` with that one binary and `THIRD-PARTY-NOTICES`.
+  - A hand-written workflow in dist's global-artifacts slot packs them from the
+    archives (`scripts/release/mcpb-pack.py`, byte for byte repeatable) and
+    renders `scripts/release/mcpb/server.json`, so host ships them in the same
+    `gh release create` as the archives and a release never exists without
+    them.
+  - A publish job lists the version after host, with `mcp-publisher` at a
+    pinned, verified version and the job's OIDC login, no secret. The registry
+    refuses a version twice, so it is the last job and every check runs before
+    it.
+  - `release-mcpb-check.py` holds the templates, the dist targets, the tag and
+    the bytes in step. The registry name in the registry manifest is permanent.
 
 ## Cache
 
@@ -162,9 +199,13 @@ The format version is `4`, stored as `v4`.
 
 <!-- END GENERATED: cache -->
 
+### Where it lives
+
 The cache lives in `.git/gitterrace/` when that folder is writable, else in
 `$GITTERRACE_INDEX_FALLBACK/<hash of the git dir>` (the Docker image sets
 `/cache/index`), else nowhere.
+
+### Permissions
 
 Cache folders are mode 0700 and files 0600, set at creation, so the copies of
 uncommitted text in checkpoints and the notes in findings never depend on the
@@ -173,11 +214,15 @@ no-follow handles, so a planted link is never chmod'ed. A shared repository
 serves each user from their own cache: another user cannot write
 `.git/gitterrace`, so they use the user-cache folder.
 
+### User files
+
 <!-- BEGIN GENERATED: user-files -->
 `checkpoints`, `checkpoints.damaged`, `viewed` and `findings` hold user state,
 so a wipe or an older build spares them.
 
 <!-- END GENERATED: user-files -->
+
+#### Damaged files
 
 A `viewed` file that does not decode lists as no marks, but a write
 refuses with an error and leaves the bytes untouched, as `findings` does
@@ -188,6 +233,8 @@ field was raised past the end of the file looks the same, so a tail whose bytes
 match the header's checksum counts as a damaged span: kept, listed as
 incomplete, appended after and never rewritten. Every rewrite goes through
 one function that refuses on a damaged span, so no path drops unread bytes.
+
+#### Checkpoints
 
 A checkpoint is a framed record with zstd copies of the
 changed text files. A torn tail is ignored, so a crash mid-write loses only
@@ -205,10 +252,14 @@ checkpoints reads both from the log and never the working tree, and a
 duration `since` resolves to a checkpoint id from the list's times first, so
 the cache format is the same.
 
+#### The review basket
+
 The review basket is rewritten by atomic rename, except when a frame is
 damaged: reads skip that frame, adds append, and removes are refused, so no
 byte of it is lost. A note is at most 2000 UTF-8 bytes, and a longer one is
 refused, never cut.
+
+### The index
 
 The index is a set of immutable files named by one manifest, swapped by rename,
 so a crash leaves the previous complete set. Pages read bounded, checksummed
@@ -222,6 +273,10 @@ seam pages read through are in
 [the index internals](../crates/gitterrace-index/src/seg/internals.md), next to
 the [store design](../crates/gitterrace-index/src/seg/store.md).
 
+Format numbers: the cache format (`VERSION`, `FORMAT_VERSION` in `store.rs`) is
+stored with a `v` prefix, and a bare number without it is reset, not
+refused. The container byte version (`seg/format.rs`) is separate.
+
 ### How the languages page reads the index
 
 The languages page charts lines per language along the first-parent history.
@@ -231,10 +286,6 @@ reads each walked commit's file rows in bounded batches.
 Rows are keyed by path, and the language and path filters apply when the page is
 built, so changing them needs no rebuild.
 
-Format numbers: the cache format (`VERSION`, `FORMAT_VERSION` in `store.rs`) is
-stored with a `v` prefix, and a bare number without it is reset, not
-refused. The container byte version (`seg/format.rs`) is separate.
-
 ### How hotspots and ownership read the index
 
 A per-path aggregate cannot serve these pages, since a renamed or reused name
@@ -242,6 +293,8 @@ belongs to two files (over half of rust's files at HEAD). Every update writes
 `tip-<gen>.gts` (`tip.rs`): each commit's file rows keyed by the name at the
 indexed tip, with churn. Hotspots, ownership, coupling and code age read it, and
 a set without it reads the commit rows directly.
+
+### Tests, background tasks and limits
 
 `crates/gitterrace-index/tests/latency.rs` holds today's times on a 100k-commit
 synthetic history as ceilings, and
