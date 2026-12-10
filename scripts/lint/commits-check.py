@@ -73,6 +73,7 @@ GATES: list[Gate] = [
         (".github/",),
     ),
     ("docs-install", [PY, "scripts/lint/docs-install-check.py"], (".md",)),
+    ("workflow-actions", [PY, "scripts/lint/workflow-actions-check.py"], (".github/",)),
     ("ruff-check", ["ruff", "check", "."], (".py",)),
     ("ruff-format", ["ruff", "format", "--check", "."], (".py",)),
     ("pyright", lint_step("pyright"), (".py", "pyrightconfig.json")),
