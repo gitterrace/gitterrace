@@ -11,7 +11,7 @@ const ITEMS = ['brand', 'Docs', 'Demo', 'GitHub', 'search', 'brand text', 'Docs 
 function boxes() {
   const bar = document.querySelector('header.top');
   const seen = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
-  const text = (t) => [...bar.querySelectorAll('a, summary')]
+  const text = (t) => [...bar.querySelectorAll('.bar > a')]
     .find((e) => seen(e) && e.textContent.trim() === t);
   // The product name: the brand link, or the menu's summary where the bar folds into it.
   const name = [...bar.querySelectorAll('.brand, .docsmenu>summary')].find(seen);

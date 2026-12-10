@@ -77,7 +77,8 @@ export function checks(env) {
                 if (!top) return { count: 0 };
                 const box = top.getBoundingClientRect();
                 const inside = (sel) => {
-                  const e = top.querySelector(sel);
+                  // The first one shown: a link also sits in the folded menu's panel.
+                  const e = [...top.querySelectorAll(sel)].find((x) => x.getClientRects().length);
                   if (!e) return false;
                   const q = e.getBoundingClientRect();
                   return q.width > 0 && q.left >= 0 && q.right <= innerWidth + 0.5;
