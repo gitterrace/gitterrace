@@ -80,7 +80,8 @@ git terrace insights [OPTIONS] [NAME] [PATHS]...
 - `<NAME>`: The insight to compute. Omit it to list every insight.
 - `--rev <REV>`: Branch, tag, sha or HEAD. Default HEAD.
 - `--period <PERIOD>`: `1w`, `1m`, `3m`, `1y` or `all` (default).
-- `--q <Q>`: Commit filter, as the web pages' text, e.g. `author:ann !merge`.
+- `--q <Q>`: Commit filter, as the web pages' text, for example
+  `author:ann !merge`.
 - `--label <LABEL>`: `kind` (default) or `scope`, for the label insights.
 - `--metric <METRIC>`: `commits` (default), `added`, `deleted` or `net`, for
   `contributors`.

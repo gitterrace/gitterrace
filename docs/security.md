@@ -45,7 +45,7 @@ them, owner-only, and removed when the feature is switched off.
   fetch every page and set any header. See the multi-user section.
 - A peer on the network, when the server binds beyond loopback or runs with
   `--public`.
-- A hostile repository: file names, commit text, markdown, SVG, `.mailmap`, huge
+- A hostile repository: file names, commit text, Markdown, SVG, `.mailmap`, huge
   blobs, symlinks, a committed `actions.toml`.
 
 ## Verifying a release

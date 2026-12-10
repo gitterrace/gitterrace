@@ -1,15 +1,15 @@
 # Send to and actions
 
 Select something, press `.` or click `⋯`. The menu always has **Copy permalink**
-and **Copy as markdown**. The rest comes from `actions.toml` in your config
-folder (never in a repository), in two kinds: **Send to** for handing a
-selection to another app, **actions** for running a program of yours.
+and **Copy as Markdown**. The rest comes from `actions.toml` in your config
+folder (never in a repository), in two kinds: **Send to** hands a selection to
+another app, **actions** run a program of yours.
 
 ## Send to
 
 A `[[send]]` target is a URL template. A small window opens with the title and
-notes filled in. Press Send and the browser opens the destination's own add
-screen, where you confirm. gitterrace starts no process and makes no request.
+notes filled in. Send opens the destination's own add screen in the browser,
+where you confirm. gitterrace starts no process and makes no request.
 
 <!-- BEGIN GENERATED: example-send -->
 ```toml
@@ -25,10 +25,10 @@ vars    = { repo = "owner/name" }
 
 <!-- END GENERATED: example-send -->
 
-Page values are always percent-encoded and can never reach the scheme or the
+Page values are percent-encoded and can never reach the scheme or the
 host: the text before the first placeholder must hold the scheme and end the
 host. The schemes allowed and refused are listed under Reference. With no
-`[[send]]` entry, the window offers Copy as markdown.
+`[[send]]` entry, the window offers Copy as Markdown.
 
 ### What a note carries
 
@@ -37,7 +37,7 @@ Markdown. A mark in a table quotes the whole table. A short mark brings one
 line on each side. The title is the first line you type, else the file name and
 the first words of the mark.
 
-The last line of every note, and of Copy as markdown, is for machines:
+The last line of every note, and of Copy as Markdown, is for machines:
 
 <!-- BEGIN GENERATED: source-line -->
 ```text
@@ -62,13 +62,13 @@ Switch on the ones you use (`enabled = true`) and fill in their `vars`.
 | --- | --- | --- | --- | --- |
 | `tendir` | send | no | Opens tendir's new-task sheet, filled in |  |
 | `mail` | send | yes | A mail draft in your mail app |  |
-| `github-issue` | send | no | A new issue on github.com | `repo` |
-| `github-discussion` | send | no | A new discussion on github.com | `repo`, `category` |
+| `github-issue` | send | no | A new issue on `github.com` | `repo` |
+| `github-discussion` | send | no | A new discussion on `github.com` | `repo`, `category` |
 | `gitlab-issue` | send | no | A new issue on gitlab.com | `project` |
 | `gitlab-issue-self-hosted` | send | no | A new issue on a self-hosted... | `base`, `project` |
 | `gitlab-merge-request` | send | no | A new merge request on gitlab.com... | `project`, `branch` |
 | `forgejo-issue` | send | no | A new issue on a self-hosted forge | `base`, `repo` |
-| `copy` | action | no | Copies the selection as markdown on any system |  |
+| `copy` | action | no | Copies the selection as Markdown on any system |  |
 | `edit` | action | no | Opens the file at the selected line in your editor |  |
 | `tendir-add` | action | no | Adds a task with the tendir command line tool |  |
 | `claude` | action | no | Hands the selection to Claude Code in a new terminal, in the... |  |
@@ -122,7 +122,7 @@ One Send to target: a `url` template.
 ## Actions
 
 An action runs a program of yours with no shell. Placeholders such as `{title}`
-fill whole arguments, and stdin carries the payload as JSON or the markdown
+fill whole arguments, and stdin carries the payload as JSON or the Markdown
 alone. Use one for a write with no add screen, a script or a webhook.
 
 <!-- BEGIN GENERATED: example-webhook -->
@@ -234,7 +234,7 @@ or `--help` arrives as that literal text. `{{` and `}}` are literal braces.
 | Placeholder | From the repository | Value |
 | --- | --- | --- |
 | `{title}` | yes | The title. |
-| `{markdown}` | yes | The markdown text. |
+| `{markdown}` | yes | The Markdown text. |
 | `{text}` | yes | The selected text, or empty. |
 | `{path}` | yes | The repository-relative path, or empty. |
 | `{line_start}` | no | First line, or empty. |
@@ -341,7 +341,7 @@ Absent fields are never `null`. A removed or retyped field bumps the version.
 | `permalink` | string | yes | `gitterrace://<repo-id>/<sha>/<path>#L<a>-L<b>`, or the `/go` URL with `links.style = "go"`. Survives clones and renames. |
 | `title` | string | yes | A short label such as `guard.rs:44-60 @ 4f0c2e9`. |
 | `commit` | object | no | `subject`, `author` and `date` (RFC 3339) of `sha`. |
-| `markdown` | string | yes | The same text the Copy as markdown built-in produces. |
+| `markdown` | string | yes | The same text the Copy as Markdown built-in produces. |
 | `vars` | object | yes | The action's `[action.vars]`, possibly empty. Set from `actions.toml` only. |
 | `findings` | array | no | Kind `review`: one entry per finding, with `n`, `status`, `note` and `permalink`. |
 
@@ -383,7 +383,7 @@ Environment (same values, plus `GITTERRACE_VAR_<NAME>`):
 | Script | Does | Needs |
 | --- | --- | --- |
 | [`agent.sh`](actions/agent.sh) | Hand the selection to a coding agent in a new terminal. | (all OSes): the agent on PATH: claude, codex, kiro-cli, gemini or any command that takes a prompt last. A terminal: Terminal on macOS, $TERMINAL or xterm on Linux. |
-| [`clipboard.sh`](actions/clipboard.sh) | Copy the selection as markdown, on any OS. | (first present wins): macOS: pbcopy (built in); Linux Wayland: wl-copy (wl-clipboard); Linux X11: xclip or xsel; WSL: clip.exe (built in); Windows: a POSIX sh is needed. On native Windows use command = ["clip.exe"] instead |
+| [`clipboard.sh`](actions/clipboard.sh) | Copy the selection as Markdown, on any OS. | (first present wins): macOS: pbcopy (built in); Linux Wayland: wl-copy (wl-clipboard); Linux X11: xclip or xsel; WSL: clip.exe (built in); Windows: a POSIX sh is needed. On native Windows use command = ["clip.exe"] instead |
 | [`editor.sh`](actions/editor.sh) | Open a file at a line in the editor, on any OS. | (all OSes): an editor. Picks $VISUAL, then $EDITOR, then the first of code, zed, zeditor found, then vi. Line jump is known for code, vim/nvim/vi, nano, emacs, subl, zed/zeditor and hx. Any other editor opens the file without a line. |
 | [`obsidian.sh`](actions/obsidian.sh) | Append the selection to today's Obsidian daily note. | (all OSes): jq (brew install jq, apt install jq). date and mkdir are POSIX. |
 

@@ -228,7 +228,7 @@ on http://127.0.0.1:4343.
    code host through `gh`, writes a snapshot under
    `~/.local/share/schwarzwald/reach` and is never part of the gate.
    `schwarzwald/config/reach.toml` holds the repository, the tap, the
-   downloads our own CI causes per release (`ci_baseline`) and the asset
+   downloads the project's own CI causes per release (`ci_baseline`) and the asset
    globs.
 
 ## Security

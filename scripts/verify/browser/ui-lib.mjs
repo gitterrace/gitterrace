@@ -163,7 +163,7 @@ async function menuKeys() {
       await p.keyboard.press('Escape');
       return t;
     })();
-    const listed = ['Copy permalink', 'Copy as markdown', 'Send to', 'Settings']
+    const listed = ['Copy permalink', 'Copy as Markdown', 'Send to', 'Settings']
       .filter((w) => help.includes(w));
     const where = `menu-keys ${name}`;
     if (/while this menu is open/.test(hint) && !stray && p.url() === url && !listed.length) {

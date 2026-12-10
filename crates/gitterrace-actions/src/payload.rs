@@ -264,7 +264,7 @@ impl Payload {
     }
 
     /// The `review` payload of `findings`, the server's own basket entries with their anchors.
-    /// `key` is the name the repo is served under, the one Copy as markdown writes into its
+    /// `key` is the name the repo is served under, the one Copy as Markdown writes into its
     /// source line, so a renamed repo is named the same in both.
     /// Each entry's text is read from git at its commit, capped at the markdown line cap, so
     /// nothing a page sends reaches a script.

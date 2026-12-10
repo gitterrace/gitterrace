@@ -71,8 +71,8 @@ The setting is `[index] has_messages`, on by default. On rust (345k commits) it
 costs 31 MB of cache, 12% more, and 16 s to build the first time. A miss there
 takes 68 ms instead of 3.1 s.
 
-Why not a search library: Tantivy indexes words or trigrams and cannot run our
-regex over a whole message. Our code would still pick candidates, run the regex
+Why not a search library: Tantivy indexes words or trigrams and cannot run the
+regex over a whole message. The code would still pick candidates, run the regex
 and order the hits, which is most of the work. Measured on rust, its index was
 113 MB against the column's 31 MB, and a wide hit (`fix`) took 670 ms against
 the walk's 22 ms, because every candidate is checked before the order is known.
@@ -82,7 +82,7 @@ instead of returning an error, and it reads through mmap, which breaks the rule
 that serving reads bounded blocks with `pread`.
 
 SQLite full-text search (FTS5 with a trigram index) answers faster: on rust a
-miss took under 1 ms, a regex hit 19 ms and a wide hit on `fix` 77 ms, with our
+miss took under 1 ms, a regex hit 19 ms and a wide hit on `fix` 77 ms, with the
 regex checking each candidate. A regex without plain text still scanned
 everything (265 ms). Its index was 362 MB against the column's 31 MB, and the
 first build took 33 s against 3.8 s. It added 1.7 MB to the binary and 9 crates,

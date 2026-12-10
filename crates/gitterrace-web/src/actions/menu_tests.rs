@@ -87,7 +87,7 @@ fn entries(html: &str, kind: &str) -> Vec<Entry> {
         .replace("&#x27;", "'")
         .replace("&amp;", "&");
     let list: Vec<serde_json::Value> = serde_json::from_str(&json).expect("menu json");
-    let mut out: Vec<Entry> = ["Copy permalink", "Copy as markdown", "Send to\u{2026}"]
+    let mut out: Vec<Entry> = ["Copy permalink", "Copy as Markdown", "Send to\u{2026}"]
         .iter()
         .map(|l| Entry { label: (*l).to_owned(), why: None })
         .collect();

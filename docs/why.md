@@ -1,11 +1,11 @@
 # Why gitterrace
 
-Before a push, we want to see the repository the way others will: the README
+Before a push, you want to see the repository the way others will: the README
 rendered, the docs linked, the history readable. A code host shows that only
 after the push. Editor and terminal views show the code, but not as a reader
 sees it.
 
-With agents writing much of the code, and fast, that reading is how we catch
+With agents writing much of the code, and fast, that reading is how you catch
 what nobody meant. Every finding needs a place to go: back to an agent, or as
 a task or ticket. gitterrace shows the code and passes a finding on, to the
 tool you choose ([compared with](#compared-with) others).

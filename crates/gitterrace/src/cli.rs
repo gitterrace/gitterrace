@@ -80,7 +80,7 @@ pub(crate) enum Command {
         /// `1w`, `1m`, `3m`, `1y` or `all` (default).
         #[arg(long)]
         period: Option<String>,
-        /// Commit filter, as the web pages' text, e.g. `author:ann !merge`.
+        /// Commit filter, as the web pages' text, for example `author:ann !merge`.
         #[arg(long)]
         q: Option<String>,
         /// `kind` (default) or `scope`, for the label insights.

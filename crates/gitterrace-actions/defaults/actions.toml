@@ -25,7 +25,7 @@ id    = "mail"
 label = "Mail draft"
 url   = "mailto:?subject={title}&body={notes}"
 
-# A new issue on github.com. `repo` is `owner/name`.
+# A new issue on `github.com`. `repo` is `owner/name`.
 [[send]]
 id      = "github-issue"
 label   = "New issue"
@@ -34,7 +34,7 @@ url     = "https://github.com/{var.repo}/issues/new?title={title}&body={notes}"
 lookup  = "https://github.com/{var.repo}/search?q={sha}&type=commits"
 vars    = { repo = "owner/name" }
 
-# A new discussion on github.com. `repo` is `owner/name`, `category` the category slug.
+# A new discussion on `github.com`. `repo` is `owner/name`, `category` the category slug.
 [[send]]
 id      = "github-discussion"
 label   = "New discussion"
@@ -81,7 +81,7 @@ vars    = { base = "https://codeberg.org", repo = "owner/name" }
 
 # ---- Actions: programs of yours, run with no shell. See the scripts in docs/actions.
 
-# Copies the selection as markdown on any system. Needs `clipboard.sh` from docs/actions in your
+# Copies the selection as Markdown on any system. Needs `clipboard.sh` from docs/actions in your
 # config folder.
 [[action]]
 id      = "copy"

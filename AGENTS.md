@@ -1,4 +1,4 @@
-# gitterrace: Agent Guide
+# gitterrace: agent guide
 
 Local, read-only git browser with insights.
 [Architecture](docs/architecture.md).

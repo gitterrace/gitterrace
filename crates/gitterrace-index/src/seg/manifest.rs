@@ -298,7 +298,7 @@ pub fn strays(dir: &Path, manifest: Option<&Manifest>) -> SegResult<Vec<String>>
 }
 
 /// A container or its temp name. Case-sensitive on purpose: every name the cache writes is
-/// lowercase (`check_name`), so `X.GTS` is not ours and the sweep must leave it.
+/// lowercase (`check_name`), so `X.GTS` is not the cache's and the sweep must leave it.
 #[expect(
     clippy::case_sensitive_file_extension_comparisons,
     reason = "cache names are lowercase by check_name, another case is not ours"

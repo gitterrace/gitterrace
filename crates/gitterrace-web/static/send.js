@@ -1,7 +1,7 @@
 // The Send window: opens prefilled from the menu target, the user adds a note, picks a
 // target and sends. Targets come from GET {base}/_send/targets as
 // [{id,label,parts:[{lit}|{ph}]}]. Nothing is stored server-side; the last target picked
-// is remembered in localStorage. With no targets the only choice is "Copy as markdown".
+// is remembered in localStorage. With no targets the only choice is "Copy as Markdown".
 (function () {
   "use strict";
   if (typeof document === "undefined") { module.exports = { enc: enc, fill: fill, sourceLine: sourceLine, titleOf: titleOf }; return; }
@@ -124,7 +124,7 @@
       cur.targets = list;
       pick.textContent = "";
       list.forEach(function (t) { var o = el("option", "", t.label || t.id); o.value = t.id; pick.appendChild(o); });
-      var o = el("option", "", "Copy as markdown");
+      var o = el("option", "", "Copy as Markdown");
       o.value = COPY;
       pick.appendChild(o);
       var last = lastUsed();

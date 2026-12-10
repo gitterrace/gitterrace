@@ -1,4 +1,4 @@
-//! The machine line every note and every Copy as markdown ends with.
+//! The machine line every note and every Copy as Markdown ends with.
 //!
 //! `source: <repo>@<sha>[:<path>[#L<a>-L<b>]]`. A tool that reads the note back finds the
 //! exact place without parsing the prose. `static/send.js` builds the same line, and

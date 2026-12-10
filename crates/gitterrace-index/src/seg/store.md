@@ -12,7 +12,7 @@ rows) is about 820 MB, plus what pages derive from it (people, commit lines,
 rename follow). The goal: resident memory while serving is some MB, even during
 a page sweep. A peak during the index build is fine.
 
-Constraints: `unsafe_code = "forbid"` in our crates, so access is `pread`
+Constraints: `unsafe_code = "forbid"` in the crates, so access is `pread`
 (`FileExt::read_at`). No compatibility: a cache this binary cannot read is
 deleted and rebuilt. The index stays a pure function of the repository
 (byte-identical across thread counts).
@@ -27,10 +27,10 @@ probe's own 147 MB input vector on rust, so compare the deltas.
 
 | Store                      | Repo | Write  | Size   | Path query | Full scan | RSS delta                      | Crates        | License             |
 | -------------------------- | ---- | ------ | ------ | ---------- | --------- | ------------------------------ | ------------- | ------------------- |
-| custom blocks + pread      | git  | 0.03 s | 6 MB   | 33 us      | 0.8 ms    | about 13 MB (the write buffer) | 1 (crc32fast) | ours                |
+| custom blocks + pread      | git  | 0.03 s | 6 MB   | 33 us      | 0.8 ms    | about 13 MB (the write buffer) | 1 (crc32fast) | this repo           |
 | redb 2                     | git  | 0.92 s | 16 MB  | 435 us     | 40 ms     | 35 MB                          | 2             | MIT/Apache          |
 | SQLite (rusqlite, bundled) | git  | 0.53 s | 6 MB   | 239 us     | 101 ms    | 44 MB                          | 12, C build   | MIT + public domain |
-| custom blocks + pread      | rust | 0.66 s | 113 MB | 54 us      | 168 ms    | write buffer only              | 1             | ours                |
+| custom blocks + pread      | rust | 0.66 s | 113 MB | 54 us      | 168 ms    | write buffer only              | 1             | this repo           |
 | redb 2                     | rust | 19.9 s | 257 MB | 2.0 ms     | 890 ms    | +170 MB                        | 2             | MIT/Apache          |
 | SQLite                     | rust | 26.5 s | 121 MB | 558 us     | 568 ms    | +10 MB (8 MB page cache)       | 12            |                     |
 
@@ -48,7 +48,7 @@ Other criteria:
   either the old set or the new one, never a mix. Concurrent writers are already
   serialized by the existing `lock` flock.
 - mmap via a safe crate. Not needed: pread on a 1 MB block costs microseconds
-  from the page cache, and the OS file cache is not our dirty memory. mmap would
+  from the page cache, and the OS file cache is not the dirty memory. mmap would
   also count pages in RSS, which confuses the measurement.
 - Build time. rusqlite bundled compiles C (about 40 s cold here). redb is pure
   Rust and light.
@@ -56,7 +56,7 @@ Other criteria:
 **Pick: the custom immutable block file.** It is 10 to 40x faster to write, 5 to
 40x faster to query, the smallest, needs one tiny dependency, and its crash
 model (immutable segments plus rename) is simpler than a transactional engine.
-We never update in place, so a DB's main strength (random writes) buys nothing.
+Nothing updates in place, so a DB's main strength (random writes) buys nothing.
 redb is the alternative if segment merging (section 4) proves fiddly.
 
 ## 2. On-disk format
@@ -67,7 +67,7 @@ fsynced, never opened for writing again.
 
 - `VERSION`: `v` and `FORMAT_VERSION` in `store.rs`, the version of the whole
   cache. A bare number without the `v` is reset like any lower one. Only a `v`
-  number greater than ours is a newer build's. The
+  number greater than this build's is a newer build's. The
   container version `VERSION` in `seg/format.rs` moves only when the container
   bytes change, so the two numbers differ. Read first so a newer build's cache
   is recognized without parsing anything else.

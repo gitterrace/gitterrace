@@ -496,7 +496,7 @@ fn validate(
 /// `nav.js`.
 pub const RESERVED_KEYS: [(char, &str); 10] = [
     ('p', "the menu's Copy permalink"),
-    ('m', "the menu's Copy as markdown"),
+    ('m', "the menu's Copy as Markdown"),
     ('s', "the menu's Send to\u{2026}"),
     ('r', "the menu's Add to review\u{2026}"),
     ('g', "the page's go-to chord"),

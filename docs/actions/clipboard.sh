@@ -1,5 +1,5 @@
 #!/bin/sh
-# Copy the selection as markdown, on any OS. Use with stdin = "markdown": the text arrives
+# Copy the selection as Markdown, on any OS. Use with stdin = "markdown": the text arrives
 # on stdin and goes straight to the clipboard tool, never parsed. On macOS alone,
 # command = ["pbcopy"] does the same with no script.
 #

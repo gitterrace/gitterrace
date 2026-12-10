@@ -77,7 +77,7 @@ Next: [getting started](https://gitterrace.dev/docs/getting-started/) and
 [using it](https://gitterrace.dev/docs/using/). Docker serves read-only at
 `http://localhost:8080`
 ([run with Docker](https://gitterrace.dev/docs/online/#run-with-docker)).
-Agents can read the docs as markdown: [llms.txt](https://gitterrace.dev/llms.txt) lists
+Agents can read the docs as Markdown: [llms.txt](https://gitterrace.dev/llms.txt) lists
 each page and `llms-full.txt` holds them all.
 
 ## Send a finding with its context
@@ -96,7 +96,7 @@ source: <repo>@<sha>:<path>#L<a>-L<b>
 <!-- END GENERATED: source-line -->
 
 `<sha>` is the full commit id, so the reference holds after more commits.
-Without a target, **Copy as markdown** puts the same note on the clipboard.
+Without a target, **Copy as Markdown** puts the same note on the clipboard.
 
 ## Commands
 

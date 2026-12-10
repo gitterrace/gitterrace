@@ -1,6 +1,6 @@
 // The action menu: "..." on a line selection, hunk, blame line, search hit, hotspot row,
 // commit and page, or "." for the current selection. Two built-ins work everywhere (copy
-// permalink, copy as markdown); user actions from actions.toml appear only when the server
+// permalink, copy as Markdown); user actions from actions.toml appear only when the server
 // embedded a token, and run through POST /_actions/run from a real click or key press.
 (function () {
   "use strict";
@@ -22,7 +22,7 @@
   try { mine = act ? JSON.parse(act.dataset.menu || "[]") : []; } catch (e) { mine = []; }
   var rev = body.dataset.rev || "HEAD";
   var commit = body.dataset.commit || "";
-  // Copy as markdown needs send.js's source line.
+  // Copy as Markdown needs send.js's source line.
   window.gtLazy("send");
   var DOCS = "https://github.com/gitterrace/gitterrace/blob/main/docs/actions.md";
   var MD_LINES = 40;
@@ -277,7 +277,7 @@
     var items = [];
     items.push({ head: "Copy" });
     items.push({ label: "Copy permalink", key: "p", fn: function () { copy(permalink(t), "Permalink copied"); closeMenu(); } });
-    items.push({ label: "Copy as markdown", key: "m", fn: function () { copy(markdown(t), "Markdown copied"); closeMenu(); } });
+    items.push({ label: "Copy as Markdown", key: "m", fn: function () { copy(markdown(t), "Markdown copied"); closeMenu(); } });
     // Send to reads its targets from the actions routes: with actions off it is not offered.
     if (OFF.indexOf("actions") < 0) {
       items.push({ head: "Share" });

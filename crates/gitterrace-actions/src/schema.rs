@@ -84,7 +84,7 @@ pub const PAYLOAD_FIELDS: [Item; 17] = [
     ),
     item("title", "string", true, "", "A short label such as `guard.rs:44-60 @ 4f0c2e9`."),
     item("commit", "object", false, "", "`subject`, `author` and `date` (RFC 3339) of `sha`."),
-    item("markdown", "string", true, "", "The same text the Copy as markdown built-in produces."),
+    item("markdown", "string", true, "", "The same text the Copy as Markdown built-in produces."),
     item(
         "vars",
         "object",
@@ -121,7 +121,7 @@ pub const ENV_VARS: [(&str, &str); 12] = [
 /// repository, which the loader keeps from opening an argument.
 pub const PLACEHOLDERS: [(&str, bool, &str); 12] = [
     ("title", true, "The title."),
-    ("markdown", true, "The markdown text."),
+    ("markdown", true, "The Markdown text."),
     ("text", true, "The selected text, or empty."),
     ("path", true, "The repository-relative path, or empty."),
     ("line_start", false, "First line, or empty."),

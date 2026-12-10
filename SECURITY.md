@@ -7,7 +7,7 @@ Do not open a public issue. Report it through
 with what you found and where, steps to reproduce, the impact and a proof of
 concept if you have one.
 
-You get an acknowledgement within a few days. We aim for a fix or mitigation
+You get an acknowledgement within a few days. The aim is a fix or mitigation
 within 90 days, sooner for anything easy to exploit. If you hear nothing,
 follow up.
 
