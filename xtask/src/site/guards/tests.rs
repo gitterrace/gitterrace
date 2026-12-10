@@ -320,3 +320,11 @@ fn budgets_are_read_from_the_registry_counts() {
     );
     assert!(Budgets::parse("site_bytes_docs = 2").is_none());
 }
+
+#[test]
+fn legal_pages_count_against_the_docs_budget() {
+    assert_eq!(budget_kind("legal/privacy/index.html"), "docs");
+    assert_eq!(budget_kind("docs/cli/index.html"), "docs");
+    assert_eq!(budget_kind("index.html"), "landing");
+    assert_eq!(budget_kind("404.html"), "other");
+}

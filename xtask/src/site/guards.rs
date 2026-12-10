@@ -16,7 +16,7 @@
 //!     the bar: without the preload the first page paints the stand-in and the next one the
 //!     real face, so bar items change width between pages.
 //!
-//! 9. a page over its kind's byte budget (landing, docs, other), the budgets in the `[counts]`
+//! 9. a page over its kind's byte budget (landing, docs with the legal pages, other), the budgets in the `[counts]`
 //!    of `ratchet.toml` that only fall, so an unminified inline SVG or a pasted blob fails.
 //!
 //! 10. a page over its kind's request budget (`site_requests_*`): the stylesheets, scripts and
@@ -297,6 +297,18 @@ const fn weight(html: &str) -> usize {
     html.len()
 }
 
+/// The budget a page counts against. The legal pages are prose like the docs and weigh the
+/// same, so they share the docs budget instead of widening the one for everything else.
+pub(super) fn budget_kind(path: &str) -> &'static str {
+    if path == "index.html" {
+        "landing"
+    } else if path.starts_with("docs/") || path.starts_with("legal/") {
+        "docs"
+    } else {
+        "other"
+    }
+}
+
 /// Guard 9: a page heavier than its kind's budget.
 fn over_budget(pages: &BTreeMap<String, String>, budgets: &Budgets) -> Vec<String> {
     let mut bad = Vec::new();
@@ -304,12 +316,10 @@ fn over_budget(pages: &BTreeMap<String, String>, budgets: &Budgets) -> Vec<Strin
         if path.starts_with("changelog/") {
             continue;
         }
-        let (kind, max) = if path == "index.html" {
-            ("landing", budgets.landing)
-        } else if path.starts_with("docs/") {
-            ("docs", budgets.docs)
-        } else {
-            ("other", budgets.other)
+        let (kind, max) = match budget_kind(path) {
+            "landing" => ("landing", budgets.landing),
+            "docs" => ("docs", budgets.docs),
+            _ => ("other", budgets.other),
         };
         let size = weight(html);
         if size > max {
@@ -349,12 +359,10 @@ fn over_requests(pages: &BTreeMap<String, String>, budgets: &Budgets) -> Vec<Str
         if path.starts_with("changelog/") {
             continue;
         }
-        let (kind, max) = if path == "index.html" {
-            ("landing", budgets.req_landing)
-        } else if path.starts_with("docs/") {
-            ("docs", budgets.req_docs)
-        } else {
-            ("other", budgets.req_other)
+        let (kind, max) = match budget_kind(path) {
+            "landing" => ("landing", budgets.req_landing),
+            "docs" => ("docs", budgets.req_docs),
+            _ => ("other", budgets.req_other),
         };
         let n = requests(&html.replace("\n ", " "));
         if n > max {
