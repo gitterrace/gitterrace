@@ -24,7 +24,8 @@ git terrace [OPTIONS] [PATHS]... [COMMAND]
 ## Global flags
 
 - `<PATHS>...`: Repositories to serve (any path inside one), or folders to
-  search two levels deep. Other commands use the first. Default: `.`.
+  search `multi.depth` levels deep (two by default). Other commands use the
+  first. Default: `.`.
 - `--addr <ADDR>`: Address to listen on. Local only by default. Overrides
   `server.addr`.
 - `--no-watch`: Do not watch for changes: no live updates, and a restart or

@@ -9,8 +9,8 @@ use clap::{Parser, Subcommand};
 #[expect(clippy::struct_excessive_bools, reason = "each bool is its own command line switch")]
 #[command(version = option_env!("GITTERRACE_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")))]
 pub(crate) struct Cli {
-    /// Repositories to serve (any path inside one), or folders to search two levels deep.
-    /// Other commands use the first.
+    /// Repositories to serve (any path inside one), or folders to search
+    /// `multi.depth` levels deep (two by default). Other commands use the first.
     #[arg(default_value = ".", global = true, num_args = 1..)]
     pub(crate) paths: Vec<PathBuf>,
     /// Address to listen on. Local only by default. Overrides `server.addr`.
