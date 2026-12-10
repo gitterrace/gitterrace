@@ -52,6 +52,28 @@ it is not transmitted anywhere. No consent banner is needed: § 25 (2) No. 2
 TDDDG exempts storage that is strictly necessary to provide a service you
 explicitly requested. You can clear it in your browser's site-data settings.
 
+#### Live demo
+
+The live demo at demo.gitterrace.dev is a static copy of the program's web
+view. It sets **no cookies** and makes no network requests beyond its own
+pages. It stores the preferences below in your browser, each only when you
+change the setting it belongs to:
+
+| Key                      | Storage      | What it is                                                                 |
+| ------------------------ | ------------ | -------------------------------------------------------------------------- |
+| `gitterrace-theme`       | localStorage | The color theme you picked (`light` or `dark`)                             |
+| `gitterrace-keys`        | localStorage | `off` when you turned single-key shortcuts off                             |
+| `gitterrace-send-target` | localStorage | The id of the "Send" target you used last                                  |
+| `gitterrace-media-view`  | localStorage | How image diffs are shown (side by side or overlay)                        |
+| `gt-viewed:<page>`       | localStorage | The files you marked viewed on one diff page, keyed by that page's address |
+
+localStorage has no expiry: each key stays until you clear your browser's
+site data for demo.gitterrace.dev, or until you undo the setting, which
+removes it (theme back to "system", shortcuts back on, the last viewed mark on
+a page cleared). The same reasoning as above applies: none of these is an
+identifier, none is transmitted, and each is strictly necessary for a setting
+you explicitly chose, so § 25 (2) No. 2 TDDDG exempts it from consent.
+
 ### 2.3 Fonts and other assets
 
 Every font, script, image, and stylesheet is served from gitterrace.dev itself.
