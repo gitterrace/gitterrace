@@ -270,8 +270,15 @@ mod tests {
         assert!(generated.contains("/blob/main/docs/cli.md\">View page source"), "{generated}");
         // Legal is last: the policies the kit names, then Support, each with a real target.
         let col = legal(&plain).unwrap_or_default();
-        let (privacy, imprint, support) = (col.find(">Privacy<"), col.find(">Imprint<"), col.find(">Support<"));
-        assert!(privacy.is_some() && privacy < imprint && imprint < support && col.contains("href=\"mailto:"), "{col}");
+        let (privacy, imprint, support) =
+            (col.find(">Privacy<"), col.find(">Imprint<"), col.find(">Support<"));
+        assert!(
+            privacy.is_some()
+                && privacy < imprint
+                && imprint < support
+                && col.contains("href=\"mailto:"),
+            "{col}"
+        );
         assert_eq!(plain.matches("data-pick=").count(), 4, "{plain}");
     }
 
