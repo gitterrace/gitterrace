@@ -156,7 +156,7 @@ mod tests {
     use super::PAGES;
 
     /// Long cells wrap the table into a tall column on a phone: the details belong in the
-    /// linked page. Catches any row, not only the ones that were cut.
+    /// linked page.
     const MAX_DOES: usize = 150;
 
     #[test]

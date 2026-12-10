@@ -302,7 +302,6 @@ mod tests {
         let mut slow_first = vec![900, 100, 100, 100];
         slow_first.extend([900; 8]);
         assert_eq!(best_until(400, MAX_RUNS, series(&slow_first)).expect("ok"), 100);
-        // The slow run comes after the first three: still green.
         let late = [450, 450, 450, 900, 100];
         assert_eq!(best_until(400, MAX_RUNS, series(&late)).expect("ok"), 100);
     }
