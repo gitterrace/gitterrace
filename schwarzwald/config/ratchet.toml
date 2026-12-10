@@ -50,7 +50,9 @@ site_bytes_landing = 19000
 # Raised once from 50929 by an owner decision on 2026-12-08: a column label on every docs table
 # cell keeps the tables readable on a phone.
 site_bytes_docs = 54162
-site_bytes_other = 17978
+# Raised once from 17978 on 2026-12-09 by the kit frame cut-over: the kit inlines outline.js
+# (8.7 KB) and theme.js on every page; the old bar SVG and theme scripts paid back the rest.
+site_bytes_other = 19545
 # The most files a page of each kind fetches on load: stylesheets, scripts and images not marked
 # lazy (xtask site guard 10). Lower it when a cut lands, never raise it.
 site_requests_landing = 2

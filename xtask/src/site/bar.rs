@@ -29,16 +29,8 @@ struct Bar<'a> {
 /// for the menu, empty off the docs.
 /// `current` marks the Docs link as the current page's section, on every page under /docs/.
 pub(crate) fn bar(name: &str, repo: &str, demo: &str, docs_list: &str, current: bool) -> String {
-    let mut out = Bar {
-        name,
-        repo,
-        demo,
-        gh_mark: GH_MARK,
-        docs_list,
-        current,
-    }
-    .render()
-    .unwrap_or_default();
+    let mut out =
+        Bar { name, repo, demo, gh_mark: GH_MARK, docs_list, current }.render().unwrap_or_default();
     out.push('\n');
     out
 }

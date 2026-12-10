@@ -11,8 +11,7 @@ use crate::site::bar;
 /// The kit's head script, inlined byte for byte: the policy names its hash.
 pub(crate) const THEME_JS: &str = include_str!("../../../vendor/schwarzwald/kit/site/theme.js");
 /// The kit's body script (outline, menus, Copy, the theme picker, search), inlined byte for byte.
-pub(crate) const OUTLINE_JS: &str =
-    include_str!("../../../vendor/schwarzwald/kit/site/outline.js");
+pub(crate) const OUTLINE_JS: &str = include_str!("../../../vendor/schwarzwald/kit/site/outline.js");
 /// The kit's Content-Security-Policy, the host's header as written.
 pub(crate) const CSP: &str = include_str!("../../../vendor/schwarzwald/kit/site/csp.txt");
 /// The site's default theme, on `<html data-theme>` until the visitor picks another.
@@ -261,19 +260,19 @@ mod tests {
 
     #[test]
     fn every_page_gets_the_same_footer_and_a_docs_page_adds_its_edit_link() {
-        let a = footer(&site(), None);
-        let b = footer(&site(), Some(("docs/why.md", false)));
-        let c = footer(&site(), Some(("docs/cli.md", true)));
+        let plain = footer(&site(), None);
+        let written = footer(&site(), Some(("docs/why.md", false)));
+        let generated = footer(&site(), Some(("docs/cli.md", true)));
         let legal = |f: &str| f.split_once("<div class=\"col legal\">").map(|x| x.1.to_owned());
-        assert_eq!(legal(&a), legal(&b), "{a}\n{b}");
-        assert!(!a.contains("class=\"edit\""), "{a}");
-        assert!(b.contains("/edit/main/docs/why.md\">Edit this page"), "{b}");
-        assert!(c.contains("/blob/main/docs/cli.md\">View page source"), "{c}");
+        assert_eq!(legal(&plain), legal(&written), "{plain}\n{written}");
+        assert!(!plain.contains("class=\"edit\""), "{plain}");
+        assert!(written.contains("/edit/main/docs/why.md\">Edit this page"), "{written}");
+        assert!(generated.contains("/blob/main/docs/cli.md\">View page source"), "{generated}");
         // Legal is last: the policies the kit names, then Support, each with a real target.
-        let l = legal(&a).unwrap_or_default();
-        let (p, i, s) = (l.find(">Privacy<"), l.find(">Imprint<"), l.find(">Support<"));
-        assert!(p.is_some() && p < i && i < s && l.contains("href=\"mailto:"), "{l}");
-        assert_eq!(a.matches("data-pick=").count(), 4, "{a}");
+        let col = legal(&plain).unwrap_or_default();
+        let (privacy, imprint, support) = (col.find(">Privacy<"), col.find(">Imprint<"), col.find(">Support<"));
+        assert!(privacy.is_some() && privacy < imprint && imprint < support && col.contains("href=\"mailto:"), "{col}");
+        assert_eq!(plain.matches("data-pick=").count(), 4, "{plain}");
     }
 
     #[test]
