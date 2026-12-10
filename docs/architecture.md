@@ -356,7 +356,7 @@ Each door in [security](security.md) and what holds it in the code:
 | Local routes (`LOCAL`)     | `only_public` 404s anything not in `PUBLIC`                      | `every_local_route_is_dark_on_a_public_server`         |
 | Path tails                 | Tree lookup, the worktree reader canonicalizes the parent        | `no_path_route_reads_outside_the_tree`                 |
 | `/raw`                     | `sandbox` CSP for SVG and text, PDF attachment, size cap         | `wiring_tests`, `security_class_tests`                 |
-| `POST /_actions/run`       | `same_origin_write`, JSON only, `actions/src/config/trust.rs`    | `run_route_security_table`                             |
+| `POST /_actions/run`       | `same_origin_write`, JSON only, `gitterrace-actions/src/config/trust.rs` | `run_route_security_table`                             |
 | `/_settings/*`             | `same_origin_write`, enum file choice, stamp                     | `settings/tests.rs`                                    |
 | `/_repos`                  | Add token from a 0600 file, browser headers refused              | `add/tests.rs`                                         |
 | `/_launch`                 | One-time ticket for the 0600 secret, cookie HttpOnly Strict      | `owner.rs` tests, `launch_*` in `add/tests.rs`         |
