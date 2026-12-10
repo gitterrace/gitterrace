@@ -2,8 +2,8 @@
 
 A copy of schwarzwald, written by its `sync.py`. Do not edit these files here.
 
-- From: schwarzwald, synced 2026-12-08T17:27:03Z
-- Items: bin, changelog-gen, clone, commit-paths, common, configs, cross-clippy, deps-core, design-tokens, disk-floor, disk-sweep, dist-trust, fonts, golden, guards-claude, guards-engine, guards-jcode, guards-rules, help-mk, hook-commit-dates, hook-commit-msg, hook-pre-commit, hook-stale-index, kit-tests, land, lint, lint-run, markdownlint, ratchet, reach-stats, release-date, repro-archive, repro-check, repro-env, rules, rust-action, sonar-scan, target-prune, theme-tokens, vale, verify-docs (with tests: bin, commit-paths, common, deps-core, golden, guards-engine, hook-commit-dates, hook-commit-msg, hook-stale-index, lint-run, rust-action, target-prune)
+- From: schwarzwald, synced 2026-12-09T03:46:34Z
+- Items: bin, changelog-gen, clone, commit-paths, common, configs, cross-clippy, deps-core, design-tokens, disk-floor, disk-sweep, dist-trust, fonts, golden, guards-claude, guards-engine, guards-jcode, guards-rules, help-mk, hook-commit-dates, hook-commit-msg, hook-pre-commit, hook-stale-index, kit-tests, land, lint, lint-run, markdownlint, ratchet, reach-stats, release-date, repro-archive, repro-check, repro-env, rules, rust-action, site-frame, sonar-scan, target-prune, theme-tokens, vale, verify-docs (with tests: bin, commit-paths, common, deps-core, golden, guards-engine, hook-commit-dates, hook-commit-msg, hook-stale-index, lint-run, rust-action, site-frame, target-prune)
 - Themes (the rest left out of tokens/theme-tokens.json): kandel
 - Change anything: edit `source/` in schwarzwald, run `make deploy`
   there and commit the result here. A fix found here travels to schwarzwald

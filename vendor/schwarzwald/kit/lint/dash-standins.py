@@ -6,7 +6,8 @@ The owner forbids the em dash and anything standing in for it. Three shapes fail
      parentheses.
   2. ` -- ` in markdown prose or in a code comment. ` -- ` collides with a CLI's own `--`
      separator, so it is a stand-in or a typo, never notation. Skipped: fenced and indented
-     code, inline code spans, BEGIN/END GENERATED blocks, a section banner (`// -- name ---`).
+     code, inline code spans, a section banner (`// -- name ---`). Table cells and
+     BEGIN/END GENERATED blocks are read (a generated hit is fixed in its generator).
   3. A floating mark in a comment or in prose: `,` `:` or `;` with one space before it and a
      space or the line end after (`fail ; use x`). It is what a rewrite of ` -- ` leaves behind.
      A Makefile's `#:` help marker is notation, so only the note after it is read.
@@ -73,6 +74,9 @@ def prose_problems(text: str) -> list[str]:
 
 
 def scan_markdown(rel: str, text: str) -> list[str]:
+    # A BEGIN/END GENERATED block is read like any prose: its words come from a string in the
+    # generator, which this lint reads for the em dash only, so the block is where they show.
+    # The hit says to fix the generator.
     hits, fenced, generated = [], False, False
     for n, line in enumerate(text.splitlines(), 1):
         if FENCE.match(line):
@@ -80,14 +84,23 @@ def scan_markdown(rel: str, text: str) -> list[str]:
             continue
         if "BEGIN GENERATED" in line:
             generated = True
+            continue
         if "END GENERATED" in line:
             generated = False
             continue
-        if fenced or generated or line.lstrip().startswith("|"):
+        if fenced:
+            continue
+        where = f"{rel}:{n}" + (" (generated, fix its source)" if generated else "")
+        if line.lstrip().startswith("|"):
+            # A table row is prose too: read each cell on its own, so the `|` borders and an
+            # alignment row (`|:---|`) are not taken for floating marks.
+            cells = [c.strip() for c in SPAN.sub("x", line).strip().strip("|").split("|")]
+            probs = {p for c in cells if c.strip(":- ") for p in prose_problems(" " + c + " ")}
+            hits += [f"{where}: {p}: {line.strip()[:90]}" for p in sorted(probs)]
             continue
         if line.startswith("    ") and not line.strip().startswith(("-", "*", ">")):
             continue
-        hits += [f"{rel}:{n}: {p}: {line.strip()[:90]}" for p in prose_problems(line)]
+        hits += [f"{where}: {p}: {line.strip()[:90]}" for p in prose_problems(line)]
     return hits
 
 
@@ -121,8 +134,10 @@ def scan(rel: str, text: str) -> list[str]:
 
 
 def self_test() -> bool:
-    bad = ["a \u2014 b\n", "x -- y\n", "fail ; use x\n"]
-    ok = ["use `a -- b` here\n", "name   : meaning\n", "```\nrun -- args\n```\n", "plain text, fine; yes\n"]
+    bad = ["a \u2014 b\n", "x -- y\n", "fail ; use x\n", "| 1 | User error -- not found |\n",
+           "<!-- BEGIN GENERATED: x -->\n| 1 | a -- b |\n<!-- END GENERATED: x -->\n"]
+    ok = ["use `a -- b` here\n", "name   : meaning\n", "```\nrun -- args\n```\n", "plain text, fine; yes\n",
+          "| a | b |\n|:--|--:|\n| `x -- y` | ok |\n"]
     code_bad = ["# a -- b\n", "// fail : use x\n"]
     code_ok = ["x = 'a -- b'  # fine\n", "// -- reads ----\n"]
     good = all(scan("t.md", t) for t in bad) and not any(scan("t.md", t) for t in ok)
