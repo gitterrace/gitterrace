@@ -504,8 +504,11 @@
 // can see opens a write. `git terrace launch` stays the other way in.
 (function () {
   "use strict";
-  var meta = document.querySelector('meta[name="gt-base"]');
-  var B = meta ? meta.content : "";
+  // The owner routes belong to the server, not to a repository: one secret, one cookie at
+  // Path=/. The server has no mount prefix, so they sit at the root, never under gt-base. A
+  // server without them answers 404 and the page stays as it is. An export has no server.
+  var O = "/_owner";
+  if (document.body.dataset.static !== undefined) return;
   var bar = null;
 
   function el(tag, cls, text) {
@@ -515,7 +518,7 @@
     return e;
   }
   function send(path, body) {
-    return fetch(B + path, {
+    return fetch(O + path, {
       method: "POST", cache: "no-store", credentials: "same-origin",
       headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {})
     });
@@ -541,7 +544,7 @@
       [button("Sign in to this repo", request)]);
   }
   function request() {
-    send("/_owner/pair").then(function (r) {
+    send("/pair").then(function (r) {
       if (r.status === 202) return code();
       if (r.status === 429) {
         var wait = r.headers.get("Retry-After") || "a few";
@@ -566,7 +569,7 @@
     input.spellcheck = false;
     input.maxLength = 20;
     function submit() {
-      send("/_owner/pair/redeem", { code: input.value }).then(function (r) {
+      send("/pair/redeem", { code: input.value }).then(function (r) {
         if (r.status === 204) { location.reload(); return; }
         if (r.status === 403) { code("Wrong, used or expired code. Ask for a new one."); return; }
         code("Sign-in failed (HTTP " + r.status + ").");
@@ -588,7 +591,7 @@
   }
   window.gtOwner = { show: show };
 
-  fetch(B + "/_owner", { cache: "no-store", credentials: "same-origin" }).then(function (r) {
+  fetch(O, { cache: "no-store", credentials: "same-origin" }).then(function (r) {
     return r.ok ? r.json() : null;
   }).then(function (j) { if (j && j.owner === false) show(); }, function () {});
 })();

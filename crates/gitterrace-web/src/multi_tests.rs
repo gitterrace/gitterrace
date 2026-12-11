@@ -180,3 +180,25 @@ async fn the_repo_switcher_keeps_the_view_unless_it_is_pinned_to_a_revision() {
     let (_, body) = fetch(&router, "/r/alpha/commit/HEAD", "localhost").await;
     assert!(body.contains(r#"data-switch="/""#));
 }
+
+/// The owner routes are server-wide (one secret, a cookie at `Path=/`), so a page under
+/// `/r/NAME/` must ask them at the server root. A client that built the URL from the repository
+/// prefix asked a route that does not exist and never showed the read-only notice. The URL is a
+/// constant in app.js, not page data: nothing a request carries can move it.
+#[tokio::test]
+async fn a_repo_page_asks_the_server_wide_owner_route_and_it_answers() {
+    let js = include_str!("../static/app.js");
+    assert!(js.contains("var O = \"/_owner\";"), "app.js asks the owner routes at the root");
+    let dir = tempfile::tempdir().expect("tmp");
+    let a = fixture("alpha", dir.path());
+    let b = fixture("beta", dir.path());
+    let router = crate::multi_router(vec![a, b]).expect("router");
+    let (s, page) = fetch(&router, "/r/alpha/", "localhost").await;
+    assert_eq!(s, 200);
+    assert!(page.contains("/static/app.js"), "a repo page loads the client that asks");
+    let (s, body) = fetch(&router, "/_owner", "localhost").await;
+    assert_eq!(s, 200, "{body}");
+    assert!(body.contains("\"owner\":false"), "{body}");
+    assert_eq!(fetch(&router, "/r/alpha/_owner", "localhost").await.0, 404, "never per repo");
+    assert_eq!(fetch(&router, "/r/alpha/_owner/pair/redeem", "localhost").await.0, 404);
+}
