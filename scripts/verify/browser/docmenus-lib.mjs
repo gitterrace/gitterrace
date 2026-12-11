@@ -23,19 +23,19 @@ export function checks(env) {
         for (const path of all) {
           await p.goto(url + path, { waitUntil: 'load' });
           const why = [];
-          // A docs control is a visible "Docs" link or menu, or the bar's docs menu, which on a
-          // phone carries the product's name (the kit frame folds the brand into it).
+          // A docs control is a visible "Docs" link, or the bar's overflow menu, which on a
+          // phone holds the docs list.
           const sel = 'header a, header summary, main a, main summary';
           // The bar's docs menu counts only when its menu links every docs page.
           const docs = await p.evaluate(([q, want]) => [...document.querySelectorAll(q)]
             .filter((e) => (e.textContent.trim() === 'Docs'
-              || (e.matches('header .docsmenu>summary') && want.every((w) =>
+              || (e.matches('header .more>summary') && want.every((w) =>
                 [...e.parentElement.querySelectorAll('a')]
                   .some((a) => new URL(a.href).pathname === w))))
               && e.getClientRects().length > 0
               && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden')
             .map((e) => e.tagName), [sel, all]);
-          if (docs.length !== 1 || docs[0] !== 'SUMMARY') {
+          if (docs.length !== 1) {
             why.push(`docs controls in view: ${JSON.stringify(docs)}`);
           }
           const gap = await p.evaluate(() => {
@@ -55,6 +55,8 @@ export function checks(env) {
           for (const sel of gap ? sums : sums.slice(0, 1)) {
             const s = await p.$(sel);
             if (!s) { why.push(`no ${sel}`); continue; }
+            // The bar's overflow menu shows only where the bar folds.
+            if (sel.startsWith('header') && !await s.isVisible()) continue;
             const h = await s.evaluate((e) => e.getBoundingClientRect().height);
             if (h < 44) why.push(`${sel} ${Math.round(h)} px tall`);
             await s.focus();

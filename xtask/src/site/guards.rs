@@ -431,7 +431,7 @@ fn orphan_docs(pages: &BTreeMap<String, String>, facts: &Facts) -> Vec<String> {
             bad.push(format!("docs/index.html: does not link /{doc}"));
         }
         let html = pages.get(&format!("{doc}index.html")).map_or("", String::as_str);
-        let list = inside(html, "<nav class=\"docnav\"", "</nav>");
+        let list = inside(html, "<nav class=\"pop\" aria-label=\"Docs\"", "</nav>");
         for other in &facts.docs {
             if !list.contains(&format!("href=\"/{other}\"")) {
                 bad.push(format!("{doc}: the docs list leaves out /{other}"));

@@ -412,6 +412,18 @@ pub(super) fn without_front_matter(text: &str) -> &str {
     rest.find("\n---\n").map_or(text, |end| rest[end + 5..].trim_start_matches('\n'))
 }
 
+/// The docs list for the bar: every published document's page in index order, grouped, with no
+/// page marked current, so the bar is the same on every page.
+pub(super) fn list(root: &Path) -> Result<String> {
+    let mut order = Vec::new();
+    for (rel, group, _) in on_site() {
+        let text =
+            std::fs::read_to_string(root.join(rel)).with_context(|| format!("reading {rel}"))?;
+        order.push((page_path(stem(rel)), title_of(rel, &text)?, group.to_owned()));
+    }
+    Ok(docnav::nav(&order, "", &[]).menu)
+}
+
 /// One page per published document, the docs index, the legal pages and the changelog.
 /// Returns the files, every page path (for the sitemap and the link check) and the pages that
 /// have a markdown twin.
@@ -453,8 +465,6 @@ pub(super) fn pages(root: &Path, site: &Site) -> Result<(Vec<Out>, Vec<String>, 
                 desc: &sentence(what),
                 path: &path,
                 inner: &inner,
-                docnav: &nav.list,
-                docs_menu: &nav.menu,
                 menus: &nav.menus,
                 pager: &nav.pager,
                 rail: &nav.rail,

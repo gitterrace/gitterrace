@@ -1,6 +1,6 @@
-//! The bar on top of every site page, from `templates/bar.html`, in the kit's frame: the brand,
-//! the menu (the bar links and on a docs page the docs list), Docs, the demo when there is one,
-//! search and the source link as its icon alone.
+//! The bar on top of every site page, from `templates/bar.html`, in the kit's frame: the brand
+//! home, Docs with the docs list under it, the demo when there is one, the overflow menu that
+//! folds them on a narrow screen, search and the source link as its icon alone.
 
 use askama::Template;
 
@@ -25,8 +25,8 @@ struct Bar<'a> {
 }
 
 /// The bar for the site `name` with its source at `repo`. `demo` is the live demo's URL, empty
-/// when there is none, and then the bar has no Demo link. `docs_list` is a docs page's docs list
-/// for the menu, empty off the docs.
+/// when there is none, and then the bar has no Demo link. `docs_list` is the docs list under the
+/// Docs link and in the overflow menu.
 /// `current` marks the Docs link as the current page's section, on every page under /docs/.
 pub(crate) fn bar(name: &str, repo: &str, demo: &str, docs_list: &str, current: bool) -> String {
     let mut out =
@@ -39,9 +39,9 @@ pub(crate) fn bar(name: &str, repo: &str, demo: &str, docs_list: &str, current: 
 mod tests {
     use super::bar;
 
-    /// The bar's top level after the menu: the links, search and the source link.
+    /// The bar's links after the Docs list: the demo, the overflow menu, search and the source.
     fn top(b: &str) -> &str {
-        b.split_once("</details>").map_or("", |x| x.1)
+        b.split_once("</div>").map_or("", |x| x.1)
     }
 
     #[test]
@@ -50,14 +50,15 @@ mod tests {
         assert!(!none.contains("Demo"), "{none}");
         let one = bar("r", "https://github.com/o/r", "https://demo.example", "", false);
         let t = top(&one);
-        // The demo is a plain link between Docs and search, and folds into the menu too.
-        assert!(t.find(">Docs</a>") < t.find(">Demo</a>"), "{one}");
-        assert!(t.find(">Demo</a>") < t.find("<search"), "{one}");
+        // The demo is a plain link after the Docs list, and folds into the overflow menu too.
+        assert!(t.contains(">Demo</a>"), "{one}");
+        assert!(t.find(">Demo</a>") < t.find("<details"), "{one}");
         assert_eq!(one.matches("href=\"https://demo.example\"").count(), 2, "{one}");
         for b in [none, one] {
             assert_eq!(b.matches("<header class=\"top\">").count(), 1);
-            let brand = "<a class=\"brand\" href=\"/\">r</a>\n<details class=\"menu docsmenu\">";
+            let brand = "<a class=\"brand\" href=\"/\">r</a>\n<div class=\"navmenu\">";
             assert!(b.contains(brand), "{b}");
+            assert!(b.contains("<details class=\"menu more\">") && !b.contains("docsmenu"), "{b}");
             assert!(b.contains("<form action=\"/search/\" role=\"search\">"), "{b}");
             assert!(b.contains("aria-label=\"r on GitHub\"") && !b.contains("<button"), "{b}");
         }
@@ -68,7 +69,7 @@ mod tests {
         let off = bar("r", "https://github.com/o/r", "", "", false);
         let on = bar("r", "https://github.com/o/r", "", "", true);
         assert!(!off.contains("aria-current"), "{off}");
-        assert!(top(&on).contains("<a href=\"/docs/\" aria-current=\"page\">Docs</a>"), "{on}");
+        assert!(on.contains("<a href=\"/docs/\" aria-current=\"page\">Docs</a>"), "{on}");
     }
 
     #[test]

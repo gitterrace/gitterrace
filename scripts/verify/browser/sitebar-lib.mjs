@@ -98,10 +98,9 @@ export function checks(env) {
                       && c !== 'transparent' && (a === undefined || Number(a) > 0.5);
                   })(),
                   bg: getComputedStyle(top).backgroundColor,
-                  // The product name: the brand, or the menu's summary where the bar folds.
-                  fg: getComputedStyle([...top.querySelectorAll('.brand, .docsmenu>summary')]
-                    .find((e) => e.getClientRects().length) || top).color,
-                  docs: inside('a[href="/docs/"]') || inside('.docsmenu>summary'),
+                  // The product name: the brand, home on every width.
+                  fg: getComputedStyle(top.querySelector('.brand')).color,
+                  docs: inside('a[href="/docs/"]') || inside('.more>summary'),
                   gh: inside('.gh'), find: inside('.find input'),
                   scroll: document.documentElement.scrollWidth - innerWidth,
                   // A page with no rail beside main starts its text at the bar's left edge, the
@@ -109,7 +108,7 @@ export function checks(env) {
                   // left, within a pixel.
                   offEdge: (() => {
                     const main = document.querySelector('.frame>main');
-                    const side = [...document.querySelectorAll('.frame>.docnav, .frame>.rail')]
+                    const side = [...document.querySelectorAll('.frame>.rail')]
                       .some((e) => e.getClientRects().length > 0);
                     if (!main || side) return 0;
                     const bar = top.querySelector('.bar');
@@ -121,7 +120,7 @@ export function checks(env) {
                   // menu): one value, so
                   // no item sits closer to its neighbor than another, chevron or not.
                   gaps: (() => {
-                    const shown = [...top.querySelectorAll('.bar > *:not(.brand):not(.docsmenu)')]
+                    const shown = [...top.querySelectorAll('.bar > *:not(.brand)')]
                       .map((e) => (e.matches('details') ? e.querySelector('summary') : e))
                       .filter((e) => e && e.getClientRects().length
                         && getComputedStyle(e).display !== 'none');
@@ -199,8 +198,8 @@ export function checks(env) {
                 beside: rb.left >= mb.right - 1,
               };
             });
-            const list = await p.$eval('.frame>.docnav', (n) => n.getClientRects().length > 0);
-            if (list !== width >= 1280) bad.push(`${path}: docs list shown ${list}`);
+            // The bar lists the docs: no list beside the text at any width.
+            if (await p.$('.frame>.docnav')) bad.push(`${path}: a docs list beside the text`);
             if (width < 1280) {
               const why = await narrowMenus(p, all, width >= 1000);
               if (why.length) bad.push(`${path}: ${why.join(', ')}`);
@@ -341,8 +340,7 @@ export function checks(env) {
             await p.click(`footer .theme [data-pick=${t}]`);
             const m = await p.evaluate(() => {
               const top = document.querySelector('header.top');
-              const name = [...top.querySelectorAll('.brand, .docsmenu>summary')]
-                .find((e) => e.getClientRects().length);
+              const name = top.querySelector('.brand');
               return {
                 head: getComputedStyle(top).backgroundColor,
                 body: getComputedStyle(document.body).backgroundColor,
@@ -494,24 +492,32 @@ function tableProbe() {
  * @param {any} p the page @param {string[]} docs every docs page path */
 async function narrowMenus(p, docs, railed) {
   const why = [];
-  const menus = [await p.$('header.top details.docsmenu'), await p.$('.menus > details')];
-  if (!menus[0]) return ['no Docs menu'];
-  await menus[0].evaluate((d) => d.querySelector('summary').click());
-  // The menu also holds the docs overview and the bar's other links (Demo): compare the docs
+  const outline = await p.$('.menus > details');
+  // Folded behind the dots the list opens by a click, else by hover under the Docs link.
+  const more = await p.$('header.top details.more');
+  const folded = !!more && await more.isVisible();
+  const host = await p.$(folded ? 'header.top details.more' : 'header.top .navmenu');
+  if (!host) return ['no Docs list in the bar'];
+  if (folded) await host.evaluate((d) => d.querySelector('summary').click());
+  else await host.hover();
+  // The list also holds the docs overview and the bar's other links (Demo): compare the docs
   // pages it links, as a set, with the docs pages the site has.
-  const listed = await menus[0].evaluate((d) => (d.open
-    && d.querySelector('.pop').getBoundingClientRect().right <= innerWidth + 0.5
-    ? [...new Set([...d.querySelectorAll('a')].map((a) => new URL(a.href).pathname)
-      .filter((h) => /^\/docs\/.+\/$/.test(h)))].sort() : null));
+  const listed = await host.evaluate((d) => {
+    const r = d.querySelector('.pop').getBoundingClientRect();
+    return (r.width > 0 && r.right <= innerWidth + 0.5
+      ? [...new Set([...d.querySelectorAll('.pop a')].map((a) => new URL(a.href).pathname)
+        .filter((h) => /^\/docs\/.+\/$/.test(h)))].sort() : null);
+  });
   const want = [...docs].sort();
-  if (!listed) why.push('Docs menu not open inside the window');
+  if (!listed) why.push('Docs list not open inside the window');
   else if (listed.join() !== want.join()) {
     const miss = want.filter((d) => !listed.includes(d));
     const more = listed.filter((d) => !want.includes(d));
-    why.push(`Docs menu lists ${listed.length} of ${want.length} docs`
+    why.push(`Docs list lists ${listed.length} of ${want.length} docs`
       + ` (missing ${miss}, extra ${more})`);
   }
-  await menus[0].evaluate((d) => { d.open = false; });
+  if (folded) await host.evaluate((d) => { d.open = false; });
+  else await p.mouse.move(0, innerHeight - 1);
   const rail = await p.$$eval('nav.outline.rail a', (as) => as.map((a) => a.getAttribute('href')));
   // Beside the rail the "On this page" menu has no reason to show.
   if (railed) {
@@ -519,7 +525,6 @@ async function narrowMenus(p, docs, railed) {
     return shown ? [...why, 'On this page menu shows beside the rail'] : why;
   }
   if (!rail.length) return why;
-  const outline = menus[1];
   if (!outline) return [...why, 'no On this page menu'];
   await outline.evaluate((d) => d.querySelector('summary').click());
   const items = await outline.evaluate((d) => [...d.querySelectorAll('a')]

@@ -1,7 +1,6 @@
-//! The docs navigation from `templates/docnav.html`: the list of every docs page beside the
-//! text, the same groups in the bar's menu on a narrow screen, the page's outline as the "On
-//! this page" rail and the menu above the text, and the previous and next links at the end of
-//! a page. One order, the docs index's, for all of them.
+//! The docs navigation from `templates/docnav.html`: the list of every docs page in the bar,
+//! the page's outline as the "On this page" rail and the menu above the text, and the previous
+//! and next links at the end of a page. One order, the docs index's, for all of them.
 
 use askama::Template;
 
@@ -35,9 +34,7 @@ struct Nav<'a> {
 /// title, group heading) in index order. `heads` are the page's level 2 headings as (id, text)
 /// for the narrow "On this page" menu, empty when the page has no outline.
 pub(super) struct DocNav {
-    /// The list beside the text on a wide screen.
-    pub list: String,
-    /// The docs list's groups for the bar's menu, which shows them on a narrow screen.
+    /// The docs list's groups for the bar, which lists them under the Docs link.
     pub menu: String,
     /// The "On this page" menu above the text on a narrow screen.
     pub menus: String,
@@ -86,7 +83,6 @@ pub(super) fn nav(
         out
     };
     DocNav {
-        list: render("list"),
         menu: render("menu"),
         menus: render("outline"),
         rail: render("rail"),
@@ -108,11 +104,10 @@ mod tests {
     #[test]
     fn the_current_page_is_marked_and_its_neighbours_are_previous_and_next() {
         let n = nav(&order(), "docs/b/", &[]);
-        assert_eq!(n.list.matches("aria-current=\"page\"").count(), 1);
-        assert!(n.list.contains("<a href=\"/docs/b/\" aria-current=\"page\">B</a>"));
+        assert_eq!(n.menu.matches("aria-current=\"page\"").count(), 1);
+        assert!(n.menu.contains("<a href=\"/docs/b/\" aria-current=\"page\">B</a>"));
         assert!(n.pager.contains("href=\"/docs/a/\" rel=\"prev\""), "{}", n.pager);
         assert!(n.pager.contains("href=\"/docs/c/\" rel=\"next\""), "{}", n.pager);
-        assert!(n.list.contains("<h3 class=\"on\">G</h3>"), "{}", n.list);
         assert!(n.menu.starts_with("<h3 class=\"on\">G</h3><ol>"), "{}", n.menu);
         assert_eq!(n.menu.matches("<li>").count(), 3, "{}", n.menu);
         // A page with no h2 still carries both outlines, empty, as the frame wants every row.

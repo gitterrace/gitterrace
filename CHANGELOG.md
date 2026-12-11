@@ -12,6 +12,7 @@ All notable changes are listed here. The format follows
 - Put the site on the kit frame (header, footer, search, csp)
 - lint: fail when release.yml drifts from the dist config
 - release: compare the published binary with the runner's build
+- site: adopt the kit bar with the docs list under the Docs link
 
 ### Changed
 

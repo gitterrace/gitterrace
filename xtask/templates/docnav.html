@@ -1,17 +1,14 @@
-{#- The docs navigation, the kit's (contract/frame.md): `part` picks the list beside the text,
-the same groups for the bar's menu, the "On this page" menu above the text, the "On this page"
-rail, or the previous and next links under it. Every docs page in index order; the current one
-carries aria-current and its group h3.on. -#}
-{%- if part == "list" || part == "menu" -%}
-{%- if part == "list" -%}
-<nav class="docnav" aria-label="Docs"><h2>Docs</h2>
-{%- endif -%}
+{#- The docs navigation, the kit's (contract/frame.md): `part` picks the groups for the bar's
+docs list, the "On this page" menu above the text, the "On this page" rail, or the previous and
+next links under it. Every docs page in index order; the current one carries aria-current and its
+group h3.on. -#}
+{%- if part == "menu" -%}
 {%- for d in docs %}
 {%- if !d.group.is_empty() %}{% if !loop.first %}</ol>{% endif -%}
 <h3{% if d.on %} class="on"{% endif %}>{{ d.group }}</h3><ol>{% endif -%}
 <li><a href="/{{ d.href }}"{{ d.current|safe }}>{{ d.title }}</a></li>
 {%- endfor -%}
-</ol>{% if part == "list" %}</nav>{% endif %}
+</ol>
 {%- elif part == "outline" -%}
 <div class="menus"><details class="menu" data-outline><summary>On this page</summary>
 <div class="pop"><ol>

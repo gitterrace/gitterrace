@@ -124,6 +124,7 @@ pub fn render(root: &Path, ws: &Workspace) -> Result<Vec<Out>> {
     let home = pkg.homepage.trim_end_matches('/');
     let log = read(docs::CHANGELOG)?;
     let version_href = changelog::version_href(&log, &pkg.version);
+    let docs_list = docs::list(root)?;
     let site = Site {
         home,
         repo,
@@ -133,6 +134,7 @@ pub fn render(root: &Path, ws: &Workspace) -> Result<Vec<Out>> {
         version: &pkg.version,
         version_href: &version_href,
         line: &pkg.description,
+        docs_list: &docs_list,
     };
     let pitch = pitch(&pkg.description)?;
     let h = landing::body(ws, &pitch, &docs::Links::new(repo), &read)?;

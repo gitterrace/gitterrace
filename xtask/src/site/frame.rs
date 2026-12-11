@@ -40,10 +40,6 @@ pub(crate) struct Body<'a> {
     pub kicker: &'a str,
     /// The page's own markup, its h1 first.
     pub inner: &'a str,
-    /// The docs list on the left, empty off the docs.
-    pub docnav: &'a str,
-    /// The docs list's groups for the bar's menu, empty off the docs.
-    pub docs_menu: &'a str,
     /// The "On this page" menu above the text on a narrow screen, empty off the docs.
     pub menus: &'a str,
     /// Previous and next at the end of a docs page, empty off the docs.
@@ -72,6 +68,8 @@ pub(crate) struct Site<'a> {
     pub version_href: &'a str,
     /// The one line of what the product is, under its name in the footer.
     pub line: &'a str,
+    /// The docs list's groups, every docs page in index order, for the bar on every page.
+    pub docs_list: &'a str,
 }
 
 #[derive(Template)]
@@ -91,7 +89,6 @@ struct Page<'a> {
     face: &'a str,
     kind: &'a str,
     bar: &'a str,
-    docnav: &'a str,
     menus: &'a str,
     kicker: &'a str,
     inner: &'a str,
@@ -152,12 +149,12 @@ pub(crate) fn meta_policy() -> String {
         .join("; ")
 }
 
-/// The frame's page kind of `body`: the home page is the landing, a page with the docs list a
+/// The frame's page kind of `body`: the home page is the landing, a page with the outline rail a
 /// doc, one of groups a list, and every other page (changelog, legal, 404) plain.
 fn kind(body: &Body) -> &'static str {
     if body.path.is_empty() {
         "landing"
-    } else if !body.docnav.is_empty() {
+    } else if !body.rail.is_empty() {
         "doc"
     } else if body.inner.contains("<div class=\"groups\">") {
         "list"
@@ -192,10 +189,9 @@ pub(crate) fn page(site: &Site, body: &Body) -> String {
             site.name,
             site.repo,
             site.demo,
-            body.docs_menu,
+            site.docs_list,
             body.path.starts_with("docs/"),
         ),
-        docnav: body.docnav,
         menus: body.menus,
         kicker: body.kicker,
         inner: body.inner,
@@ -255,6 +251,7 @@ mod tests {
             version: "0.1.0",
             version_href: "changelog/",
             line: "One line.",
+            docs_list: "",
         }
     }
 

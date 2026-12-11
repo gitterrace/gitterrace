@@ -294,8 +294,14 @@ fn chrome_problems(pages: &[(String, String)]) -> Vec<String> {
     let ws = crate::facts::load(&root).expect("facts");
     let pkg = &ws.packages["gitterrace"];
     // Pages are fitted to the width as a whole, so the bar is compared as a page shows it.
-    let bar = bar::bar(&pkg.name, &pkg.repository, &ws.demo, "", false);
-    let shared = bare_bar(&crate::site::fit::fit(&bar));
+    let docs_list = docs::list(&root).expect("docs list");
+    // The Docs link is current on a docs page, and that mark moves the line breaks of the fitted
+    // bar, so each kind of page is held to its own exact bar.
+    let shared_for = |current: bool| {
+        let bar = bar::bar(&pkg.name, &pkg.repository, &ws.demo, &docs_list, current);
+        crate::site::fit::fit(&bar)
+    };
+    let (shared, shared_docs) = (shared_for(false), shared_for(true));
     let log = std::fs::read_to_string(root.join("CHANGELOG.md")).expect("changelog");
     let version_href = changelog::version_href(&log, &pkg.version);
     let site = frame::Site {
@@ -307,6 +313,7 @@ fn chrome_problems(pages: &[(String, String)]) -> Vec<String> {
         version: &pkg.version,
         version_href: &version_href,
         line: &pkg.description,
+        docs_list: &docs_list,
     };
     let shared_footer = frame::footer(&site, None);
     let mut bad = Vec::new();
@@ -329,24 +336,12 @@ fn chrome_problems(pages: &[(String, String)]) -> Vec<String> {
         if own != head {
             bad.push(format!("{path}: the footer is not the shared one"));
         }
-        if !bare_bar(html).contains(&shared) {
+        let want = if path.starts_with("docs/") { &shared_docs } else { &shared };
+        if !html.contains(want.as_str()) {
             bad.push(format!("{path}: the shared bar is missing or changed"));
         }
     }
     bad
-}
-
-/// `html` without the bar's menu, which on a docs page holds the docs list and so differs by
-/// page, and without the current mark on the Docs link; the rest of the bar is the shared one.
-fn bare_bar(html: &str) -> String {
-    let html = html.find("<details class=\"menu docsmenu\"").map_or_else(
-        || html.to_owned(),
-        |at| {
-            let end = html[at..].find("</details>\n").map_or(at, |e| at + e + 11);
-            format!("{}{}", &html[..at], &html[end..])
-        },
-    );
-    html.replacen("href=\"/docs/\" aria-current=\"page\">", "href=\"/docs/\">", 1)
 }
 
 /// The class this guards: one page whose footer or bar drifted from the single builder.

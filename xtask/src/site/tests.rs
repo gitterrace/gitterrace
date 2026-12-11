@@ -498,10 +498,10 @@ fn docs_nav_headings_order_and_pager_follow_the_index() {
             .unwrap_or_else(|| panic!("{p}: not built"))
             .1;
         let nav = html
-            .split_once("<nav class=\"docnav\"")
+            .split_once("<nav class=\"pop\" aria-label=\"Docs\"")
             .and_then(|(_, r)| r.split_once("</nav>"))
             .map(|(n, _)| n)
-            .expect("docnav");
+            .expect("the bar's docs list");
         let mut got = Vec::new();
         for part in nav.split('<').skip(1) {
             let h3 = part.strip_prefix("h3>").or_else(|| part.strip_prefix("h3 class=\"on\">"));

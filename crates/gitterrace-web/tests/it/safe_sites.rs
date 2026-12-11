@@ -161,7 +161,6 @@ const SITE_SITES: &[(&str, &str, &str)] = &[
     ("landing.html", "why", "xtask site/landing.rs: pulldown-cmark of landing.md"),
     ("page.html", "bar", "xtask site/bar.rs bar"),
     ("page.html", "csp", "xtask site/frame.rs meta_policy: the kit csp.txt, a constant"),
-    ("page.html", "docnav", "xtask site/docnav.rs"),
     ("page.html", "footer", "xtask site/footer.rs"),
     ("page.html", "head", "xtask site/agents.rs json_ld: serde_json with every < escaped"),
     ("page.html", "inner", "xtask site/docs.rs body: pulldown-cmark of repository docs"),

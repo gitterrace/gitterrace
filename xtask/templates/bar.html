@@ -1,18 +1,20 @@
-{#- The bar on top of every site page, the kit's (contract/frame.md): the brand, the menu the
-bar links and on a docs page the docs list fold into on a narrow screen, the plain links (Docs,
-the demo when there is one), search, and the source link as its icon alone. On a docs page the
+{#- The bar on top of every site page, the kit's (contract/frame.md): the brand home, the Docs
+link with the docs list under it on hover, the demo when there is one, the overflow menu that
+holds them on a narrow screen, search, and the source link as its icon alone. On a docs page the
 Docs link is marked current. -#}
 <header class="top"><nav class="bar" aria-label="Site">
 <a class="brand" href="/">{{ name }}</a>
-<details class="menu docsmenu"><summary><span>{{ name }}</span></summary>
-<nav class="pop" aria-label="Docs">
-<ol><li><a href="/docs/"{% if current %} aria-current="page"{% endif %}>Docs</a></li>
-{%- if !demo.is_empty() %}<li><a href="{{ demo }}">Demo</a></li>{% endif %}</ol>
-{{ docs_list|safe }}</nav></details>
-<a href="/docs/"{% if current %} aria-current="page"{% endif %}>Docs</a>
+<div class="navmenu"><a href="/docs/"{% if current %} aria-current="page"{% endif %}>Docs</a>
+<nav class="pop" aria-label="Docs">{{ docs_list|safe }}</nav></div>
 {%- if !demo.is_empty() %}
 <a href="{{ demo }}">Demo</a>
 {%- endif %}
+<details class="menu more"><summary
+ aria-label="Menu"><span class="dots"><i></i><i></i><i></i></span>
+</summary><nav class="pop" aria-label="Menu">
+<ol><li><a href="/docs/"{% if current %} aria-current="page"{% endif %}>Docs</a></li>
+{%- if !demo.is_empty() %}<li><a href="{{ demo }}">Demo</a></li>{% endif %}</ol>
+{{ docs_list|safe }}</nav></details>
 <search class="find"><form action="/search/" role="search">
 <input type="search" name="q" aria-label="Search docs" placeholder="Search /">
 </form></search>

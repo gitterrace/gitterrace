@@ -25,7 +25,8 @@ fn page(main: &str) -> String {
 
 /// A docs page: the docs list, its text, and next to `next` (empty for the last).
 fn doc(next: &str, body: &str) -> String {
-    let list = "<nav class=\"docnav\"><a href=\"/docs/a/\">A</a><a href=\"/docs/b/\">B</a></nav>";
+    let list = "<nav class=\"pop\" aria-label=\"Docs\"><a href=\"/docs/a/\">A</a>\
+        <a href=\"/docs/b/\">B</a></nav>";
     let pager = if next.is_empty() {
         "<nav class=\"pager\"></nav>".to_owned()
     } else {

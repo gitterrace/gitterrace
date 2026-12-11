@@ -14,8 +14,8 @@ function boxes() {
   const seen = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
   const text = (t) => [...bar.querySelectorAll('.bar > a')]
     .find((e) => seen(e) && e.textContent.trim() === t);
-  // The product name: the brand link, or the menu's summary where the bar folds into it.
-  const name = [...bar.querySelectorAll('.brand, .docsmenu>summary')].find(seen);
+  // The product name: the brand link, home on every width.
+  const name = bar.querySelector('.brand');
   const found = { brand: name, Docs: text('Docs'), Demo: text('Demo'),
     GitHub: bar.querySelector('.gh'), search: bar.querySelector('.find input') };
   const out = {};
@@ -71,7 +71,7 @@ export function checks(env) {
             for (const path of all) {
               await p.goto(url + path, { waitUntil: 'load' });
               await take(path, 'closed');
-              const menu = await p.$('header.top details.docsmenu > summary');
+              const menu = await p.$('header.top details.more > summary');
               const open = menu && await menu.isVisible();
               if (open) {
                 await menu.click();
