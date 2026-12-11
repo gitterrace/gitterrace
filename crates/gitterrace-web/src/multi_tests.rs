@@ -201,4 +201,29 @@ async fn a_repo_page_asks_the_server_wide_owner_route_and_it_answers() {
     assert!(body.contains("\"owner\":false"), "{body}");
     assert_eq!(fetch(&router, "/r/alpha/_owner", "localhost").await.0, 404, "never per repo");
     assert_eq!(fetch(&router, "/r/alpha/_owner/pair/redeem", "localhost").await.0, 404);
+    assert!(!page.contains("gt-owner"), "pages carry no owner meta: {page}");
+}
+
+/// Every request the sign-in bar makes is built from the root constant, never from the page.
+#[test]
+fn the_sign_in_bar_builds_every_request_from_the_root_constant() {
+    let js = include_str!("../static/app.js");
+    assert!(js.contains("fetch(O + path,") && js.contains("fetch(O, {"), "requests use O");
+    assert!(js.contains("var O = \"/_owner\";"), "O is the server root route");
+    assert!(!js.contains("gt-owner"), "app.js reads no owner meta");
+}
+
+/// A lone repository is served by the same router, so its page and the owner routes behave as
+/// in the multi-repo case: the route answers at the root and never under `/r/NAME/`.
+#[tokio::test]
+async fn a_single_repo_page_asks_the_root_owner_route_and_none_answers_under_the_repo() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let p = fixture("alpha", dir.path());
+    let router = crate::app_router(&p).expect("router");
+    let (s, page) = fetch(&router, "/r/alpha/", "localhost").await;
+    assert_eq!(s, 200);
+    assert!(page.contains("/static/app.js") && !page.contains("gt-owner"), "{page}");
+    assert_eq!(fetch(&router, "/_owner", "localhost").await.0, 200);
+    assert_eq!(fetch(&router, "/r/alpha/_owner", "localhost").await.0, 404);
+    assert_eq!(fetch(&router, "/r/alpha/_owner/pair", "localhost").await.0, 404);
 }
