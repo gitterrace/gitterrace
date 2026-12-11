@@ -227,7 +227,8 @@ export function checks(env) {
 }
 
 /** On a misplaced jump, what moved above the target: each line chunk above it whose drawn height
- * differs from its reserved one (rows x line height), and the files above still to load.
+ * differs from its reserved one (rows x line height), and the files above still to load. Also
+ * the sticky offsets the pin reads (--dt-h against the real bar height).
  * @param {any} g the page @param {string} id the target file */
 async function drift(g, id) {
   return g.evaluate((x) => {
@@ -244,7 +245,15 @@ async function drift(g, id) {
         if (want !== got) off.push(`${s.id}:${got - want}`);
       }
     }
+    // The pin reads --dt-h, which the toolbar observer sets after the first layout. A value that
+    // differs from the bar's real height means the jump ran before it was measured.
+    const bar = document.querySelector('.difftools');
+    const hd = t.querySelector('header');
+    const dt = getComputedStyle(document.documentElement).getPropertyValue('--dt-h').trim();
     return `scrollY ${Math.round(scrollY)}, unloaded above ${loading},`
-      + ` chunks off reserve ${off.length}: ${off.slice(0, 8).join(' ')}`;
+      + ` chunks off reserve ${off.length}: ${off.slice(0, 8).join(' ')};`
+      + ` --dt-h ${dt}, bar ${bar ? Math.round(bar.getBoundingClientRect().height) : '-'},`
+      + ` scroll-padding ${getComputedStyle(document.documentElement).scrollPaddingTop},`
+      + ` header sticky top ${hd ? getComputedStyle(hd).top : '-'}`;
   }, id);
 }

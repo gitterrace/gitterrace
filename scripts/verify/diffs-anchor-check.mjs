@@ -44,5 +44,50 @@ else {
 const none = page('');
 if (none.resize) { none.resize(); if (none.jumps) fail('a page without #fN was moved'); }
 
+// The toolbar height reaches the pin only after the first layout: --dt-h starts at the CSS
+// default (49px) and diffs-find.js sets the measured height (85px) from a ResizeObserver. The
+// jump to #fN may have run before that, and a new --dt-h changes no page height, so the height
+// observer cannot see it. Setting it must put the held target back, after the new value is in.
+function both(hash) {
+  const log = { order: [], on: {}, ro: [] };
+  const listen = (t, f) => { (log.on[t] ||= []).push(f); };
+  const el = () => ({ addEventListener() {}, appendChild() {}, querySelector: () => el() });
+  const form = Object.assign(el(), { offsetHeight: 85 });
+  const jump = () => { log.order.push('jump'); };
+  const section = { scrollIntoView: jump, querySelector: () => null };
+  const target = { closest: () => section };
+  const html = { style: { setProperty: (k, v) => { log.order.push(`${k}=${v}`); } } };
+  const sandbox = {
+    document: { getElementById: (id) => (id === 'f3' ? target : null), querySelectorAll: () => [],
+      querySelector: (q) => (q === 'form.difftools' ? form : null), addEventListener: listen,
+      dispatchEvent: (e) => { for (const f of log.on[e.type] || []) f(e); return true; },
+      documentElement: html, body: {} },
+    location: { hash, pathname: '/commit/abc', search: '' },
+    addEventListener: listen,
+    gtNav: { B: '' },
+    Event: class { constructor(type) { this.type = type; } },
+    CustomEvent: class { constructor(type) { this.type = type; } },
+    ResizeObserver: class {
+      constructor(f) { this.f = f; }
+      observe(t) { log.ro.push({ t, f: this.f }); }
+    },
+  };
+  sandbox.window = sandbox;
+  for (const f of ['diffs.js', 'diffs-find.js']) {
+    const src = join(root, 'crates/gitterrace-web/static', f);
+    runInNewContext(readFileSync(src, 'utf8'), sandbox);
+  }
+  return { log, form };
+}
+const dt = both('#f3');
+const bar = dt.log.ro.find((o) => o.t === dt.form);
+if (!bar) fail('diffs-find.js does not watch the toolbar height');
+else {
+  dt.log.order.length = 0;
+  bar.f();
+  const want = '--dt-h=85px,jump';
+  if (dt.log.order.join() !== want) fail(`a new --dt-h gave [${dt.log.order}], want [${want}]`);
+}
+
 if (bad) process.exit(1);
-console.log('ok   diffs.js holds an #fN target through shrink and growth until the reader moves');
+console.log('ok   diffs.js holds an #fN target through shrink, growth and a new --dt-h');

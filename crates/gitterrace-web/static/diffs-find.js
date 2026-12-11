@@ -194,6 +194,9 @@
     if (window.ResizeObserver) {
       new ResizeObserver(function () {
         document.documentElement.style.setProperty("--dt-h", f.offsetHeight + "px");
+        // The pin of a held #fN target depends on it, and no page height changes: diffs.js
+        // puts the target back on this event.
+        document.dispatchEvent(new Event("gt:dt-h"));
       }).observe(f);
     }
   }

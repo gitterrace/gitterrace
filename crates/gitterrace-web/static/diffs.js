@@ -61,6 +61,11 @@
   ["wheel", "touchstart", "mousedown", "keydown"].forEach(function (t) {
     addEventListener(t, function () { anchored = null; }, { capture: true, passive: true });
   });
+  // The sticky headers and the scroll padding read --dt-h, which diffs-find.js sets once it has
+  // measured the toolbar, usually after the browser's own jump: the new value moves the pin
+  // without changing the page height. Re-applying the anchor here, rather than holding the
+  // jump until it is measured, keeps the jump immediate and also follows a later re-wrap.
+  document.addEventListener("gt:dt-h", keepAnchor);
   if (window.ResizeObserver) new ResizeObserver(keepAnchor).observe(document.documentElement);
   // The browser jumps to #fN itself. This opens a folded target and keeps it in place.
   function openHashed(jump) {
