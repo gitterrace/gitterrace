@@ -55,6 +55,7 @@ All notable changes are listed here. The format follows
 - release: accept a released heading date corrected through release-dates
 - web: put the sign-in bar after the skip link and map the owner routes
 - web: let go of the #fN anchor once a live refresh holds the reader's place
+- release: make release-identity compare against the runner's build
 
 <!-- END GENERATED: unreleased -->
 

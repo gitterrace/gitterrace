@@ -271,6 +271,12 @@ on http://127.0.0.1:4343.
    corrected in `schwarzwald/config/release-dates`, one reviewed line each with
    its reason, never by retagging and never by hand in the changelog.
 4. The release workflow builds the binaries, the installer and the formula.
+   Then `make release-identity TAG=vx.y.z RELEASED=<published binary or .tar.gz>`
+   compares the macOS binary the workflow smoke-tested (its `measured-macOS`
+   artifact) with the published one, code and data sections only. It fails on a
+   difference, on a tag with no successful run, or on a run with no artifact.
+   A local build never stands in for the reference. The gate prints this line
+   after its push.
 5. `make deploy` (it refuses until the tag, repository and tap answer, and a site
    that fails a site guard), then `make domains`.
 6. Refresh the live demo: `make demo demo-deploy` exports the pinned jq and

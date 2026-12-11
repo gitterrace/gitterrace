@@ -378,11 +378,12 @@ release-gate:
 # The binary a release published is the code its bench measured: the code, constants and
 # data of both compared, the link's UUID and the signature left out (a Mach-O is never
 # byte-identical across two machines). Run after the release workflow, before the deploy.
-## release-identity: Compare the benched binary with the published one (BENCHED=, RELEASED=)
+# A local build can never match: the runner's artifact is the reference.
+## release-identity: Compare the runner's benched build with the published one (TAG=, RELEASED=)
 release-identity:
-	python3 scripts/verify/release-identity-check.py \
-		$(or $(BENCHED),$(error BENCHED=<benched binary> is required)) \
-		$(or $(RELEASED),$(error RELEASED=<published binary> is required))
+	python3 scripts/verify/release-identity-check.py --ci \
+		$(or $(TAG),$(error TAG=vX.Y.Z is required)) \
+		$(or $(RELEASED),$(error RELEASED=<published binary or .tar.gz> is required))
 
 # Writes the section from the commits since the last tag, in place of the generated Unreleased
 # section. The date is the release's publish day in UTC (the kit's release-date.sh, which

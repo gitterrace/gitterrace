@@ -28,6 +28,7 @@
 # On pass it writes .git/release-gate/<sha> (the tag and the CI run), which scripts/hooks/pre-push
 # requires, and pushes. On fail it deletes the local tag. RETAG=1 re-tags an unpublished
 # release: the remote tag is moved by the same atomic push. PUSH=0 stops after the pass record.
+# After the push it names the next step, make release-identity, which needs the published binary.
 # Usage: gate-run.sh <version> | --self-test
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
@@ -197,6 +198,8 @@ gate() {
   [ "${PUSH:-1}" = 1 ] || return 0
   git push --atomic origin main "+refs/tags/$tag:refs/tags/$tag" ||
     die "the atomic push of main and $tag failed"
+  echo "release-gate: pushed. After the release workflow, before make deploy:" \
+    "make release-identity TAG=$tag RELEASED=<published binary or .tar.gz>"
 }
 
 # The date a release carries is the day it is tagged, never the day it was prepared.
