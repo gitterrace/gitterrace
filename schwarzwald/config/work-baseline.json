@@ -18,20 +18,20 @@
     "pages_rendered": 0
   },
   "pages-24": {
-    "bytes_scanned": 5603143,
-    "link_scan_steps": 12271944,
+    "bytes_scanned": 5605248,
+    "link_scan_steps": 12275312,
     "objects_read": 103,
     "pages_rendered": 82
   },
   "pages-72": {
-    "bytes_scanned": 13300452,
-    "link_scan_steps": 29034059,
+    "bytes_scanned": 13302557,
+    "link_scan_steps": 29037427,
     "objects_read": 295,
     "pages_rendered": 178
   },
   "pages-8": {
-    "bytes_scanned": 2971725,
-    "link_scan_steps": 6540075,
+    "bytes_scanned": 2973830,
+    "link_scan_steps": 6543443,
     "objects_read": 39,
     "pages_rendered": 50
   }
