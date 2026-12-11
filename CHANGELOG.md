@@ -17,6 +17,7 @@ All notable changes are listed here. The format follows
 ### Changed
 
 - web: the sign-in code format in its own module
+- web: move overlay placement and the actions note poll out of app.js
 - xtask: write the doc blocks from one table
 
 ### Fixed
@@ -47,6 +48,12 @@ All notable changes are listed here. The format follows
 - web: a shipped binary ignores the sign-in test switch, the redeem route caps
   the code
 - web: fold the sign-in script into app.js and list its routes as non-pages
+- web: hold an #fN target when the page shrinks, not only when it grows
+- web: ask the server-wide owner routes at the server root, not under /r/NAME
+- web: put an #fN target back when the toolbar height is measured
+- release: accept a released heading date corrected through release-dates
+- web: put the sign-in bar after the skip link and map the owner routes
+- web: let go of the #fN anchor once a live refresh holds the reader's place
 
 <!-- END GENERATED: unreleased -->
 

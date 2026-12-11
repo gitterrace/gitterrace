@@ -242,3 +242,23 @@ def date_self_test(
     if not problems(repo, "origin", [f"x {sha} {MAIN} {'0' * 40}"]):
         fails.append("body change: want red")
     return fails
+
+
+def changelog_self_test(drift: Callable[..., tuple[list[str], list[str]]]) -> list[str]:
+    """Rule 7 on a fixture repo with the xtask run stubbed: stale is red, current is green, and
+    a main that is not the checkout is red, since the check could not read it."""
+    fails = []
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp)
+        for args in (["init", "-q", "-b", "main"], ["commit", "-q", "--allow-empty", "-m", "c"]):
+            lib.git(repo, "-c", "user.name=t", "-c", "user.email=t@t", *args)
+        head = lib.git(repo, "rev-parse", "HEAD")[1]
+        if drift(repo, head, lambda _r: (1, "stale"))[0] == []:
+            fails.append("a stale Unreleased block: want red")
+        if drift(repo, head, lambda _r: (0, "ok")) != ([], []):
+            fails.append("a current Unreleased block: want green")
+        if not drift(repo, "1" * 40, lambda _r: (0, "ok"))[0]:
+            fails.append("main that is not the checked-out commit: want red")
+        if not drift(repo, head, lambda _r: (0, "ok"), have_cliff=False)[0]:
+            fails.append("git-cliff missing: want red")
+    return fails

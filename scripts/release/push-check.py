@@ -29,6 +29,10 @@ A push is refused when it would make CI read a changelog its tag does not match:
    land-pass record (.git/land-pass/<sha> or tree-<tree>, written by scripts/land-check.sh when it
    passes): the
    gate runs the conventions test and the goldens that a partial test run skips.
+7. main pushed while CHANGELOG.md's Unreleased block differs from what the commits give
+   (`cargo xtask changelog`, git-cliff). Landing never checks it, since parallel lands would
+   conflict on those lines, but pushes to main are serial. The check runs in the checkout, so
+   main must be the commit checked out. No git-cliff refuses the push.
 Rule 5 has one narrow, logged exception: a red run passes when every test it failed is named by
 a `Tests: <name>[, <name>] red-then-green` line in the message of a commit in the pushed range
 (main's own range for --hosted-ci), so the commit that fixes the red test is not locked out by
@@ -51,6 +55,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/lib"))
@@ -218,6 +223,36 @@ def hosted_ci(
     if not runs:
         return bad, [f"no hosted CI run found for {remote}/main {sha[:12]}"]
     return bad, []
+
+
+def changelog_drift(
+    repo: Path,
+    main: str,
+    run: Callable[[Path], tuple[int, str]] | None = None,
+    have_cliff: bool | None = None,
+) -> tuple[list[str], list[str]]:
+    """(refusals, warnings) for rule 7: the Unreleased block against the commits of `main`."""
+    if have_cliff is None:
+        have_cliff = shutil.which("git-cliff") is not None
+    if not have_cliff:
+        return [
+            "git-cliff is not installed, so the Unreleased changelog cannot be checked:"
+            " install it (cargo install git-cliff --locked, or brew install git-cliff)"
+        ], []
+    if git(repo, "rev-parse", "HEAD")[1] != main:
+        return [f"main: {main[:12]} is not the checked-out commit, push main from its checkout"
+                " so its Unreleased changelog can be checked"], []  # fmt: skip
+    rc, out = (run or changelog_run)(repo)
+    if rc != 0:
+        return [f"main: the Unreleased changelog is stale, run make docs-gen: {out[-300:]}"], []
+    return [], []
+
+
+def changelog_run(repo: Path) -> tuple[int, str]:
+    p = subprocess.run(
+        ["cargo", "xtask", "changelog"], cwd=repo, capture_output=True, text=True, check=False
+    )
+    return p.returncode, (p.stdout + p.stderr).strip()
 
 
 def touches_crates(repo: Path, remote: str, old: str, new: str) -> bool:
@@ -423,6 +458,7 @@ def self_test() -> int:
         fails += selftest.date_self_test(repo, problems, record_dir)
         fails += lib.land_pass_self_test(repo, problems, record_dir)
     fails += selftest.hosted_self_test(hosted_ci) + lib.proof_self_test()
+    fails += selftest.changelog_self_test(changelog_drift)
     for f in fails:
         print(f"push-check self-test: {f}", file=sys.stderr)
     print("push-check self-test: " + ("FAIL" if fails else "ok"))
@@ -452,6 +488,12 @@ def main(argv: list[str]) -> int:
                     proof |= lib.proven_tests(repo, f"{old}..{f[1]}")
             more, warn = hosted_ci(repo, argv[1], proof)
             bad += more
+            for x in lines:
+                f = x.split()
+                if len(f) == 4 and f[2] == MAIN and not ZERO.match(f[1]):
+                    more, warned = changelog_drift(repo, f[1])
+                    bad += more
+                    warn += warned
     for w in warn:
         print(f"pre-push: warning: {w}", file=sys.stderr)
     for b in bad:

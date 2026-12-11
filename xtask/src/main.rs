@@ -61,6 +61,9 @@ enum Cmd {
     DeployCheck,
     /// Draw the tagline again into the README headers, after a wording change
     Tagline,
+    /// Fail when CHANGELOG.md's Unreleased block differs from what the commits give; the push
+    /// hook runs it, `check` only reads the block
+    Changelog,
     /// Build only the site into target/site, from the files as they are, writing no tracked file
     Site,
 }
@@ -139,6 +142,11 @@ fn main() -> Result<()> {
             println!("documents: links, anchors, keys, flags and the index check out");
             site::legal::check(&root)?;
             println!("legal pages: the sources exist");
+        }
+        Cmd::Changelog => {
+            let stale = apply(&root, changelog_md::render(&root, true)?, Mode::Check)?;
+            fail_if(&stale, "the Unreleased changelog is stale, run `make docs-gen`: ", ", ");
+            println!("changelog: the Unreleased block matches the commits");
         }
         Cmd::Theme => theme_check(&root)?,
         Cmd::Tagline => {
