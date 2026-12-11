@@ -5,7 +5,8 @@
 // server rendered the bar.
 (function () {
   "use strict";
-  var B = window.gtNav.B, post = window.gtUi.post, say = window.gtUi.note, explain = window.gtUi.explain;
+  var B = window.gtNav.B, post = window.gtUi.post, say = window.gtUi.note;
+  var explain = window.gtUi.explain;
   // The Since checkpoint tab opens the newest checkpoint, so a new one moves its link.
   function tab(id) {
     var nav = document.querySelector("header.ph nav.tabs");

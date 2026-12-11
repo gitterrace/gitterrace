@@ -57,7 +57,8 @@ export function checks(env) {
           await p.locator('.gt-signin input').press('Enter');
           await p.waitForSelector('.gt-signin', { state: 'detached', ...WAIT });
           r.ok(`${w}: the notice is gone after sign-in`);
-          say((await write(p)) === 200, `${w}: the write saves`, `${w}: the write is still refused`);
+          const saved = (await write(p)) === 200;
+          say(saved, `${w}: the write saves`, `${w}: the write is still refused`);
           await p.close();
         } finally { await b.close(); }
       } catch (e) {

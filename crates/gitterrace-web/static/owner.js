@@ -45,8 +45,9 @@
     send("/_owner/pair").then(function (r) {
       if (r.status === 202) return code();
       if (r.status === 429) {
-        paint("A code was just sent. Use it, or ask again in "
-          + (r.headers.get("Retry-After") || "a few") + " seconds.", [button("Enter the code", code)]);
+        var wait = r.headers.get("Retry-After") || "a few";
+        paint("A code was just sent. Use it, or ask again in " + wait + " seconds.",
+          [button("Enter the code", code)]);
         return;
       }
       if (r.status === 409) {

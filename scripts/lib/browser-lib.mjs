@@ -448,7 +448,8 @@ export async function serve(bin, dir, cfg = mkdtempSync(join(tmpdir(), 'gt-cfg-'
   // Resolves once the process is gone: it writes its cache under the served folder until then,
   // so a folder removed before that fails with ENOTEMPTY.
   const stop = () => { child.kill(); return exited; };
-  return { origin, base: m ? origin + m[1] : origin, stop, owner, cli, state, terminal: () => terminal };
+  const base = m ? origin + m[1] : origin;
+  return { origin, base, stop, owner, cli, state, terminal: () => terminal };
 }
 
 /**
