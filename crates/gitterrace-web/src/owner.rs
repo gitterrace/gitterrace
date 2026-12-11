@@ -9,16 +9,26 @@
 //! the secret. Every write and the settings page demand that cookie, besides the same-origin
 //! checks that stop other sites. A ticket works once and dies after a minute, so a copy that
 //! reaches a process list or a history is no use later.
+//!
+//! A browser opened without that link (the plain address) can recover in place. The page asks
+//! the server for a pairing code (`POST /_owner/pair`), the server prints the code to its own
+//! terminal and never returns it, and the page takes it back typed in (`POST
+//! /_owner/pair/redeem`). Only the person who can read that terminal learns it. A code is
+//! single-use, lives five minutes, dies after five wrong guesses and is asked for at most once
+//! in twenty seconds, so another user of the machine, who can call both routes, gets no
+//! better than a few guesses in 2^39 per minute. Both routes demand same-origin fetch
+//! metadata and `Origin`, and the global guard demands a known `Host`, so another site and a
+//! rebound name get nothing.
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use axum::{
-    Router,
+    Json, Router,
     extract::{Query, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
-    routing::get,
+    routing::{get, post},
 };
 use gitterrace_actions::Token;
 
@@ -27,10 +37,93 @@ const TICKET_TTL: Duration = Duration::from_secs(60);
 /// Unredeemed tickets kept: the oldest goes first, so a flood cannot grow memory. Not
 /// configurable: one launch needs one ticket, and the bound only caps a flood.
 const MAX_TICKETS: usize = 16;
+/// Characters of a pairing code, from 31 symbols: about 39 bits.
+const CODE_LEN: usize = 8;
+/// How long a pairing code can be typed in.
+const CODE_TTL: Duration = Duration::from_secs(300);
+/// Wrong guesses a code survives. With `ASK_GAP` this bounds a guesser to a few tries a minute.
+const PAIR_TRIES: u8 = 5;
+/// The least time between two codes, so a local client cannot flood the owner's terminal.
+const ASK_GAP: Duration = Duration::from_secs(20);
+
+/// The symbols of a code: no `0`, `O`, `1`, `I`, `L`, so one read off a terminal is typed right.
+const CODE_SYMBOLS: &str = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+/// A fresh code drawn from the system generator: symbols of a random token are kept, which
+/// leaves each of the 30 uniform. `None` when the generator fails.
+fn new_code() -> Option<String> {
+    loop {
+        let t = Token::generate().ok()?;
+        let code: String = t
+            .as_str()
+            .chars()
+            .map(|c| c.to_ascii_uppercase())
+            .filter(|c| CODE_SYMBOLS.contains(*c))
+            .take(CODE_LEN)
+            .collect();
+        if code.len() == CODE_LEN {
+            return Some(code);
+        }
+    }
+}
+
+/// Equality that takes the same time wherever the first difference is.
+fn ct_eq(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+#[cfg(test)]
+static ANNOUNCED: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+
+/// The code announced for the server holding `secret`, for the tests.
+#[cfg(test)]
+pub(crate) fn announced(secret: &str) -> Option<String> {
+    let g = ANNOUNCED.lock().unwrap_or_else(PoisonError::into_inner);
+    g.iter().rev().find(|(s, _)| s == secret).map(|(_, c)| c.clone())
+}
+
+/// Tells the person at the terminal of the server. Stderr, because stdout may carry output of
+/// a command; a line, so a log keeps it only as long as the code lives.
+fn announce(secret: &str, code: &str) {
+    #[cfg(test)]
+    ANNOUNCED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push((secret.to_owned(), code.to_owned()));
+    #[cfg(not(test))]
+    {
+        use std::io::Write as _;
+        let _ = secret;
+        let line = format!(
+            "gitterrace: sign-in code {}-{} (one use, five minutes). Type it into the browser \
+             page that asked, nowhere else.\n",
+            &code[..CODE_LEN / 2],
+            &code[CODE_LEN / 2..]
+        );
+        std::io::stderr().write_all(line.as_bytes()).ok();
+    }
+}
+
+/// The answer to a request for a pairing code. The code itself never leaves the server.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Asked {
+    Sent,
+    /// No randomness: nothing was minted.
+    Failed,
+    /// Too soon after the last code: seconds to wait.
+    Wait(u64),
+}
 
 pub(crate) struct Owner {
     token: Arc<Token>,
     tickets: Mutex<Vec<(Token, Instant)>>,
+    pairing: Mutex<Pairing>,
+}
+
+struct Pairing {
+    /// The live code, when it was minted and how many guesses it has taken.
+    code: Option<(String, Instant, u8)>,
+    asked: Option<Instant>,
 }
 
 #[cfg(test)]
@@ -48,7 +141,11 @@ pub(crate) fn test_cookie() -> String {
 
 impl Owner {
     pub(crate) const fn new(token: Arc<Token>) -> Self {
-        Self { token, tickets: Mutex::new(Vec::new()) }
+        Self {
+            token,
+            tickets: Mutex::new(Vec::new()),
+            pairing: Mutex::new(Pairing { code: None, asked: None }),
+        }
     }
 
     /// Makes `test_cookie` answer for this owner.
@@ -71,6 +168,48 @@ impl Owner {
             .flat_map(|v| v.split(';'))
             .filter_map(|kv| kv.trim().strip_prefix(&name)?.strip_prefix('='))
             .any(|v| self.token.verify_session(v))
+    }
+
+    /// A person asked to sign in: mints a pairing code, replacing any earlier one, and tells
+    /// the terminal of the server. The code goes nowhere else.
+    pub(crate) fn ask(&self, now: Instant) -> Asked {
+        let mut g = self.pairing.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(at) = g.asked {
+            let since = now.saturating_duration_since(at);
+            if since < ASK_GAP {
+                return Asked::Wait((ASK_GAP - since).as_secs() + 1);
+            }
+        }
+        let Some(code) = new_code() else { return Asked::Failed };
+        announce(self.token.as_str(), &code);
+        g.code = Some((code, now, 0));
+        g.asked = Some(now);
+        Asked::Sent
+    }
+
+    /// Spends `offered` against the pairing code: true once, for the live code. Every wrong
+    /// guess counts, and the code dies with the last allowed one.
+    pub(crate) fn pair(&self, offered: &str, now: Instant) -> bool {
+        let mut g = self.pairing.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some((code, at, tries)) = g.code.as_mut() else { return false };
+        if now.saturating_duration_since(*at) >= CODE_TTL {
+            g.code = None;
+            return false;
+        }
+        let typed: String = offered
+            .chars()
+            .filter(char::is_ascii_alphanumeric)
+            .map(|c| c.to_ascii_uppercase())
+            .collect();
+        if ct_eq(code.as_bytes(), typed.as_bytes()) {
+            g.code = None;
+            return true;
+        }
+        *tries += 1;
+        if *tries >= PAIR_TRIES {
+            g.code = None;
+        }
+        false
     }
 
     fn tickets(&self) -> std::sync::MutexGuard<'_, Vec<(Token, Instant)>> {
@@ -103,7 +242,12 @@ impl Owner {
 
 /// Mounted only on a loopback bind, never public.
 pub(crate) fn router(owner: Arc<Owner>) -> Router {
-    Router::new().route("/_launch", get(redeem).post(mint)).with_state(owner)
+    Router::new()
+        .route("/_launch", get(redeem).post(mint))
+        .route("/_owner", get(status))
+        .route("/_owner/pair", post(ask))
+        .route("/_owner/pair/redeem", post(pair))
+        .with_state(owner)
 }
 
 #[derive(serde::Deserialize)]
@@ -135,6 +279,60 @@ async fn redeem(State(owner): State<Arc<Owner>>, Query(q): Query<Launch>) -> Res
     );
     if let Ok(v) = HeaderValue::from_str(&cookie) {
         h.insert(header::SET_COOKIE, v);
+    }
+    crate::guard::no_store(res)
+}
+
+/// `GET /_owner`: whether this request carries the owner cookie, so a page can say in place
+/// that it is read-only. It says nothing a client does not already know about itself.
+async fn status(State(owner): State<Arc<Owner>>, headers: HeaderMap) -> Response {
+    let body = format!("{{\"owner\":{}}}", owner.proven(&headers));
+    let res = ([(header::CONTENT_TYPE, "application/json")], body).into_response();
+    crate::guard::no_store(res)
+}
+
+/// `POST /_owner/pair`: prints a sign-in code to the terminal of the server.
+async fn ask(State(owner): State<Arc<Owner>>, headers: HeaderMap) -> Response {
+    if let Some(why) = crate::guard::same_origin_only(&headers) {
+        return (StatusCode::FORBIDDEN, why).into_response();
+    }
+    let res = match owner.ask(Instant::now()) {
+        Asked::Sent => (StatusCode::ACCEPTED, "{\"sent\":true}").into_response(),
+        Asked::Wait(s) => {
+            let mut r =
+                (StatusCode::TOO_MANY_REQUESTS, "wait before asking again\n").into_response();
+            if let Ok(v) = HeaderValue::from_str(&s.to_string()) {
+                r.headers_mut().insert(header::RETRY_AFTER, v);
+            }
+            r
+        }
+        Asked::Failed => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    };
+    crate::guard::no_store(res)
+}
+
+#[derive(serde::Deserialize)]
+struct Code {
+    code: String,
+}
+
+/// `POST /_owner/pair/redeem`: the typed code, for the cookie.
+async fn pair(
+    State(owner): State<Arc<Owner>>,
+    headers: HeaderMap,
+    Json(body): Json<Code>,
+) -> Response {
+    if let Some(why) = crate::guard::same_origin_only(&headers) {
+        return (StatusCode::FORBIDDEN, why).into_response();
+    }
+    if !owner.pair(&body.code, Instant::now()) {
+        let why = "forbidden: wrong, used or expired code, ask for a new one\n";
+        return crate::guard::no_store((StatusCode::FORBIDDEN, why).into_response());
+    }
+    let cookie = format!("{}; Path=/; HttpOnly; SameSite=Strict", owner.cookie());
+    let mut res = StatusCode::NO_CONTENT.into_response();
+    if let Ok(v) = HeaderValue::from_str(&cookie) {
+        res.headers_mut().insert(header::SET_COOKIE, v);
     }
     crate::guard::no_store(res)
 }
@@ -204,5 +402,49 @@ mod tests {
         assert!(a.proven(&h));
         assert!(!b.proven(&h));
         assert!(!a.proven(&axum::http::HeaderMap::new()));
+    }
+
+    use super::Asked;
+    use std::time::{Duration, Instant};
+
+    fn owner_with_code() -> (Owner, String, Instant) {
+        let o = owner();
+        let now = Instant::now();
+        assert_eq!(o.ask(now), Asked::Sent);
+        let code = super::announced(o.token.as_str()).expect("the code reached the terminal");
+        (o, code, now)
+    }
+
+    #[test]
+    fn a_pairing_code_works_once_in_any_spelling() {
+        let (o, code, now) = owner_with_code();
+        assert_eq!(code.len(), super::CODE_LEN);
+        assert!(!o.pair("", now));
+        let spelled = format!(" {}-{} ", &code[..4].to_lowercase(), &code[4..]);
+        assert!(o.pair(&spelled, now));
+        assert!(!o.pair(&code, now), "spent");
+    }
+
+    #[test]
+    fn a_pairing_code_dies_after_a_few_wrong_guesses() {
+        let (o, code, now) = owner_with_code();
+        for _ in 0..super::PAIR_TRIES {
+            assert!(!o.pair("AAAAAAAA", now));
+        }
+        assert!(!o.pair(&code, now), "burned by the guesses");
+    }
+
+    #[test]
+    fn a_pairing_code_expires() {
+        let (o, code, now) = owner_with_code();
+        assert!(!o.pair(&code, now + super::CODE_TTL + Duration::from_secs(1)));
+    }
+
+    #[test]
+    fn codes_are_asked_for_at_a_bounded_rate() {
+        let (o, first, now) = owner_with_code();
+        assert!(matches!(o.ask(now + Duration::from_secs(1)), Asked::Wait(s) if s > 0));
+        assert_eq!(o.ask(now + super::ASK_GAP), Asked::Sent);
+        assert!(!o.pair(&first, now + super::ASK_GAP), "a new code replaces the old one");
     }
 }

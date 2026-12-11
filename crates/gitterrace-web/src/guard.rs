@@ -176,6 +176,16 @@ pub(crate) fn same_origin_write(
     h: &HeaderMap,
     owner: &crate::owner::Owner,
 ) -> Option<&'static str> {
+    same_origin_only(h).or_else(|| {
+        (!owner.proven(h)).then_some(
+            "forbidden: not the owner of this server, open it with `git terrace launch`\n",
+        )
+    })
+}
+
+/// The same-origin half of `same_origin_write`, for the routes that give the cookie: they
+/// cannot ask for it. Both checks stop other sites only, never another local client.
+pub(crate) fn same_origin_only(h: &HeaderMap) -> Option<&'static str> {
     let get = |n: &str| h.get(n).and_then(|v| v.to_str().ok());
     if !get("sec-fetch-site").is_some_and(|v| v.eq_ignore_ascii_case("same-origin")) {
         return Some("forbidden: not a same-origin request\n");
@@ -187,9 +197,6 @@ pub(crate) fn same_origin_write(
     });
     if !origin_ok {
         return Some("forbidden: foreign origin\n");
-    }
-    if !owner.proven(h) {
-        return Some("forbidden: not the owner of this server, open it with `git terrace open`\n");
     }
     None
 }

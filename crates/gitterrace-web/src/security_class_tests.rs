@@ -385,6 +385,10 @@ const WRITES: [(&str, &str); 11] = [
     ("/_findings", "DELETE"),
 ];
 
+/// The sign-in routes: they take a same-origin POST from a client without the cookie, because
+/// getting the cookie is their job. What they must never do is hand it to a guess.
+const PAIRING: [&str; 2] = ["/_owner/pair", "/_owner/pair/redeem"];
+
 /// Class: a plain client on a shared loopback, with every header a non-browser can forge and no
 /// owner proof, changes nothing anywhere. The write routes are found from the routers: any
 /// route that does not answer 405 to a non-GET method is one, so a new write route is driven
@@ -412,6 +416,9 @@ async fn a_forging_loopback_client_without_owner_proof_writes_nothing() {
     for (scope, route) in every_route(&b) {
         let u = uri(scope, &route, "a.txt");
         let missing = send(&b.router, "GET", &u, &page(None)).await.status == 404;
+        if PAIRING.contains(&route.as_str()) {
+            continue;
+        }
         for m in ["POST", "PUT", "DELETE", "PATCH"] {
             for h in &forged {
                 let got = send(&b.router, m, &u, h).await.status;
@@ -436,6 +443,56 @@ async fn a_forging_loopback_client_without_owner_proof_writes_nothing() {
     }
     let after = std::fs::read_to_string(b.dirs.1.path().join("config.toml")).expect("r");
     assert_eq!(after, "", "a forged request wrote the config");
+}
+
+/// A refused write must tell the person how to get proof: the command is `launch`, not `open`
+/// (which starts a server and sets no cookie). Every write route says it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_write_names_the_launch_command() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    let b = server(tmp.path(), false);
+    let got = send(&b.router, "PUT", "/_settings/file", &page(None)).await;
+    assert_eq!(got.status, 403);
+    assert!(got.body.contains("git terrace launch"), "{}", got.body);
+    assert!(!got.body.contains("git terrace open"), "{}", got.body);
+}
+
+/// Class: a script that sends a write must show a refusal (403) in words, never only a status
+/// or nothing: it goes through `explain` of app.js or settings.js's own `NOT_OWNER`. A new
+/// writing script without either fails here.
+#[test]
+fn every_script_that_writes_explains_a_refusal() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("static");
+    let write = write_markers();
+    let mut bad = Vec::new();
+    for e in std::fs::read_dir(&dir).expect("static dir").flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        // The sign-in script is how a refused write gets fixed: it needs no owner proof and
+        // speaks every failure of its own two routes.
+        if !name.ends_with(".js") || name == "owner.js" {
+            continue;
+        }
+        let src = std::fs::read_to_string(e.path()).expect("read js");
+        let writes = write.iter().any(|w| src.contains(w));
+        let explains = src.contains("explain") || src.contains("NOT_OWNER");
+        if writes && !explains {
+            bad.push(name);
+        }
+    }
+    bad.sort();
+    assert!(bad.is_empty(), "scripts that write without explaining a 403: {bad:?}");
+}
+
+/// The markers of a script that sends a write.
+fn write_markers() -> [&'static str; 6] {
+    [
+        "method: \"POST\"",
+        "method: \"PUT\"",
+        "method: \"DELETE\"",
+        "json(\"POST\"",
+        "method: method",
+        "gtUi.post",
+    ]
 }
 
 /// Class: the owner cookie opens every write route past the guard. Without this the test above
@@ -488,4 +545,39 @@ async fn no_served_page_contains_a_write_token() {
         }
     }
     assert!(seen > 100, "only {seen} pages read");
+}
+
+/// Class: the sign-in routes are exactly the ones named in `PAIRING`, and a forging client that
+/// replays every token-looking value of every page, the add secret and guessed codes gets no
+/// cookie and no code from them. Any new route under `/_owner` must be listed here.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_sign_in_routes_give_a_forging_client_no_cookie() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    let b = server(tmp.path(), false);
+    let routes: BTreeSet<String> =
+        every_route(&b).into_iter().map(|(_, p)| p).filter(|p| p.starts_with("/_owner")).collect();
+    let want: BTreeSet<String> =
+        ["/_owner"].iter().chain(&PAIRING).map(|s| (*s).to_owned()).collect();
+    assert_eq!(routes, want, "a sign-in route is not in PAIRING");
+    let mut guesses = vec![String::new(), "AAAAAAAA".to_owned(), b.add_token.clone()];
+    for u in ["/", "/r/r/", "/_settings"] {
+        guesses.extend(token_like(&send(&b.router, "GET", u, &[]).await.body));
+    }
+    let asked = send(&b.router, "POST", "/_owner/pair", &page(None)).await;
+    assert_eq!(asked.status, 202, "{}", asked.body);
+    let code = crate::owner::announced(&b.add_token).expect("the terminal got a code");
+    assert!(!asked.body.contains(&code), "the reply holds the code");
+    for g in &guesses {
+        let body = format!(r#"{{"code":"{g}"}}"#);
+        let req = Request::builder()
+            .method("POST")
+            .uri("/_owner/pair/redeem")
+            .header("host", gitterrace_testkit::on_port("localhost"))
+            .header("content-type", "application/json");
+        let req = page(None).iter().fold(req, |r, (k, v)| r.header(*k, v));
+        let res = b.router.clone().oneshot(req.body(Body::from(body)).expect("req")).await;
+        let res = res.expect("res");
+        assert_eq!(res.status().as_u16(), 403, "guess {g:?}");
+        assert!(!res.headers().contains_key("set-cookie"), "a cookie for {g:?}");
+    }
 }

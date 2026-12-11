@@ -17,7 +17,8 @@ find commits, share a line, work with an agent and change a setting.
   [a file's history](#see-a-files-history-at-a-glance) and
   [knowledge at risk](#find-knowledge-that-is-at-risk).
 - **Agents:** [work with a coding agent](#work-with-a-coding-agent).
-- **Settings:** [change a setting](#change-a-setting) and [keys](#keys).
+- **Settings:** [change a setting](#change-a-setting),
+  [sign in to a read-only tab](#sign-in-to-a-read-only-tab) and [keys](#keys).
 
 ## Review before you push
 
@@ -362,6 +363,22 @@ The actions menu (`.`) ends with the running version, small and muted.
 Search works on the Settings page too: it looks through the first
 repository served. Search, Settings, the diff palette, wrapping, tab width and
 font size each have a key: [Configuration](configuration.md) lists them.
+
+## Sign in to a read-only tab
+
+Notes, checkpoints, viewed marks and settings save only from a tab that proves
+it belongs to you. `git terrace launch` opens one. A tab opened at the plain
+address, or one that outlived a restart of the server, reads but cannot save,
+and a bar at the top says so.
+
+1. Press **Sign in to this repo** in that bar.
+2. Read the code the server printed in its terminal (`sign-in code ABCD-EFGH`).
+3. Type it into the bar and press Enter.
+
+The code works once and for five minutes, and it never appears on a page. If
+the server runs as a service, read it from the service log, or run
+`git terrace launch` instead. [Security](security.md#multi-user-host) has the
+reasons.
 
 ## Keys
 

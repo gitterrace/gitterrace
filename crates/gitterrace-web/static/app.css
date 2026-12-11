@@ -598,3 +598,9 @@ svg.chart a:focus-visible .bar{fill:Highlight}}
 /* A CSV or TSV blob as a table, and an archive's entries (filetype/). */
 .data-table{border-collapse:collapse;font:var(--text-sm)/1.45 var(--mono);margin:var(--space-4)}
 .data-table :is(th,td){border:1px solid var(--line);padding:var(--space-1) var(--space-2);text-align:left;vertical-align:top;white-space:pre-wrap}
+/* The read-only notice with the sign-in control (owner.js). */
+.gt-signin{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);
+  padding:var(--space-1) var(--space-3);background:var(--accent-soft);
+  border-bottom:1px solid var(--border);font-size:var(--text-sm)}
+.gt-signin input{font:inherit;width:11ch;text-transform:uppercase;letter-spacing:.1em}
+.gt-signin .gt-signin-say{flex:1 1 20ch}

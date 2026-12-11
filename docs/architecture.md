@@ -341,6 +341,7 @@ the prefix.
 | `POST /_checkpoint`, `GET`/`POST /_viewed`, `POST /_viewed/all` | The working tree page's writes: take a checkpoint, mark files viewed. Owner-only, see [security.md](security.md) |
 | `/_findings` | The review basket: `GET` lists, `POST` adds, `DELETE` removes. Writes are owner-only, see [security.md](security.md) |
 | `/_launch` | Owner launch: `POST` hands the holder of the 0600 secret a one-time ticket, `GET ?t=` spends it and sets the HttpOnly owner cookie every write needs |
+| `/_owner`, `/_owner/pair`, `/_owner/pair/redeem` | Sign in a read-only tab: a code printed in the server's terminal, typed back for the owner cookie, see [security.md](security.md) |
 | `/_settings`, `/_settings/file`, `POST /_settings/check` | The settings page: a form and an editor for `config.toml` and `actions.toml`, local servers only, see [security.md](security.md) |
 
 <!-- END GENERATED: routes -->

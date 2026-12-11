@@ -5,7 +5,7 @@
 // server rendered the bar.
 (function () {
   "use strict";
-  var B = window.gtNav.B, post = window.gtUi.post, say = window.gtUi.note;
+  var B = window.gtNav.B, post = window.gtUi.post, say = window.gtUi.note, explain = window.gtUi.explain;
   // The Since checkpoint tab opens the newest checkpoint, so a new one moves its link.
   function tab(id) {
     var nav = document.querySelector("header.ph nav.tabs");
@@ -44,8 +44,9 @@
         tab(r.id);
         var m = r.created ? "Checkpoint saved." : "Nothing changed since the last checkpoint.";
         say(m + gaveUp(r));
-      }).catch(function () {
-        say("The checkpoint was not saved: checkpoints may be off or the cache folder full.");
+      }).catch(function (err) {
+        say(explain(err.message,
+          "The checkpoint was not saved: checkpoints may be off or the cache folder full."));
       }).then(function () { busy(b, false); });
       return;
     }
@@ -57,8 +58,8 @@
       say((r.checkpoint ? "Checkpoint saved, marks kept: " + r.marked + "."
         : "Marks kept: " + r.marked + ".") + gaveUp(r));
       document.dispatchEvent(new CustomEvent("gt:viewed-changed"));
-    }).catch(function () {
-      say("The marks were not saved.");
+    }).catch(function (err) {
+      say(explain(err.message, "The marks were not saved."));
     }).then(function () { busy(b, false); });
   });
 })();

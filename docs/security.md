@@ -151,6 +151,24 @@ nothing about who is asking, and a secret in a page is a secret given away.
   and is on the terminal, so it is the user's to guard.
   When that page cannot be written, the opener gets the plain front page, never
   the link (`a_failed_launch_handoff_opens_a_ticket_free_page_and_says_so`).
+- A browser opened at the plain address holds no cookie and reads only. The page
+  says so in place (`GET /_owner`) and offers **Sign in to this repo**. That
+  asks `POST /_owner/pair`, and the server prints a one-use code to its own
+  terminal and never returns it. The page takes the code typed back
+  (`POST /_owner/pair/redeem`) and sets the same cookie. Threats and answers:
+  another local user can call both routes but cannot read your terminal, and a
+  code takes five wrong guesses at most, lives five minutes and is asked for
+  once in twenty seconds, which leaves a guesser a few tries a minute in about
+  2^39. Another site is refused by the same-origin and `Origin` checks, and a
+  rebound name by the `Host` check, so no foreign page can ask or redeem. A
+  local user can still make the server print a code (a line on your terminal)
+  or burn the live one with wrong guesses, which costs you a second request and
+  never gives them the cookie. The trade-off: the code reaches the person who
+  can read the server's output, so a server run as a service signs in only
+  where its log is readable by you alone. `git terrace launch` stays the way in
+  that needs no terminal output
+  (`the_sign_in_routes_give_a_forging_client_no_cookie`,
+  `a_browser_without_the_cookie_signs_in_with_the_code_from_the_terminal`).
 - Cache files that are appended to (findings, checkpoints, the lock) are opened
   `O_NOFOLLOW` and refused when the opened inode has other hard links (on
   Windows the opened handle's link count, `GetFileInformationByHandle`), so

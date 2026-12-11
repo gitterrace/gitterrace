@@ -80,9 +80,9 @@
         });
         forget(sent);
       });
-    }).catch(function () {
-      note("Earlier viewed marks could not be moved. " +
-        "They are kept here and tried again on the next load.");
+    }).catch(function (err) {
+      note(window.gtUi.explain(err.message, "Earlier viewed marks could not be moved. " +
+        "They are kept here and tried again on the next load."));
     });
   }
   // Marks changed by a click since a migration began, by path.
@@ -128,9 +128,9 @@
       decorate();
       enqueue(function () {
         return post("/_viewed", { path: path, patch: patch, viewed: on });
-      }).catch(function () {
+      }).catch(function (err) {
         if (before === undefined) delete served[path]; else served[path] = before;
-        note("The viewed mark was not saved.");
+        note(window.gtUi.explain(err.message, "The viewed mark was not saved."));
         decorate();
       });
       return;

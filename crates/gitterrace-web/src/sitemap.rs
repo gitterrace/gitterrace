@@ -144,6 +144,12 @@ pub const PAGES: &[Page] = &[
         &["/_launch"],
     ),
     page(
+        "`/_owner`, `/_owner/pair`, `/_owner/pair/redeem`",
+        "Sign in a read-only tab: a code printed in the server's terminal, typed back for the \
+        owner cookie, see [security.md](security.md)",
+        &["/_owner", "/_owner/pair", "/_owner/pair/redeem"],
+    ),
+    page(
         "`/_settings`, `/_settings/file`, `POST /_settings/check`",
         "The settings page: a form and an editor for `config.toml` and `actions.toml`, local \
         servers only, see [security.md](security.md)",

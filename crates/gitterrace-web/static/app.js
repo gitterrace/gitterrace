@@ -18,6 +18,17 @@
   }
   var baseMeta = document.querySelector('meta[name="gt-base"]');
   var B = baseMeta ? baseMeta.content : "";
+  // What a refused write (403) means to a person: the server only takes writes from a browser
+  // opened by `git terrace launch`, and a restart of the server ends that. Every writer shows
+  // this instead of a bare status, so a refusal is never silent. Other statuses return `fallback`.
+  var NOT_OWNER = "Not saved: this tab is not the owner of the server (it was restarted, or "
+    + "opened without a launch link). Use \"Sign in to this repo\" at the top of the page, or "
+    + "run `git terrace launch`.";
+  function explain(status, fallback) {
+    if (Number(status) !== 403) return fallback;
+    if (window.gtOwner) window.gtOwner.show();
+    return NOT_OWNER;
+  }
   // A JSON write to an owner-only route: the parsed reply, or a rejection on a non-2xx status.
   function post(url, body) {
     return fetch(B + url, {
@@ -353,7 +364,7 @@
 
   window.gtUi = {
     el: el, overlay: overlay, dialog: dialog, menu: menu, picker: picker,
-    post: post, note: note, run: run,
+    post: post, note: note, run: run, explain: explain,
   };
 })();
 

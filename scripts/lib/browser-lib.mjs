@@ -411,7 +411,10 @@ export async function serve(bin, dir, cfg = mkdtempSync(join(tmpdir(), 'gt-cfg-'
   const state = mkdtempSync(join(tmpdir(), 'gt-state-'));
   const env = { ...process.env, XDG_STATE_HOME: state };
   const args = ['serve', '--addr', `127.0.0.1:${port}`, '--config', cfg, ...dirs];
-  const child = spawn(bin, args, { stdio: 'ignore', env });
+  const child = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe'], env });
+  // The terminal of the server: where it prints a sign-in code. Drained so it never blocks.
+  let terminal = '';
+  child.stderr.on('data', (d) => { terminal += d; });
   servers.add(child);
   const exited = new Promise((done) => {
     child.on('exit', () => { servers.delete(child); done(); });
@@ -443,7 +446,7 @@ export async function serve(bin, dir, cfg = mkdtempSync(join(tmpdir(), 'gt-cfg-'
   // Resolves once the process is gone: it writes its cache under the served folder until then,
   // so a folder removed before that fails with ENOTEMPTY.
   const stop = () => { child.kill(); return exited; };
-  return { origin, base: m ? origin + m[1] : origin, stop, owner, cli, state };
+  return { origin, base: m ? origin + m[1] : origin, stop, owner, cli, state, terminal: () => terminal };
 }
 
 /**

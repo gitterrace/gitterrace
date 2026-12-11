@@ -21,6 +21,10 @@
   var saved = text ? text.value : "";
   var timer = 0;
 
+  var NOT_OWNER = "Not saved: this tab is not the owner of the server (it was restarted, or "
+    + "opened without a launch link). Use \"Sign in to this repo\" at the top of the page, or "
+    + "run `git terrace launch`.";
+
   function call(method, url, body) {
     return fetch(url, {
       method: method,
@@ -275,11 +279,20 @@
         return;
       }
       if (r.json) show(r.json);
-      else note.textContent = r.text.trim() || "Not saved.";
+      else {
+        // A refusal goes where the other errors do: the alert line, not the muted note.
+        if (r.status === 403 && window.gtOwner) window.gtOwner.show();
+        var why = r.status === 403 ? NOT_OWNER : r.text.trim() || "Not saved.";
+        note.textContent = "";
+        summary.textContent = why;
+        summary.focus();
+      }
       save.disabled = false;
     }, function () {
       saving = false;
-      note.textContent = "Not saved: no response.";
+      note.textContent = "";
+      summary.textContent = "Not saved: no response from the server.";
+      summary.focus();
       save.disabled = false;
     });
   });

@@ -37,7 +37,11 @@
     }
     return fetch(url, o).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
-        if (!r.ok) throw new Error(j.first_line || String(r.status));
+        if (!r.ok) {
+          var e = new Error(j.first_line || String(r.status));
+          e.status = r.status;
+          throw e;
+        }
         return j;
       });
     });
@@ -131,7 +135,7 @@
         refresh();
       }, function (err) {
         go.disabled = false;
-        msg.textContent = "Not added: " + err.message;
+        msg.textContent = window.gtUi.explain(err.status, "Not added: " + err.message);
       });
     });
     s.box.addEventListener("keydown", function (e) {
@@ -165,8 +169,9 @@
     top.appendChild(chip);
     var rm = button("Remove", "ghost sm", function () {
       rm.disabled = true;
-      json("DELETE", B + "/_findings", { ids: [f.id] }).then(again, function () {
+      json("DELETE", B + "/_findings", { ids: [f.id] }).then(again, function (err) {
         rm.disabled = false;
+        window.gtToast(window.gtUi.explain(err.status, "Not removed."));
       });
     });
     rm.setAttribute("aria-label", "Remove " + where(f));

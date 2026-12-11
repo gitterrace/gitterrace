@@ -158,3 +158,89 @@ async fn challenge_answers_open_no_write_and_the_launch_flow_still_does() {
     let again = request(addr, "GET", &link, &[], "").await;
     assert_eq!(again.status, 403, "a ticket works once");
 }
+
+/// The recovery for a browser opened without a launch link: it asks, the code appears only in
+/// the terminal of the server, and typing it in the same-origin page gives the cookie. Nothing
+/// a foreign page, a wrong guess or a replay does gives one.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_browser_without_the_cookie_signs_in_with_the_code_from_the_terminal() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    let root = tmp.path().canonicalize().expect("canon");
+    let repo = gitterrace_testkit::Fixture::init(&root.join("r"))
+        .write("a.txt", "a\n")
+        .commit("feat: one")
+        .path()
+        .to_owned();
+    let state = root.join("state");
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    let serving = crate::serve_on(
+        listener,
+        vec![repo],
+        None,
+        config_with_everything(),
+        None,
+        Some(state.clone()),
+        &[],
+    );
+    tokio::spawn(async move { drop(serving.await) });
+    let port = addr.port();
+    gitterrace_testkit::wait::until("the owner secret is published", || async {
+        crate::add_token(&state, port).is_ok()
+    })
+    .await;
+    let secret = crate::add_token(&state, port).expect("secret");
+    let origin = format!("http://{addr}");
+    let same = [("Sec-Fetch-Site", "same-origin"), ("Origin", origin.as_str())];
+    let json = [("Content-Type", "application/json")];
+    let both = |extra: &[(&'static str, &'static str)]| [&same[..], &json[..], extra].concat();
+
+    let status = request(addr, "GET", "/_owner", &[], "").await;
+    assert_eq!(status.status, 200, "{}", status.head);
+    assert!(status.body.contains("\"owner\":false"), "{}", status.body);
+    assert!(status.head.to_lowercase().contains("no-store"), "{}", status.head);
+
+    // A page of another site, or a client that is no browser page, gets no code sent.
+    for h in [
+        vec![("Sec-Fetch-Site", "cross-site"), ("Origin", "http://evil.example")],
+        vec![("Origin", origin.as_str())],
+        vec![("Sec-Fetch-Site", "same-origin"), ("Origin", "http://evil.example")],
+    ] {
+        let got = request(addr, "POST", "/_owner/pair", &h, "").await;
+        assert_eq!(got.status, 403, "{}", got.head);
+    }
+    assert_eq!(crate::owner::announced(&secret), None, "a refused ask printed a code");
+
+    let ask = request(addr, "POST", "/_owner/pair", &both(&[]), "").await;
+    assert_eq!(ask.status, 202, "{}", ask.head);
+    let code = crate::owner::announced(&secret).expect("the terminal got a code");
+    assert!(!ask.head.contains(&code) && !ask.body.contains(&code), "the reply holds the code");
+    let again = request(addr, "POST", "/_owner/pair", &both(&[]), "").await;
+    assert_eq!(again.status, 429, "asking again at once: {}", again.head);
+
+    let body = format!(r#"{{"code":"{code}"}}"#);
+    let foreign = [("Sec-Fetch-Site", "cross-site"), ("Origin", "http://evil.example")];
+    let foreign = [&foreign[..], &json[..]].concat();
+    let got = request(addr, "POST", "/_owner/pair/redeem", &foreign, &body).await;
+    assert_eq!(got.status, 403, "a foreign page with the right code: {}", got.head);
+    assert!(!got.head.to_lowercase().contains("set-cookie"), "{}", got.head);
+    let sent = both(&[]);
+    let wrong = request(addr, "POST", "/_owner/pair/redeem", &sent, r#"{"code":"AAAAAAAA"}"#).await;
+    assert_eq!(wrong.status, 403, "{}", wrong.head);
+    assert!(!wrong.head.to_lowercase().contains("set-cookie"), "{}", wrong.head);
+
+    let ok = request(addr, "POST", "/_owner/pair/redeem", &both(&[]), &body).await;
+    assert_eq!(ok.status, 204, "{}", ok.head);
+    let cookie =
+        ok.head.lines().find_map(|l| l.strip_prefix("set-cookie: ")).expect("the owner cookie");
+    assert!(cookie.contains("HttpOnly") && cookie.contains("SameSite=Strict"), "{cookie}");
+    let pair = cookie.split(';').next().expect("pair").to_owned();
+    let h = forged(addr, &pair);
+    let h: Vec<_> = h.iter().map(|(k, v)| (*k, v.as_str())).collect();
+    let now = request(addr, "GET", "/_owner", &h, "").await;
+    assert!(now.body.contains("\"owner\":true"), "{}", now.body);
+    let write = request(addr, "POST", "/r/r/_checkpoint", &h, r#"{"scope":"all"}"#).await;
+    assert_eq!(write.status, 200, "the signed-in write: {}", write.body);
+    let replay = request(addr, "POST", "/_owner/pair/redeem", &both(&[]), &body).await;
+    assert_eq!(replay.status, 403, "a code works once: {}", replay.head);
+}
