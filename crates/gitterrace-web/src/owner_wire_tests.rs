@@ -225,6 +225,12 @@ async fn a_browser_without_the_cookie_signs_in_with_the_code_from_the_terminal()
     assert_eq!(got.status, 403, "a foreign page with the right code: {}", got.head);
     assert!(!got.head.to_lowercase().contains("set-cookie"), "{}", got.head);
     let sent = both(&[]);
+    // A body far longer than any spelling of a code is refused unread and spends no try.
+    let long = format!(r#"{{"code":"{}"}}"#, "A".repeat(4096));
+    for _ in 0..8 {
+        let got = request(addr, "POST", "/_owner/pair/redeem", &sent, &long).await;
+        assert_eq!(got.status, 400, "{}", got.head);
+    }
     let wrong =
         request(addr, "POST", "/_owner/pair/redeem", &sent, r#"{"code":"AAAAAAAAAAAA"}"#).await;
     assert_eq!(wrong.status, 403, "{}", wrong.head);

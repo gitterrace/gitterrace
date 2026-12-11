@@ -9,5 +9,5 @@ if [ ! -d node_modules/playwright-core ]; then
   echo "release-gate: SKIPPED browser-check: run 'make browser-deps' to run it here." >&2
   exit 0
 fi
-cargo build --release --locked -p gitterrace
+cargo build --release --locked -p gitterrace --features test-signin-stderr
 make browser-check BIN=target/release/git-terrace

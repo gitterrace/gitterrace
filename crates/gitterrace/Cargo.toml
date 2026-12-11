@@ -58,6 +58,8 @@ path = "src/main.rs"
 # The work counters behind `make work-check`: the export's link scan and the objects pages
 # read. Never on in a shipped build (`make work-guard`).
 count-work = ["gitterrace-types/count-work", "gitterrace-git/count-work"]
+# The browser harness reads sign-in codes from a piped stderr. Never on in a shipped build.
+test-signin-stderr = ["gitterrace-web/test-signin-stderr"]
 
 [dev-dependencies]
 gitterrace-testkit.workspace = true

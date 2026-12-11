@@ -11,6 +11,11 @@ description = "axum server, askama templates, static assets and the request guar
 [lints]
 workspace = true
 
+[features]
+# TEST_SIGNIN_ANY_STDERR for the browser harness, which reads the server through a pipe.
+# Never on in a shipped build (`make work-guard`).
+test-signin-stderr = []
+
 [dependencies]
 gitterrace-types.workspace = true
 gitterrace-git.workspace = true

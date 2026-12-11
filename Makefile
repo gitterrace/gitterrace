@@ -263,8 +263,8 @@ work-baseline:
 ## work-guard: Fails when a build of the workspace would turn count-work on
 work-guard:
 	@if cargo tree --workspace --locked -e normal,build,features --prefix none \
-		| grep -q 'count-work'; then \
-		echo "count-work is on in a normal build of the workspace: a shipped binary would count"; \
+		| grep -qE 'count-work|test-signin-stderr'; then \
+		echo "a test feature is on in a normal build: a shipped binary would count work or print sign-in codes"; \
 		exit 1; \
 	fi
 

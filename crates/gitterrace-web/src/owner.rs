@@ -46,6 +46,8 @@ const CODE_TTL: Duration = Duration::from_secs(300);
 const PAIR_TRIES: u8 = 5;
 /// The least time between two codes, so a local client cannot flood the owner's terminal.
 const ASK_GAP: Duration = Duration::from_secs(20);
+/// The longest typed code the redeem route reads: the code, its group dashes and spaces.
+const MAX_TYPED: usize = 4 * pair_code::LEN;
 
 /// Equality that takes the same time wherever the first difference is.
 fn ct_eq(a: &[u8], b: &[u8]) -> bool {
@@ -104,14 +106,17 @@ pub(crate) enum Terminal {
 }
 
 impl Terminal {
-    /// The terminal of this process. `TEST_SIGNIN_ANY_STDERR` set counts any stderr as a
-    /// terminal, for the browser harness, which reads the server through a pipe: whoever sets
-    /// it already owns that stderr, so it opens nothing to anyone else. The unit tests always
+    /// The terminal of this process. In a debug build, or a release build with the
+    /// `test-signin-stderr` feature (never a shipped one, `make work-guard`),
+    /// `TEST_SIGNIN_ANY_STDERR` counts any stderr as a terminal, for the browser harness, which
+    /// reads the server through a pipe. A shipped binary ignores it, so a stray variable in a
+    /// service's environment cannot send codes to its log. The unit tests always
     /// get `Attended`, so the wire tests see codes whatever runs them.
     pub(crate) fn of_stderr() -> Self {
         if cfg!(test)
             || std::io::stderr().is_terminal()
-            || std::env::var_os("TEST_SIGNIN_ANY_STDERR").is_some()
+            || ((cfg!(debug_assertions) || cfg!(feature = "test-signin-stderr"))
+                && std::env::var_os("TEST_SIGNIN_ANY_STDERR").is_some())
         {
             Self::Attended
         } else {
@@ -199,7 +204,7 @@ impl Owner {
         if let Some(at) = g.asked {
             let since = now.saturating_duration_since(at);
             if since < ASK_GAP {
-                return Asked::Wait((ASK_GAP - since).as_secs() + 1);
+                return Asked::Wait(ASK_GAP.saturating_sub(since).as_secs() + 1);
             }
         }
         let Some(code) = pair_code::draw() else { return Asked::Failed };
@@ -263,13 +268,14 @@ impl Owner {
     /// Spends `offered` against the pairing code: true once, for the live code. Every wrong
     /// guess counts, and the code dies with the last allowed one.
     pub(crate) fn pair(&self, offered: &str, now: Instant) -> bool {
+        // Normalised before the lock, so a long or odd entry never holds it.
+        let typed = pair_code::typed(offered);
         let mut g = self.pairing.lock().unwrap_or_else(PoisonError::into_inner);
         let Some((code, at, tries)) = g.code.as_mut() else { return false };
         if now.saturating_duration_since(*at) >= CODE_TTL {
             g.code = None;
             return false;
         }
-        let typed = pair_code::typed(offered);
         if ct_eq(code.as_bytes(), typed.as_bytes()) {
             g.code = None;
             return true;
@@ -396,6 +402,13 @@ async fn pair(
 ) -> Response {
     if let Some(why) = crate::guard::same_origin_only(&headers) {
         return (StatusCode::FORBIDDEN, why).into_response();
+    }
+    // A code is LEN symbols with a few separators. A longer body is no guess at it: refused
+    // before any work, and it spends no try.
+    if body.code.len() > MAX_TYPED {
+        return crate::guard::no_store(
+            (StatusCode::BAD_REQUEST, "bad request: code too long\n").into_response(),
+        );
     }
     if !owner.pair(&body.code, Instant::now()) {
         let why = "forbidden: wrong, used or expired code, ask for a new one\n";

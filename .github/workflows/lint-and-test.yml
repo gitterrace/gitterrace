@@ -183,7 +183,7 @@ jobs:
       - uses: ./.github/actions/rust-toolchain
         with:
           cache: cargo-browser
-      - run: cargo build --release --locked -p gitterrace
+      - run: cargo build --release --locked -p gitterrace --features test-signin-stderr
       # The site cases serve target/site, which only this step writes (browser-check.mjs NEEDS).
       - run: cargo xtask site
       # The runner image ships node.

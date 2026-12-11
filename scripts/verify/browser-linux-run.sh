@@ -81,7 +81,7 @@ if ! docker run --rm --init --ipc=host --cpus "$cpus" --memory 8g \
   -v "$tmp/r:/src" -v gitterrace-cargo-home:/cargo -v gitterrace-target:/src/target -w /src \
   -e CARGO_HOME=/cargo -e "CHECKS=$checks" \
   "gitterrace-browser:$tag" bash -euo pipefail -c '
-    cargo build --release --locked -p gitterrace
+    cargo build --release --locked -p gitterrace --features test-signin-stderr
     cargo xtask site
     make browser-deps
     if [ -n "$CHECKS" ]; then
