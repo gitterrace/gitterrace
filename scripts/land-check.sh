@@ -8,7 +8,7 @@
 # cargo features, so one clippy pass covers both feature shapes.
 #
 #   scripts/land-check.sh [--base REV] [--full] [--explain] [--paths P...] [--messages BASE]
-#                         [--self-test] [--tests-only]
+#                         [--self-test] [--tests-only] [--landing]
 #
 #   --base REV    compare against REV (default main, else HEAD~1) plus uncommitted changes
 #   --full        run `make check` instead, the whole gate
@@ -18,6 +18,10 @@
 #   --tests-only  run only the tests (and the oracle when it triggers) of the touched crates.
 #                 Without --base the base is the landing base, see landing_base. The landing
 #                 gate runs this, since land.sh gives gate commands no {base}.
+#
+#   --landing     the default run, every step, on the landing base (see landing_base) and
+#                 without the hooksPath check: the landing clone sets it for the message step
+#                 later. The landing gate runs this, so a landing leaves the land-pass record.
 #
 # A full pass of the default run on a clean tree writes .git/land-pass/<sha>, which push-check
 # requires before a range touching crates/ leaves this machine.
@@ -367,6 +371,12 @@ self_test() {
     exit 1
   fi
   land_pass_self_test
+  # The landing gate must run the full check: --tests-only writes no record, and a push needs one.
+  if ! grep -q 'land-check.sh --landing"' schwarzwald/config/land.toml ||
+    grep -q 'land-check.sh --tests-only' schwarzwald/config/land.toml; then
+    echo "self-test: the landing gate does not run the full land-check (--landing)" >&2
+    exit 1
+  fi
   # The landing base: a single landing's base is HEAD^, a plan landing's is FETCH_HEAD.
   empty_commit "$d" "feat(x): base"
   empty_commit "$d" "feat(x): one"
@@ -446,6 +456,7 @@ self_test() {
 
 base=
 tests_only=0
+landing=0
 full=0
 explain=0
 given=()
@@ -478,6 +489,10 @@ while (($#)); do
     tests_only=1
     shift
     ;;
+  --landing)
+    landing=1
+    shift
+    ;;
   --messages)
     hooks_wired . scripts/hooks && check_subjects "$2" && message_lints "$2"
     exit
@@ -489,11 +504,14 @@ while (($#)); do
   esac
 done
 
-((tests_only)) || hooks_wired . scripts/hooks || exit 1
+((tests_only || landing)) || hooks_wired . scripts/hooks || exit 1
 if ((full)); then
   exec make check
 fi
 
+if [[ -z $base ]] && ((landing)); then
+  base=$(landing_base)
+fi
 if [[ -z $base ]] && ((tests_only)); then
   base=$(landing_base)
   if [[ -z $base ]]; then

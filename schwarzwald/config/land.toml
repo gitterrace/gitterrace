@@ -38,11 +38,10 @@ gate = [
   # own unit tests pass (xtask check runs the binary, not its tests).
   "cargo xtask check",
   "cargo test -q -p xtask",
-  # The tests of the crates the change touches and their dependents, plus the oracle when it
-  # triggers, then the tree conventions (classified limits, one escaping, no shelled git), run
-  # once: in the testkit suite when it is selected, on their own otherwise. land.sh passes no base to a gate command, so land-check finds the landing base
-  # itself (its landing_base) and takes the crate selection from select_crates.
-  "bash scripts/land-check.sh --tests-only",
+  # The full land-check on the landing base, which land.sh does not pass as {base}: land-check
+  # finds it itself (landing_base). A pass writes the land-pass record push-check requires, so
+  # a push needs no second run. It repeats fmt, clippy and doc below: the price of one record.
+  "bash scripts/land-check.sh --landing",
   # The crates with features, built without them: the shipped build's lints (one crate pair,
   # seconds once warm), which the feature-unified workspace clippy of CI never sees.
   "make clippy-features",
