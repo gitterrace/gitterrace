@@ -49,7 +49,9 @@
     Array.prototype.forEach.call(bs, function (b) { lazyObs.observe(b); });
   }
   // WebKit has no scroll anchoring: files above an #fN target load and grow after the jump and
-  // push the target away. While the reader has not scrolled or keyed, each load puts it back.
+  // push the target away. Firefox anchors, but a skipped chunk above that is drawn shorter than
+  // its reserve leaves the pin off the other way. While the reader has not scrolled or keyed,
+  // each load and each change of the page height puts the target back.
   var anchored = null;
   function keepAnchor() {
     var s = anchored && document.getElementById(anchored);
@@ -59,6 +61,7 @@
   ["wheel", "touchstart", "mousedown", "keydown"].forEach(function (t) {
     addEventListener(t, function () { anchored = null; }, { capture: true, passive: true });
   });
+  if (window.ResizeObserver) new ResizeObserver(keepAnchor).observe(document.documentElement);
   // The browser jumps to #fN itself. This opens a folded target and keeps it in place.
   function openHashed(jump) {
     var m = /^#(f\d+|p\/.+)$/.exec(location.hash), id = m && m[1], s;

@@ -50,15 +50,15 @@ preview:
 
 ##@ Check gates
 .PHONY: check check-static check-built built-gates built-test fmt clippy clippy-features \
-	clippy-cross lint lint-tools harness-links test doc theme actions send-vectors names lines \
-	docs-check gc-guard bench-guard deny
+	clippy-cross lint lint-tools harness-links test doc theme actions send-vectors diffs-anchor names \
+	lines docs-check gc-guard bench-guard deny
 
 ## check: Every gate, in the order CI runs them
-check: gc-guard theme actions send-vectors names lines bench-guard docs-check site-frame \
-	fmt clippy clippy-features clippy-cross lint deny test doc
+check: gc-guard theme actions send-vectors diffs-anchor names lines bench-guard \
+	docs-check site-frame fmt clippy clippy-features clippy-cross lint deny test doc
 
 ## check-static: The check steps that build nothing, in the same order, fast and cargo-build free
-check-static: gc-guard actions send-vectors names lines fmt lint
+check-static: gc-guard actions send-vectors diffs-anchor names lines fmt lint
 
 ## check-built: The check steps check-static leaves out, in order, for a runner that skips them
 check-built: built-gates built-test doc
@@ -154,6 +154,10 @@ actions:
 # send-vectors: Check send.js against the shared send vectors
 send-vectors:
 	node scripts/verify/send-vectors-check.mjs
+
+# diffs-anchor: Check diffs.js keeps an #fN target pinned through shrink and growth
+diffs-anchor:
+	node scripts/verify/diffs-anchor-check.mjs
 
 # names: File, env and project names follow the conventions
 names:
