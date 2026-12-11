@@ -20,6 +20,7 @@
 //! metadata and `Origin`, and the global guard demands a known `Host`, so another site and a
 //! rebound name get nothing.
 
+use std::io::IsTerminal as _;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -111,6 +112,16 @@ pub(crate) fn announced(secret: &str) -> Option<String> {
     g.iter().rev().find(|(s, ..)| s == secret).map(|(_, c, _)| c.clone())
 }
 
+/// The servers that pointed their log to launch instead of printing a code, for the tests.
+#[cfg(test)]
+static POINTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// How often the server holding `secret` pointed its log to launch.
+#[cfg(test)]
+fn pointed(secret: &str) -> usize {
+    POINTED.lock().unwrap_or_else(PoisonError::into_inner).iter().filter(|s| *s == secret).count()
+}
+
 /// Whether the last code announced for `secret` was written with the pairing lock free.
 #[cfg(test)]
 fn announced_unlocked(secret: &str) -> Option<bool> {
@@ -126,10 +137,40 @@ pub(crate) enum Asked {
     Failed,
     /// Too soon after the last code: seconds to wait.
     Wait(u64),
+    /// The server has no terminal to print a code to: the way in is `git terrace launch`.
+    NoTerminal,
+}
+
+/// Who reads the stderr of the server, and so whether a sign-in code may go there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Terminal {
+    /// A terminal: the person who started the server reads it, now, and nobody later.
+    Attended,
+    /// Anything else: journald (readable by the `adm` and `systemd-journal` groups), the
+    /// launchd log file, a pipe or a redirect. It is kept, and maybe read by others.
+    Detached,
+}
+
+impl Terminal {
+    /// The terminal of this process. `TEST_SIGNIN_ANY_STDERR` set counts any stderr as a
+    /// terminal, for the browser harness, which reads the server through a pipe: whoever sets
+    /// it already owns that stderr, so it opens nothing to anyone else. The unit tests always
+    /// get `Attended`, so the wire tests see codes whatever runs them.
+    pub(crate) fn of_stderr() -> Self {
+        if cfg!(test)
+            || std::io::stderr().is_terminal()
+            || std::env::var_os("TEST_SIGNIN_ANY_STDERR").is_some()
+        {
+            Self::Attended
+        } else {
+            Self::Detached
+        }
+    }
 }
 
 pub(crate) struct Owner {
     token: Arc<Token>,
+    terminal: Terminal,
     tickets: Mutex<Vec<(Token, Instant)>>,
     pairing: Mutex<Pairing>,
 }
@@ -154,9 +195,10 @@ pub(crate) fn test_cookie() -> String {
 }
 
 impl Owner {
-    pub(crate) const fn new(token: Arc<Token>) -> Self {
+    pub(crate) const fn new(token: Arc<Token>, terminal: Terminal) -> Self {
         Self {
             token,
+            terminal,
             tickets: Mutex::new(Vec::new()),
             pairing: Mutex::new(Pairing { code: None, asked: None }),
         }
@@ -186,8 +228,22 @@ impl Owner {
 
     /// A person asked to sign in: mints a pairing code, replacing any earlier one, and tells
     /// the terminal of the server. The code goes nowhere else.
+    ///
+    /// A server whose stderr is no terminal mints nothing: it answers `NoTerminal` and logs,
+    /// at most once per `ASK_GAP`, that the way in is `git terrace launch`.
     pub(crate) fn ask(&self, now: Instant) -> Asked {
         let mut g = self.pairing.lock().unwrap_or_else(PoisonError::into_inner);
+        if self.terminal == Terminal::Detached {
+            let quiet = g.asked.is_some_and(|at| now.saturating_duration_since(at) < ASK_GAP);
+            if !quiet {
+                g.asked = Some(now);
+            }
+            drop(g);
+            if !quiet {
+                self.point_to_launch();
+            }
+            return Asked::NoTerminal;
+        }
         if let Some(at) = g.asked {
             let since = now.saturating_duration_since(at);
             if since < ASK_GAP {
@@ -229,6 +285,25 @@ impl Owner {
                  page that asked, nowhere else.\n",
                 grouped(code)
             );
+            std::io::stderr().write_all(line.as_bytes()).ok();
+        }
+    }
+
+    /// Tells the log of a server without a terminal that a browser asked, and the way in that
+    /// needs no code. Never a code: whoever reads this log may not be the owner.
+    #[cfg_attr(
+        not(test),
+        expect(clippy::unused_self, reason = "the test build records which server logged")
+    )]
+    fn point_to_launch(&self) {
+        #[cfg(test)]
+        POINTED.lock().unwrap_or_else(PoisonError::into_inner).push(self.token.as_str().to_owned());
+        #[cfg(not(test))]
+        {
+            use std::io::Write as _;
+            let line = "gitterrace: a browser asked for a sign-in code. This server runs without \
+                        a terminal (as a service), so it prints none. Run `git terrace launch` \
+                        to open a tab that can save.\n";
             std::io::stderr().write_all(line.as_bytes()).ok();
         }
     }
@@ -348,6 +423,9 @@ async fn ask(State(owner): State<Arc<Owner>>, headers: HeaderMap) -> Response {
             }
             r
         }
+        Asked::NoTerminal => {
+            (StatusCode::CONFLICT, "no terminal: run `git terrace launch`\n").into_response()
+        }
         Asked::Failed => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     };
     crate::guard::no_store(res)
@@ -403,7 +481,7 @@ mod tests {
     use std::sync::Arc;
 
     fn owner() -> Owner {
-        Owner::new(Arc::new(Token::generate().expect("rng")))
+        Owner::new(Arc::new(Token::generate().expect("rng")), super::Terminal::Attended)
     }
 
     #[test]
@@ -513,6 +591,22 @@ mod tests {
     fn the_code_is_written_with_the_pairing_lock_released() {
         let (o, _, _) = owner_with_code();
         assert_eq!(super::announced_unlocked(o.token.as_str()), Some(true));
+    }
+
+    #[test]
+    fn a_server_without_a_terminal_prints_no_code_and_points_to_launch() {
+        let o = Owner::new(Arc::new(Token::generate().expect("rng")), super::Terminal::Detached);
+        let secret = o.token.as_str();
+        let now = Instant::now();
+        assert_eq!(o.ask(now), Asked::NoTerminal);
+        assert_eq!(super::announced(secret), None, "a code reached a log");
+        assert_eq!(super::pointed(secret), 1);
+        assert_eq!(o.ask(now + Duration::from_secs(1)), Asked::NoTerminal);
+        assert_eq!(super::pointed(secret), 1, "the log line is rate bound like a code");
+        assert_eq!(o.ask(now + super::ASK_GAP), Asked::NoTerminal);
+        assert_eq!(super::pointed(secret), 2);
+        assert!(!o.pair("AAAAAAAAAAAA", now), "no code is live to guess");
+        assert_eq!(super::announced(secret), None);
     }
 
     #[test]

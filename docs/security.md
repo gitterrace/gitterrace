@@ -164,12 +164,15 @@ nothing about who is asking, and a secret in a page is a secret given away.
   so no foreign page can ask or redeem. A
   local user can still make the server print a code (a line on your terminal)
   or burn the live one with wrong guesses, which costs you a second request and
-  never gives them the cookie. The trade-off: the code reaches the person who
-  can read the server's output, so a server run as a service signs in only
-  where its log is readable by you alone. `git terrace launch` stays the way in
-  that needs no terminal output
+  never gives them the cookie. The code is printed only when the server's
+  stderr is a terminal. Under a service it goes to journald, which the `adm`
+  and `systemd-journal` groups can read, or to a log file kept for good, so
+  there the server prints no code, the page answers 409 and both point to
+  `git terrace launch`. The trade-off: a server started with its output
+  redirected to a file you alone read cannot sign a tab in, launch can
   (`the_sign_in_routes_give_a_forging_client_no_cookie`,
-  `a_browser_without_the_cookie_signs_in_with_the_code_from_the_terminal`).
+  `a_browser_without_the_cookie_signs_in_with_the_code_from_the_terminal`,
+  `a_server_without_a_terminal_prints_no_code_and_points_to_launch`).
 - Cache files that are appended to (findings, checkpoints, the lock) are opened
   `O_NOFOLLOW` and refused when the opened inode has other hard links (on
   Windows the opened handle's link count, `GetFileInformationByHandle`), so

@@ -313,7 +313,8 @@ fn build_server(
         Some(t) => t,
         None => gitterrace_actions::Token::generate().map_err(io::Error::other)?,
     });
-    let owner = Arc::new(owner::Owner::new(Arc::clone(&secret)));
+    // A sign-in code goes only to a terminal: a service's log may be read by others.
+    let owner = Arc::new(owner::Owner::new(Arc::clone(&secret), owner::Terminal::of_stderr()));
     env.set_owner(&owner);
     #[cfg(test)]
     owner.remember_for_tests();

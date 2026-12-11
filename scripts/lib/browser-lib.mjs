@@ -409,7 +409,9 @@ export async function serve(bin, dir, cfg = mkdtempSync(join(tmpdir(), 'gt-cfg-'
   const port = await freePort();
   // Its own state folder: the owner secret the launch link needs is written there.
   const state = mkdtempSync(join(tmpdir(), 'gt-state-'));
-  const env = { ...process.env, XDG_STATE_HOME: state };
+  // Its stderr is a pipe, not a terminal: the server prints a sign-in code there only when told
+  // a pipe counts as its terminal.
+  const env = { ...process.env, XDG_STATE_HOME: state, TEST_SIGNIN_ANY_STDERR: '1' };
   const args = ['serve', '--addr', `127.0.0.1:${port}`, '--config', cfg, ...dirs];
   const child = spawn(bin, args, { stdio: ['ignore', 'ignore', 'pipe'], env });
   // The terminal of the server: where it prints a sign-in code. Drained so it never blocks.

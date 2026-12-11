@@ -376,9 +376,9 @@ and a bar at the top says so.
 3. Type it into the bar and press Enter.
 
 The code works once and for five minutes, and it never appears on a page. If
-the server runs as a service, read it from the service log, or run
-`git terrace launch` instead. [Security](security.md#multi-user-host) has the
-reasons.
+the server runs as a service, its output goes to a log others may read, so it
+prints no code and the bar tells you to run `git terrace launch` instead.
+[Security](security.md#multi-user-host) has the reasons.
 
 ## Keys
 

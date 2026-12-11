@@ -49,6 +49,11 @@
           + (r.headers.get("Retry-After") || "a few") + " seconds.", [button("Enter the code", code)]);
         return;
       }
+      if (r.status === 409) {
+        paint("This server runs without a terminal (as a service), so it prints no sign-in code. "
+          + "Run `git terrace launch` to open a tab that can save.", []);
+        return;
+      }
       paint("Sign-in is not available here (HTTP " + r.status + "). Run `git terrace launch`.", []);
     }, function () { paint("The server cannot be reached.", [button("Try again", ask)]); });
   }
