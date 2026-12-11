@@ -81,5 +81,12 @@
   watchLazy();
   openHashed(true);
   window.addEventListener("hashchange", function () { openHashed(true); });
-  document.addEventListener("gt:live-refreshed", function () { watchLazy(); openHashed(false); });
+  // After a live refresh live.js holds the file the reader is on. The #fN target of the first
+  // load is let go: the fresh toolbar reports its height and the page changes size, and either
+  // would pull the page back to the target from wherever the reader had moved.
+  document.addEventListener("gt:live-refreshed", function () {
+    anchored = null;
+    watchLazy();
+    openHashed(false);
+  });
 })();

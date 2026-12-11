@@ -89,5 +89,20 @@ else {
   if (dt.log.order.join() !== want) fail(`a new --dt-h gave [${dt.log.order}], want [${want}]`);
 }
 
+// A live refresh hands the reader's place to live.js, which holds the file in view. An #fN
+// target still held from the first load must not pull the page back after it: the new toolbar
+// reports its height (gt:dt-h) and the fresh main changes the page size, and neither may jump.
+const live = page('#f3');
+live.jumps = 0;
+for (const f of live.on['gt:live-refreshed'] || []) f();
+for (const f of live.on['gt:dt-h'] || []) f();
+if (live.resize) live.resize();
+if (live.jumps) fail(`a live refresh left #f3 held: ${live.jumps} jumps after it, want 0`);
+const hashed = page('#f3');
+hashed.jumps = 0;
+for (const f of hashed.on.hashchange || []) f();
+hashed.resize();
+if (hashed.jumps !== 1) fail(`a new hash did not hold its target: ${hashed.jumps} jumps, want 1`);
+
 if (bad) process.exit(1);
 console.log('ok   diffs.js holds an #fN target through shrink, growth and a new --dt-h');
