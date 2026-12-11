@@ -39,7 +39,7 @@ const CSS: &str = "text/css; charset=utf-8";
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 
 /// Every embedded script and stylesheet: (name under `/static/`, type, body).
-const TABLE: [(&str, &str, &str); 41] = [
+const TABLE: [(&str, &str, &str); 40] = [
     ("loc.js", JS, include_str!("../../static/loc.js")),
     ("tokens.css", CSS, include_str!("../../static/tokens.css")),
     ("app.css", CSS, include_str!("../../static/app.css")),
@@ -71,7 +71,6 @@ const TABLE: [(&str, &str, &str); 41] = [
     ("diffs-find.js", JS, include_str!("../../static/diffs-find.js")),
     ("diffs-rail.js", JS, include_str!("../../static/diffs-rail.js")),
     ("keys.json", JSON, include_str!("../../static/keys.json")),
-    ("owner.js", JS, include_str!("../../static/owner.js")),
     ("nav.js", JS, include_str!("../../static/nav.js")),
     ("pickers.js", JS, include_str!("../../static/pickers.js")),
     ("actions.js", JS, include_str!("../../static/actions.js")),

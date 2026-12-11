@@ -342,6 +342,10 @@ const NOT_PAGES: &[&str] = &[
     "/_viewed",
     "/_viewed/all",
     "/_findings",
+    // The sign-in routes of the read-only notice: JSON status, a code request and a redeem.
+    "/_owner",
+    "/_owner/pair",
+    "/_owner/pair/redeem",
 ];
 
 /// Class: every route the sitemap lists is either a page the anatomy check walks or named as

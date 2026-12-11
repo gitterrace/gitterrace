@@ -263,13 +263,16 @@ const BROWSE: [&str; 61] = [
 
 /// Routes with no golden cell, each with the reason. A route listed here that does not exist
 /// fails, so the list can only follow the router.
-const EXEMPT: [(&str, &str); 23] = [
+const EXEMPT: [(&str, &str); 26] = [
     ("/api/insight/{rev}", "the file card fragment, empty until the index is built"),
     ("/api/insight/{rev}/{*path}", "same fragment, for one path"),
     ("/api/last/{rev}", "a fragment the tree page fetches, filled by the file walk"),
     ("/api/last/{rev}/{*path}", "same fragment, below the root"),
     ("/api/progress", "indexing state, changes with timing"),
     ("/events", "an event stream, never a page"),
+    ("/_owner", "the sign-in status as JSON, no page"),
+    ("/_owner/pair", "a code request, a POST with no page"),
+    ("/_owner/pair/redeem", "a code redemption, a POST with no page"),
     ("/go/{*rest}", "a redirect to a served repository by id"),
     ("/_send/targets", "targets from the user's actions file"),
     ("/r/{name}/_send/targets", "same, under the repository prefix"),

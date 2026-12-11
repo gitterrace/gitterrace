@@ -1,4 +1,3 @@
-# fix(web): draw the overview sparkline's latest dot round
 00094e4f1e212d122b4d551072e1d748 cc0f0f089493665d062567569ecb627e [as-is] /?period=1m&bots=0&q=author%3Abob%40y.io
 00094e4f1e212d122b4d551072e1d748 cc0f0f089493665d062567569ecb627e [as-is] /?period=1m&bots=0&q=path%3Asrc
 00094e4f1e212d122b4d551072e1d748 cc0f0f089493665d062567569ecb627e [as-is] /?period=1m&bots=0&q=scope%3Acore

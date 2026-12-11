@@ -467,9 +467,9 @@ fn every_script_that_writes_explains_a_refusal() {
     let mut bad = Vec::new();
     for e in std::fs::read_dir(&dir).expect("static dir").flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
-        // The sign-in script is how a refused write gets fixed: it needs no owner proof and
+        // The sign-in code in app.js is how a refused write gets fixed: it needs no owner proof and
         // speaks every failure of its own two routes.
-        if e.path().extension().is_none_or(|x| x != "js") || name == "owner.js" {
+        if e.path().extension().is_none_or(|x| x != "js") {
             continue;
         }
         let src = std::fs::read_to_string(e.path()).expect("read js");
