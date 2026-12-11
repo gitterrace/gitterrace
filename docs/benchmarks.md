@@ -163,7 +163,20 @@ work: `make work-check` runs the export and the objects pages on fixture
 repositories at three sizes and compares what they read and scan (objects,
 link-scan steps, pages) with a stored baseline and with how that work grows
 with pages and page size. The count is the same on every machine and every
-run, so a regression fails the gate for the change that made it.
+run, so a regression fails the gate for the change that made it. These are
+the numbers of the release, read from the stored baseline:
+
+<!-- BEGIN GENERATED: work -->
+| Case | Objects read | Pages rendered | Bytes scanned | Link-scan steps |
+| --- | --- | --- | --- | --- |
+| links-1x | 0 | 0 | 17887 | 71891 |
+| links-2x | 0 | 0 | 35851 | 144090 |
+| links-4x | 0 | 0 | 72008 | 289404 |
+| pages-24 | 103 | 82 | 5603143 | 12271944 |
+| pages-72 | 295 | 178 | 13300452 | 29034059 |
+| pages-8 | 39 | 50 | 2971725 | 6540075 |
+
+<!-- END GENERATED: work -->
 
 Timed benches inform and do not decide: `make bench` is run when the machine
 is free, and its records are kept and compared. `make release-gate` runs `bench-match-check.py` and

@@ -84,6 +84,7 @@ const BLOCKS: &[(&str, &str, Write)] = &[
     (BENCH, "corpus", |c| bench_report(c.root, "--corpus")),
     (BENCH, "budgets", |c| bench_report(c.root, "--budgets")),
     (BENCH, "gates", |c| bench_report(c.root, "--gates")),
+    (BENCH, "work", |c| work_counts(c.root)),
     (BENCH, "results", |c| bench_report(c.root, "--print")),
     ("docs/using.md", "keys", |_| Ok(keys())),
     ("docs/using.md", "log-filter", |_| Ok(log_filter())),
@@ -369,6 +370,35 @@ fn cache() -> String {
     let rows = gitterrace_index::CACHE_FILES.iter().map(|(name, doc)| format!("`{name}` | {doc}"));
     let v = gitterrace_index::FORMAT_VERSION;
     format!("{}\nThe format version is `{v}`, stored as `v{v}`.\n", table(&["File", "Holds"], rows))
+}
+
+/// The stored counted-work baseline as a table: the numbers `make work-check` holds the gate to.
+/// They are counts, so the same on every machine and run, and the page cannot go stale: a changed
+/// baseline changes this block and `make docs-check` fails until `make docs-gen` ran.
+fn work_counts(root: &Path) -> Result<String> {
+    let path = root.join("schwarzwald/config/work-baseline.json");
+    let text =
+        std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+    let json: serde_json::Value = serde_json::from_str(&text).context("work-baseline.json")?;
+    let cases = json.as_object().context("work-baseline.json is not an object")?;
+    let rows = cases
+        .iter()
+        .map(|(name, counts)| {
+            let n = |key: &str| {
+                let value = counts.get(key).and_then(serde_json::Value::as_u64);
+                value.with_context(|| format!("{name}: {key}"))
+            };
+            Ok(format!(
+                "{name} | {} | {} | {} | {}",
+                n("objects_read")?,
+                n("pages_rendered")?,
+                n("bytes_scanned")?,
+                n("link_scan_steps")?
+            ))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let head = ["Case", "Objects read", "Pages rendered", "Bytes scanned", "Link-scan steps"];
+    Ok(table(&head, rows))
 }
 
 /// A benchmark block from `scripts/bench/bench-report.py`: `--corpus` lists the repos with their
