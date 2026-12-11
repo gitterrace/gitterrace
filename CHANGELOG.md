@@ -19,6 +19,7 @@ All notable changes are listed here. The format follows
 - web: the sign-in code format in its own module
 - web: move overlay placement and the actions note poll out of app.js
 - xtask: write the doc blocks from one table
+- xtask: share one budget guard between bytes and requests
 
 ### Fixed
 

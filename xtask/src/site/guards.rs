@@ -98,8 +98,10 @@ pub(super) fn problems(pages: &BTreeMap<String, String>, facts: &Facts) -> Vec<S
     bad.extend(orphan_docs(pages, facts));
     bad.extend(docs_open_with_title_and_lead(pages));
     bad.extend(unpreloaded_faces(pages));
-    bad.extend(over_budget(pages, &facts.budgets));
-    bad.extend(over_requests(pages, &facts.budgets));
+    let b = &facts.budgets;
+    bad.extend(over(pages, [b.landing, b.docs, b.other], weight, "bytes"));
+    let req = [b.req_landing, b.req_docs, b.req_other];
+    bad.extend(over(pages, req, |html| requests(&html.replace("\n ", " ")), "requests"));
     bad
 }
 
@@ -310,21 +312,27 @@ pub(super) fn budget_kind(path: &str) -> &'static str {
     }
 }
 
-/// Guard 9: a page heavier than its kind's budget.
-fn over_budget(pages: &BTreeMap<String, String>, budgets: &Budgets) -> Vec<String> {
+/// Guards 9 and 10: a page over its kind's budget. `pick` names the budgets of a measure
+/// (landing, docs, other), `measure` counts a page, `unit` is how the message calls it.
+fn over(
+    pages: &BTreeMap<String, String>,
+    pick: [usize; 3],
+    measure: impl Fn(&str) -> usize,
+    unit: &str,
+) -> Vec<String> {
     let mut bad = Vec::new();
     for (path, html) in pages {
         if path.starts_with("changelog/") {
             continue;
         }
         let (kind, max) = match budget_kind(path) {
-            "landing" => ("landing", budgets.landing),
-            "docs" => ("docs", budgets.docs),
-            _ => ("other", budgets.other),
+            "landing" => ("landing", pick[0]),
+            "docs" => ("docs", pick[1]),
+            _ => ("other", pick[2]),
         };
-        let size = weight(html);
-        if size > max {
-            bad.push(format!("{path}: {size} bytes, over the {kind} budget of {max}"));
+        let n = measure(html);
+        if n > max {
+            bad.push(format!("{path}: {n} {unit}, over the {kind} budget of {max}"));
         }
     }
     bad
@@ -351,26 +359,6 @@ fn unpreloaded_faces(pages: &BTreeMap<String, String>) -> Vec<String> {
         .filter(|(_, html)| !html.contains(&want))
         .map(|(path, _)| format!("{path}: no preload of the {FACE} face"))
         .collect()
-}
-
-/// Guard 10: a page over its kind's request budget.
-fn over_requests(pages: &BTreeMap<String, String>, budgets: &Budgets) -> Vec<String> {
-    let mut bad = Vec::new();
-    for (path, html) in pages {
-        if path.starts_with("changelog/") {
-            continue;
-        }
-        let (kind, max) = match budget_kind(path) {
-            "landing" => ("landing", budgets.req_landing),
-            "docs" => ("docs", budgets.req_docs),
-            _ => ("other", budgets.req_other),
-        };
-        let n = requests(&html.replace("\n ", " "));
-        if n > max {
-            bad.push(format!("{path}: {n} requests, over the {kind} budget of {max}"));
-        }
-    }
-    bad
 }
 
 /// Guard 6: a code block in a language meant to be drawn.
