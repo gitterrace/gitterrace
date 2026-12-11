@@ -47,8 +47,8 @@ export function checks(env) {
             if (!m) await new Promise((x) => setTimeout(x, 100));
           }
           say(!!m, `${w}: the code is in the terminal`, `${w}: no code in the terminal`);
-          say(!(await p.content()).includes(m ? m[1] + m[2] + m[3] : '@'), `${w}: the page never holds it`,
-            `${w}: the page holds the code`);
+          const held = (await p.content()).includes(m ? m[1] + m[2] + m[3] : '@');
+          say(!held, `${w}: the page never holds it`, `${w}: the page holds the code`);
           await p.locator('.gt-signin input').fill('AAAA-AAAA-AAAA');
           await p.locator('.gt-signin button:has-text("Sign in")').last().click();
           await p.waitForSelector('.gt-signin:has-text("Wrong")', WAIT);

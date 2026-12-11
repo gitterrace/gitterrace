@@ -64,6 +64,7 @@ mod owner;
 mod owner_wire_tests;
 mod ownership;
 mod pagehead;
+mod pair_code;
 mod patterns;
 mod public;
 mod registry;

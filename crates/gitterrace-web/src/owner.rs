@@ -33,67 +33,19 @@ use axum::{
 };
 use gitterrace_actions::Token;
 
+use crate::pair_code;
+
 /// How long a ticket opens the launch link.
 const TICKET_TTL: Duration = Duration::from_secs(60);
 /// Unredeemed tickets kept: the oldest goes first, so a flood cannot grow memory. Not
 /// configurable: one launch needs one ticket, and the bound only caps a flood.
 const MAX_TICKETS: usize = 16;
-/// Symbols of a pairing code, each one of 32: 60 bits, drawn uniformly. The rate bounds below
-/// already make guessing hopeless at fewer bits; the margin is for a bound that a later change
-/// loosens and for a code read off a shared screen in part.
-const CODE_LEN: usize = 12;
-/// Symbols per group when the code is shown, so it is read and typed in three short pieces.
-const CODE_GROUP: usize = 4;
 /// How long a pairing code can be typed in.
 const CODE_TTL: Duration = Duration::from_secs(300);
 /// Wrong guesses a code survives. With `ASK_GAP` this bounds a guesser to a few tries a minute.
 const PAIR_TRIES: u8 = 5;
 /// The least time between two codes, so a local client cannot flood the owner's terminal.
 const ASK_GAP: Duration = Duration::from_secs(20);
-
-/// The symbols of a code: Crockford's base32, digits and capitals without `I`, `L`, `O`, `U`.
-/// A fixed alphabet of exactly 32 lets one random byte give one uniform symbol (32 divides 256),
-/// and the reading rules in `typed_code` forgive the letters a person mistakes for digits.
-const CODE_SYMBOLS: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-
-/// A fresh code from the system generator, one byte per symbol. `None` when the generator fails.
-fn new_code() -> Option<String> {
-    let mut raw = [0u8; CODE_LEN];
-    getrandom::fill(&mut raw).ok()?;
-    Some(raw.iter().map(|b| code_symbol(*b)).collect())
-}
-
-/// The symbol for a uniform byte: its low five bits, so each symbol takes exactly 8 of the 256
-/// byte values and none is favoured. No rejection loop, so no time or bias depends on the draw.
-fn code_symbol(b: u8) -> char {
-    char::from(CODE_SYMBOLS[usize::from(b & 0x1f)])
-}
-
-/// The code as shown: groups of `CODE_GROUP` joined by `-`.
-fn grouped(code: &str) -> String {
-    let mut out = String::with_capacity(code.len() + code.len() / CODE_GROUP);
-    for (i, c) in code.chars().enumerate() {
-        if i > 0 && i.is_multiple_of(CODE_GROUP) {
-            out.push('-');
-        }
-        out.push(c);
-    }
-    out
-}
-
-/// What a person typed, read as a code: case, spaces and dashes do not count, and the letters
-/// Crockford reads as digits (`O` as `0`, `I` and `L` as `1`) are read so.
-fn typed_code(offered: &str) -> String {
-    offered
-        .chars()
-        .filter(char::is_ascii_alphanumeric)
-        .map(|c| match c.to_ascii_uppercase() {
-            'O' => '0',
-            'I' | 'L' => '1',
-            c => c,
-        })
-        .collect()
-}
 
 /// Equality that takes the same time wherever the first difference is.
 fn ct_eq(a: &[u8], b: &[u8]) -> bool {
@@ -250,7 +202,7 @@ impl Owner {
                 return Asked::Wait((ASK_GAP - since).as_secs() + 1);
             }
         }
-        let Some(code) = new_code() else { return Asked::Failed };
+        let Some(code) = pair_code::draw() else { return Asked::Failed };
         g.code = Some((code.clone(), now, 0));
         g.asked = Some(now);
         drop(g);
@@ -283,7 +235,7 @@ impl Owner {
             let line = format!(
                 "gitterrace: sign-in code {} (one use, five minutes). Type it into the browser \
                  page that asked, nowhere else.\n",
-                grouped(code)
+                pair_code::grouped(code)
             );
             std::io::stderr().write_all(line.as_bytes()).ok();
         }
@@ -317,7 +269,7 @@ impl Owner {
             g.code = None;
             return false;
         }
-        let typed = typed_code(offered);
+        let typed = pair_code::typed(offered);
         if ct_eq(code.as_bytes(), typed.as_bytes()) {
             g.code = None;
             return true;
@@ -538,9 +490,9 @@ mod tests {
     #[test]
     fn a_pairing_code_works_once_in_any_spelling() {
         let (o, code, now) = owner_with_code();
-        assert_eq!(code.len(), super::CODE_LEN);
+        assert_eq!(code.len(), crate::pair_code::LEN);
         assert!(!o.pair("", now));
-        let spelled = format!(" {} ", super::grouped(&code).to_lowercase());
+        let spelled = format!(" {} ", crate::pair_code::grouped(&code).to_lowercase());
         assert!(o.pair(&spelled, now));
         assert!(!o.pair(&code, now), "spent");
     }
@@ -569,25 +521,6 @@ mod tests {
     }
 
     #[test]
-    fn a_pairing_code_holds_at_least_sixty_uniform_bits() {
-        let symbols = super::CODE_SYMBOLS;
-        let distinct: std::collections::BTreeSet<u8> = symbols.iter().copied().collect();
-        assert_eq!(distinct.len(), symbols.len(), "no symbol twice");
-        let bits = super::CODE_LEN as f64 * (symbols.len() as f64).log2();
-        assert!(bits >= 60.0, "{bits} bits");
-        // Every byte value maps to a symbol, and each symbol takes the same share of them.
-        let mut hits = std::collections::BTreeMap::<char, usize>::new();
-        for b in 0..=u8::MAX {
-            *hits.entry(super::code_symbol(b)).or_default() += 1;
-        }
-        assert_eq!(hits.len(), symbols.len());
-        assert!(hits.values().all(|n| *n == 256 / symbols.len()), "{hits:?}");
-        let (_, code, _) = owner_with_code();
-        assert_eq!(code.len(), super::CODE_LEN);
-        assert!(code.bytes().all(|c| symbols.contains(&c)), "{code}");
-    }
-
-    #[test]
     fn the_code_is_written_with_the_pairing_lock_released() {
         let (o, _, _) = owner_with_code();
         assert_eq!(super::announced_unlocked(o.token.as_str()), Some(true));
@@ -607,12 +540,5 @@ mod tests {
         assert_eq!(super::pointed(secret), 2);
         assert!(!o.pair("AAAAAAAAAAAA", now), "no code is live to guess");
         assert_eq!(super::announced(secret), None);
-    }
-
-    #[test]
-    fn a_typed_code_forgives_case_dashes_and_lookalike_letters() {
-        assert_eq!(super::typed_code(" 0il1-abcd-wxyz "), "0111ABCDWXYZ");
-        assert_eq!(super::typed_code("o0O0"), "0000");
-        assert_eq!(super::grouped("0123456789AB"), "0123-4567-89AB");
     }
 }
