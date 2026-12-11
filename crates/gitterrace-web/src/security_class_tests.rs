@@ -469,7 +469,7 @@ fn every_script_that_writes_explains_a_refusal() {
         let name = e.file_name().to_string_lossy().into_owned();
         // The sign-in script is how a refused write gets fixed: it needs no owner proof and
         // speaks every failure of its own two routes.
-        if !name.ends_with(".js") || name == "owner.js" {
+        if e.path().extension().is_none_or(|x| x != "js") || name == "owner.js" {
             continue;
         }
         let src = std::fs::read_to_string(e.path()).expect("read js");
@@ -557,7 +557,7 @@ async fn the_sign_in_routes_give_a_forging_client_no_cookie() {
     let routes: BTreeSet<String> =
         every_route(&b).into_iter().map(|(_, p)| p).filter(|p| p.starts_with("/_owner")).collect();
     let want: BTreeSet<String> =
-        ["/_owner"].iter().chain(&PAIRING).map(|s| (*s).to_owned()).collect();
+        std::iter::once(&"/_owner").chain(&PAIRING).map(|s| (*s).to_owned()).collect();
     assert_eq!(routes, want, "a sign-in route is not in PAIRING");
     let mut guesses = vec![String::new(), "AAAAAAAA".to_owned(), b.add_token.clone()];
     for u in ["/", "/r/r/", "/_settings"] {
