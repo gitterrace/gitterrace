@@ -16,6 +16,7 @@ All notable changes are listed here. The format follows
 ### Changed
 
 - web: the sign-in code format in its own module
+- xtask: write the doc blocks from one table
 
 ### Fixed
 

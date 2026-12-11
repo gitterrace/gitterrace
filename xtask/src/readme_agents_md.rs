@@ -1,72 +1,61 @@
-//! The generated blocks of `README.md`, `AGENTS.md` and `docs/getting-started.md`, the whole of
-//! `docs/screenshots/README.md`, and the crate and cache facts `docs/architecture.md` shows.
-//! Everything here is read from the workspace or from the registries the code itself uses.
+//! The facts the README, `AGENTS.md`, the getting started page and the architecture page show,
+//! and the site reuses: the install and upgrade lines, the command list, the crate table and the
+//! crate diagram. Everything is read from the workspace or from the registries the code uses.
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-use clap::CommandFactory as _;
+use clap::{Arg, Command, CommandFactory as _};
 use gitterrace_actions::schema::KINDS;
 
 use crate::action_scripts::Script;
-use crate::facts::Workspace;
-use crate::out::Out;
+use crate::facts::{Package, Workspace};
+use crate::out::ticks;
 
 #[path = "../../crates/gitterrace/src/cli.rs"]
 #[expect(dead_code, reason = "xtask only reads the definition, never the parsed values")]
 pub mod cli;
 
-const README: &str = "README.md";
-/// The docs page the README's install and quickstart blocks are shared with.
-const START: &str = "docs/getting-started.md";
+fn bin(ws: &Workspace) -> Option<&Package> {
+    ws.packages.get("gitterrace")
+}
 
-/// The first run, the same in the README, on the getting started page and on the landing page.
-/// The address is the config default, so the docs cannot name another.
-pub fn quickstart() -> String {
-    let addr = gitterrace_config::DEFAULT_ADDR;
+pub fn pitch(ws: &Workspace) -> String {
+    bin(ws).map_or_else(String::new, |p| p.description.clone())
+}
+
+pub fn msrv(ws: &Workspace) -> String {
+    bin(ws).map_or_else(String::new, |p| {
+        format!("Building with cargo needs Rust {} or newer.", p.rust_version)
+    })
+}
+
+/// The license line, from the binary's manifest; the full text is the root `LICENSE` file.
+pub fn license_md(ws: &Workspace) -> String {
+    bin(ws).map_or_else(String::new, |p| format!("{}, see [LICENSE](LICENSE).", p.license))
+}
+
+/// The README's actions line: the selection kinds and the example scripts.
+pub fn actions(scripts: &[Script]) -> String {
     format!(
-        "cd path/to/any/git/repo\n\
-         git terrace          # serves on http://{addr}, open it in your browser\n\
-         cd ../another/repo\n\
-         git terrace          # joins the server already running, no second port\n"
+        "Run your own program on a selection ({}). Examples in `docs/actions/`: {}.\n",
+        ticks(KINDS.iter().map(|(k, _)| k.name())).join(", "),
+        ticks(scripts.iter().map(|s| &s.file)).join(", ")
     )
 }
 
-pub fn render(ws: &Workspace, scripts: &[Script]) -> Vec<Out> {
-    let bin = ws.packages.get("gitterrace");
-    let install = install_md(ws);
-    let msrv = bin.map_or_else(String::new, |p| {
-        format!("Building with cargo needs Rust {} or newer.", p.rust_version)
-    });
-
-    let kinds: Vec<String> = KINDS.iter().map(|(k, _)| format!("`{}`", k.name())).collect();
-    let files: Vec<String> = scripts.iter().map(|s| format!("`{}`", s.file)).collect();
-    let actions = format!(
-        "Run your own program on a selection ({}). Examples in `docs/actions/`: {}.\n",
-        kinds.join(", "),
-        files.join(", ")
-    );
-
-    vec![
-        Out::block(README, "pitch", bin.map_or_else(String::new, |p| p.description.clone())),
-        Out::block(README, "msrv", msrv.clone()),
-        Out::block(README, "install", install.clone()),
-        Out::block(README, "quickstart", quickstart_md()),
-        Out::block(START, "msrv", msrv),
-        Out::block(START, "install", install),
-        Out::block(START, "quickstart", quickstart_md()),
-        Out::block(START, "upgrade", upgrade_md(ws)),
-        Out::block(START, "verify", verify_md(ws)),
-        Out::block(START, "windows-paths", windows_paths_md()),
-        Out::block(README, "commands", commands()),
-        Out::block(README, "actions", actions),
-        Out::block(README, "source-line", crate::docs_actions_md::source_line()),
-        Out::block(README, "send-defaults", crate::docs_using_md::send_defaults()),
-        Out::block(README, "license", license_md(bin)),
-        Out::block(README, "demo", demo_md(ws)),
-        Out::block(README, "shots", shots_md()),
-        Out::file("docs/screenshots/README.md", crate::credit::gallery_md()),
-        Out::block("AGENTS.md", "crates", crate_table(ws)),
-    ]
+/// The first run, the same in the README and on the getting started page. The address is the
+/// config default, so the docs cannot name another.
+pub fn quickstart_md() -> String {
+    let addr = gitterrace_config::DEFAULT_ADDR;
+    format!(
+        "```bash\n\
+         cd path/to/any/git/repo\n\
+         git terrace          # serves on http://{addr}, open it in your browser\n\
+         cd ../another/repo\n\
+         git terrace          # joins the server already running, no second port\n\
+         ```\n"
+    )
 }
 
 /// The live demo link and what it shows, from `[workspace.metadata.demo]`, then the credit for
@@ -76,13 +65,12 @@ pub fn demo_md(ws: &Workspace) -> String {
     if ws.demo.is_empty() {
         return credit;
     }
+    // jq tags as `jq-1.8.2`: show `jq 1.8.2`, not the name twice.
     let names: Vec<String> = ws
         .demo_repos
         .iter()
         .map(|(name, tag)| {
-            // jq tags as `jq-1.8.2`: show `jq 1.8.2`, not the name twice.
-            let v = tag.strip_prefix(&format!("{name}-")).unwrap_or(tag);
-            format!("{name} {v}")
+            format!("{name} {}", tag.strip_prefix(&format!("{name}-")).unwrap_or(tag))
         })
         .collect();
     let shows = match names.as_slice() {
@@ -93,9 +81,8 @@ pub fn demo_md(ws: &Workspace) -> String {
     format!("Try it without installing: [the live demo]({}){shows}.\n\n{credit}", ws.demo)
 }
 
-/// [`quickstart`] as a fenced block.
 /// The Windows digest check, naming the archive the release ships.
-fn verify_md(ws: &Workspace) -> String {
+pub fn verify_md(ws: &Workspace) -> String {
     let zip = &ws.windows_archive;
     let archive = ws
         .targets
@@ -108,7 +95,7 @@ fn verify_md(ws: &Workspace) -> String {
 }
 
 /// Where Windows keeps the config and the repository list, from the variables the code reads.
-fn windows_paths_md() -> String {
+pub fn windows_paths_md() -> String {
     format!(
         "Config lives in `%{}%\\gitterrace`, the repository list in `%{}%\\gitterrace`.\n",
         gitterrace_config::WINDOWS_CONFIG_ENV,
@@ -116,24 +103,15 @@ fn windows_paths_md() -> String {
     )
 }
 
-fn quickstart_md() -> String {
-    format!("```bash\n{}```\n", quickstart())
-}
-
 /// One screenshot, light and dark: the site's own WebP files, from the same list.
-fn shots_md() -> String {
+pub fn shots_md() -> String {
     let (name, alt, _) =
         crate::site::SHOTS.into_iter().find(|s| s.0 == "send").unwrap_or(crate::site::SHOTS[0]);
     format!(
-        "<picture>\n<source media=\"(prefers-color-scheme: \
-        dark)\" srcset=\"docs/screenshots/{name}-dark.webp\">\n<img \
-        src=\"docs/screenshots/{name}-light.webp\" alt=\"{alt}\">\n</picture>\n"
+        "<picture>\n<source media=\"(prefers-color-scheme: dark)\" \
+         srcset=\"docs/screenshots/{name}-dark.webp\">\n<img \
+         src=\"docs/screenshots/{name}-light.webp\" alt=\"{alt}\">\n</picture>\n"
     )
-}
-
-/// The license line, from the binary's manifest; the full text is the root `LICENSE` file.
-fn license_md(bin: Option<&crate::facts::Package>) -> String {
-    bin.map_or_else(String::new, |p| format!("{}, see [LICENSE](LICENSE).", p.license))
 }
 
 /// The shell installer dist attaches to every release (`installers = ["shell"]`), named
@@ -149,33 +127,31 @@ pub fn curl_install(home: &str) -> String {
     format!("curl --proto '=https' --tlsv1.2 -fsSL {home}/install.sh | sh")
 }
 
+/// Lines as one fenced bash block.
+fn bash(lines: Vec<(&'static str, String)>) -> String {
+    let body: Vec<String> = lines.into_iter().map(|(_, line)| line + "\n").collect();
+    format!("```bash\n{}```\n", body.concat())
+}
+
 /// The install block: the README and the site both show exactly this.
 pub fn install_md(ws: &Workspace) -> String {
-    let mut install = String::new();
-    if let Some(p) = ws.packages.get("gitterrace") {
-        install.push_str("```bash\n");
-        for (_, line) in install_lines(ws) {
-            let _ = writeln!(install, "{line}");
-        }
-        install.push_str("```\n\n");
-        let names: Vec<String> = p.bins.iter().map(|b| format!("`{b}`")).collect();
-        let _ =
-            writeln!(install, "Installs {}, which git runs as `git terrace`.", names.join(" and "));
-    }
-    install
+    bin(ws).map_or_else(String::new, |p| {
+        let names = ticks(&p.bins).join(" and ");
+        format!("{}\nInstalls {names}, which git runs as `git terrace`.\n", bash(install_lines(ws)))
+    })
 }
 
 /// The install commands as (way, command): brew, the prebuilt download (curl) and cargo last,
 /// each only when its source exists. The README and the site both read this, so they cannot
 /// disagree.
 pub fn install_lines(ws: &Workspace) -> Vec<(&'static str, String)> {
-    let mut lines = Vec::new();
-    let Some(p) = ws.packages.get("gitterrace") else {
-        return lines;
+    let Some(p) = bin(ws) else {
+        return Vec::new();
     };
+    let mut lines = Vec::new();
     // `owner/homebrew-tap` installs as `owner/tap/<formula>`.
-    if let Some(tap) = ws.tap.strip_suffix("/homebrew-tap").map(|o| format!("{o}/tap")) {
-        lines.push(("brew", format!("brew install {tap}/{}", p.name)));
+    if let Some(owner) = ws.tap.strip_suffix("/homebrew-tap") {
+        lines.push(("brew", format!("brew install {owner}/tap/{}", p.name)));
     }
     if !p.homepage.is_empty() {
         lines.push(("curl", curl_install(&p.homepage)));
@@ -188,7 +164,7 @@ pub fn install_lines(ws: &Workspace) -> Vec<(&'static str, String)> {
 /// installer and cargo are run again (cargo with `--force`, since it skips an installed crate),
 /// Homebrew upgrades the formula.
 pub fn upgrade_lines(ws: &Workspace) -> Vec<(&'static str, String)> {
-    let name = ws.packages.get("gitterrace").map_or("gitterrace", |p| p.name.as_str());
+    let name = bin(ws).map_or("gitterrace", |p| p.name.as_str());
     install_lines(ws)
         .into_iter()
         .map(|(way, line)| match way {
@@ -202,90 +178,65 @@ pub fn upgrade_lines(ws: &Workspace) -> Vec<(&'static str, String)> {
 /// The upgrade block of the getting started page: one command per install way, in the order
 /// of the install block, so each reader finds the line next to the one they installed with.
 pub fn upgrade_md(ws: &Workspace) -> String {
-    let mut s = String::from("```bash\n");
-    for (_, line) in upgrade_lines(ws) {
-        let _ = writeln!(s, "{line}");
-    }
-    s.push_str("```\n");
-    s
+    bash(upgrade_lines(ws))
 }
 
-/// One line per subcommand and flag, from the clap definition.
-fn commands() -> String {
-    let rows = commands_rows();
-    let width = rows.iter().map(|(a, _)| a.len()).max().unwrap_or(0);
-    let mut s = String::from("```text\n");
-    for (a, b) in rows {
-        let _ = writeln!(s, "{a:width$}  {b}");
-    }
-    s.push_str("```\n");
-    s
-}
-
-/// `(usage, about)` of the root command and each subcommand.
-pub fn commands_rows() -> Vec<(String, String)> {
+/// One line per subcommand and flag, from the clap definition: the usage of the root command
+/// and each subcommand, then its about and its long flags. Global flags show once, on the root.
+pub fn commands() -> String {
     let cmd = cli::Cli::command();
-    let mut rows = vec![(
-        format!("git terrace{}", positionals(&cmd, false)),
-        format!(
-            "{}{}",
-            first_line(&cmd),
-            flag_list(&cmd, |a| {
-                !a.is_hide_set() && a.get_id() != "help" && a.get_id() != "version"
-            })
-        ),
-    )];
+    let root =
+        flag_list(&cmd, |a| !a.is_hide_set() && !matches!(a.get_id().as_str(), "help" | "version"));
+    let mut rows =
+        vec![(format!("git terrace{}", positionals(&cmd, false)), first_line(&cmd) + &root)];
     for sub in cmd.get_subcommands().filter(|s| s.get_name() != "help") {
-        // Global flags are listed once, on the first row.
         let own = flag_list(sub, |a| !a.is_global_set() && a.get_id() != "help");
-        rows.push((
-            format!("git terrace {}{}", sub.get_name(), positionals(sub, true)),
-            format!("{}{own}", first_line(sub)),
-        ));
+        let usage = format!("git terrace {}{}", sub.get_name(), positionals(sub, true));
+        rows.push((usage, first_line(sub) + &own));
     }
-    rows
+    let width = rows.iter().map(|(a, _)| a.len()).max().unwrap_or(0);
+    let lines: Vec<String> = rows.iter().map(|(a, b)| format!("{a:width$}  {b}\n")).collect();
+    format!("```text\n{}```\n", lines.concat())
 }
 
 /// ` [--a --b]` for the long flags of `c` that `keep` accepts, empty when there are none.
-fn flag_list(c: &clap::Command, keep: impl Fn(&clap::Arg) -> bool) -> String {
+fn flag_list(c: &Command, keep: impl Fn(&Arg) -> bool) -> String {
     let f: Vec<String> = c
         .get_arguments()
-        .filter(|a| a.get_long().is_some() && keep(a))
-        .map(|a| format!("--{}", a.get_long().unwrap_or_default()))
+        .filter(|a| keep(a))
+        .filter_map(|a| Some(format!("--{}", a.get_long()?)))
         .collect();
     if f.is_empty() { String::new() } else { format!(" [{}]", f.join(" ")) }
 }
 
-/// The root command and each subcommand's arguments.
-fn all_args(cmd: &clap::Command) -> impl Iterator<Item = &clap::Arg> {
-    std::iter::once(cmd).chain(cmd.get_subcommands()).flat_map(clap::Command::get_arguments)
+/// The long flags of the root command and its subcommands, hidden ones when `hidden`.
+fn longs(hidden: bool) -> BTreeSet<String> {
+    let cmd = cli::Cli::command();
+    std::iter::once(&cmd)
+        .chain(cmd.get_subcommands())
+        .flat_map(Command::get_arguments)
+        .filter(|a| a.is_hide_set() == hidden)
+        .filter_map(|a| a.get_long().map(str::to_owned))
+        .collect()
 }
 
 /// Every documented long flag of the root command and its subcommands, from the clap definition.
 /// Hidden (retired) flags are left out: a document naming one is stale, and none has to list it.
-pub fn cli_flags() -> std::collections::BTreeSet<String> {
-    let cmd = cli::Cli::command();
-    let mut out: std::collections::BTreeSet<String> = all_args(&cmd)
-        .filter(|a| !a.is_hide_set())
-        .filter_map(|a| a.get_long().map(str::to_owned))
-        .collect();
+pub fn cli_flags() -> BTreeSet<String> {
+    let mut out = longs(false);
     out.extend(["help".to_owned(), "version".to_owned()]);
     out
 }
 
 /// The [`cli_flags`] a user is shown: a hidden flag (kept so old scripts start) is accepted
 /// in the docs but not owed a line in the README command list.
-pub fn shown_flags() -> std::collections::BTreeSet<String> {
-    let cmd = cli::Cli::command();
-    let hidden: std::collections::BTreeSet<String> = all_args(&cmd)
-        .filter(|a| a.is_hide_set())
-        .filter_map(|a| a.get_long().map(str::to_owned))
-        .collect();
+pub fn shown_flags() -> BTreeSet<String> {
+    let hidden = longs(true);
     cli_flags().into_iter().filter(|f| !hidden.contains(f)).collect()
 }
 
 /// ` <name>` per required positional and ` [name]` per optional one.
-fn positionals(c: &clap::Command, skip_global: bool) -> String {
+fn positionals(c: &Command, skip_global: bool) -> String {
     c.get_positionals()
         .filter(|a| !(skip_global && a.is_global_set()))
         .map(|a| {
@@ -295,36 +246,36 @@ fn positionals(c: &clap::Command, skip_global: bool) -> String {
         .collect()
 }
 
-fn first_line(c: &clap::Command) -> String {
+fn first_line(c: &Command) -> String {
     c.get_about().map(ToString::to_string).unwrap_or_default().replace('\n', " ")
 }
 
-fn crate_table(ws: &Workspace) -> String {
-    let mut s = String::from("| Crate | Owns |\n| --- | --- |\n");
-    let order = [
-        "gitterrace-types",
-        "gitterrace-git",
-        "gitterrace-agents",
-        "gitterrace-index",
-        "gitterrace-config",
-        "gitterrace-actions",
-        "gitterrace-api",
-        "gitterrace-web",
-        "gitterrace",
-    ];
-    let mut names: Vec<&str> = ws.crates().map(|p| p.name.as_str()).collect();
-    names.sort_by_key(|n| order.iter().position(|o| o == n).unwrap_or(order.len()));
-    for n in names {
-        let p = &ws.packages[n];
+/// The crates in layer order, as the `AGENTS.md` table lists them.
+const ORDER: [&str; 9] = [
+    "gitterrace-types",
+    "gitterrace-git",
+    "gitterrace-agents",
+    "gitterrace-index",
+    "gitterrace-config",
+    "gitterrace-actions",
+    "gitterrace-api",
+    "gitterrace-web",
+    "gitterrace",
+];
+
+pub fn crate_table(ws: &Workspace) -> String {
+    let mut crates: Vec<&Package> = ws.crates().collect();
+    crates.sort_by_key(|p| ORDER.iter().position(|o| *o == p.name).unwrap_or(ORDER.len()));
+    let rows = crates.into_iter().map(|p| {
         let extra = match p.bins.as_slice() {
             [] => String::new(),
             [one] => format!(" Binary `{one}`."),
             many => format!(" Binaries `{}`.", many.join("` and `")),
         };
         let sep = if extra.is_empty() || p.description.ends_with('.') { "" } else { "." };
-        let _ = writeln!(s, "| `{}` | {}{sep}{extra} |", p.name, p.description);
-    }
-    s
+        format!("`{}` | {}{sep}{extra}", p.name, p.description)
+    });
+    crate::out::table(&["Crate", "Owns"], rows)
 }
 
 /// One short label per crate for the diagram, so a box says what it is.

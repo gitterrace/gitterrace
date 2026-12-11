@@ -104,6 +104,31 @@ pub fn wrap_item(text: &str) -> String {
     fill(text, "- ", "  ")
 }
 
+/// One wrapped list item per entry, each ending in a newline.
+pub fn items(list: impl IntoIterator<Item = String>) -> String {
+    list.into_iter().map(|i| wrap_item(&i) + "\n").collect()
+}
+
+/// A Markdown table: `head` as the header row, then each row, its cells joined by ` | `.
+pub fn table(head: &[&str], rows: impl IntoIterator<Item = String>) -> String {
+    let mut s = format!("| {} |\n|{}\n", head.join(" | "), " --- |".repeat(head.len()));
+    s.extend(rows.into_iter().map(|r| format!("| {r} |\n")));
+    s
+}
+
+/// Each name in backticks.
+pub fn ticks<T: std::fmt::Display>(names: impl IntoIterator<Item = T>) -> Vec<String> {
+    names.into_iter().map(|n| format!("`{n}`")).collect()
+}
+
+/// `a, b and c`, with `word` for `and`. One name stays as it is.
+pub fn series(list: &[String], word: &str) -> String {
+    match list.split_last() {
+        Some((tail, init)) if !init.is_empty() => format!("{} {word} {tail}", init.join(", ")),
+        _ => list.concat(),
+    }
+}
+
 /// Breaks one prose line at spaces. A code span never breaks: its spaces become no-break
 /// spaces while wrapping, which `textwrap` keeps inside a word, and turn back after.
 fn fill(text: &str, initial: &str, subsequent: &str) -> String {

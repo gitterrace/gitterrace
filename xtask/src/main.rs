@@ -10,20 +10,16 @@
 
 mod action_scripts;
 mod api_md;
+mod blocks;
 mod build_dirs;
 mod changelog_md;
 mod cli_md;
 mod config_md;
 mod credit;
-mod docs_actions_md;
-mod docs_arch_md;
-mod docs_bench_md;
 // Unix only: the toml check stubs programs with mode bits, as the actions tests do.
 #[cfg(all(test, unix))]
 mod docs_guard;
 mod docs_index;
-mod docs_md;
-mod docs_using_md;
 mod facts;
 mod kit_path;
 mod logo;
@@ -81,8 +77,7 @@ fn generators(root: &Path, ws: &facts::Workspace, refresh: bool) -> Result<Vec<O
         openapi_json::render(ws),
         notices_md::render(root)?,
     ];
-    outs.extend(readme_agents_md::render(ws, &scripts));
-    outs.extend(docs_md::render(root, ws, &scripts)?);
+    outs.extend(blocks::render(root, ws, &scripts)?);
     outs.extend(plate::outs(root, plate::PLATE_COLOR)?);
     outs.push(theme::render(root)?);
     outs.extend(logo::outs(root)?);
