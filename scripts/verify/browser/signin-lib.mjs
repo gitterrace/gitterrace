@@ -9,7 +9,7 @@
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { serve, sh, commitAll } from '../../lib/browser-lib.mjs';
+import { serve, sh, commitAll, poll } from '../../lib/browser-lib.mjs';
 
 export function checks(env) {
   const { r, browsers, bin, context } = env;
@@ -41,11 +41,7 @@ export function checks(env) {
             `${w}: a write was not refused`);
           await p.locator('.gt-signin button:has-text("Sign in to this repo")').click();
           await p.waitForSelector('.gt-signin input', WAIT);
-          let m = null;
-          for (let i = 0; i < 50 && !m; i++) {
-            m = CODE.exec(srv.terminal());
-            if (!m) await new Promise((x) => setTimeout(x, 100));
-          }
+          const m = await poll(() => CODE.exec(srv.terminal()), 'the code in the terminal', 5000);
           say(!!m, `${w}: the code is in the terminal`, `${w}: no code in the terminal`);
           const held = (await p.content()).includes(m ? m[1] + m[2] + m[3] : '@');
           say(!held, `${w}: the page never holds it`, `${w}: the page holds the code`);
