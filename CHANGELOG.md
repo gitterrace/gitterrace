@@ -13,6 +13,10 @@ All notable changes are listed here. The format follows
 - lint: fail when release.yml drifts from the dist config
 - release: compare the published binary with the runner's build
 
+### Changed
+
+- web: the sign-in code format in its own module
+
 ### Fixed
 
 - Name the footer test's values and raise the other-page budget for the kit
@@ -33,6 +37,14 @@ All notable changes are listed here. The format follows
 - web: guard gtLazy against app.js running after DOMContentLoaded
 - web: diffs rail adds rows by section id and keeps the rename label
 - site: count the legal pages against the docs budget
+- web: a read-only tab says so and signs in with a code from the terminal
+- web: draw the sign-in code uniformly, 60 bits from a fixed alphabet
+- web: print the sign-in code after the pairing lock is released
+- web: a server without a terminal prints no sign-in code
+- web: clippy-clean the sign-in class tests
+- web: a shipped binary ignores the sign-in test switch, the redeem route caps
+  the code
+- web: fold the sign-in script into app.js and list its routes as non-pages
 
 <!-- END GENERATED: unreleased -->
 
