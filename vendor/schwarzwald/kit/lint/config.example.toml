@@ -162,6 +162,19 @@ dates_since = ""
 # line. The shared vocabulary is deps, setup, build, run, check, lint, test, fmt and clean
 # (contract/scripts.md); a product lists the ones it has. Empty checks only the help layout.
 core = []
+# makefile (contract/makefile.md): budgets, only ever lowered. root_max is the root Makefile's lines,
+# fragment_max a mk/*.mk file's, recipe_max a recipe's, targets_max the public targets of a
+# fragment, help_max the characters of a ## line. known lists the Makefiles not migrated yet:
+# they are skipped, and the list only shrinks. baseline names a file of `path: count` lines, the
+# findings a product has today: the lint fails when a count rises or a new file appears, and when a
+# count fell and the file still says more (commit it lower), so it only shrinks ("" is off).
+root_max = 150
+fragment_max = 300
+recipe_max = 5
+targets_max = 40
+help_max = 120
+known = []
+baseline = ""
 
 [deps]
 # make-deps: `make deps` installs every tool `make lint` runs, at the version CI pins.

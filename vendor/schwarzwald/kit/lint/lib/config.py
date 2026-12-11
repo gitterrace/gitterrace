@@ -117,7 +117,8 @@ DEFAULTS: dict[str, dict] = {
     "root": {"allow": [], "scratch_free": [".agents"]},
     "denylist": {"max_age_hours": 168, "mode": "warn", "history_ids": "",
                  "path": "~/.config/schwarzwald/personal-denylist"},
-    "make": {"core": []},
+    "make": {"core": [], "root_max": 150, "fragment_max": 300, "recipe_max": 5, "targets_max": 40,
+             "help_max": 120, "known": [], "baseline": ""},
     "kit": {"source": "", "shadow_allowed": []},
     "deps": {"installer": "", "ci": "", "given": ["git", "bash", "python3"], "pins": {}},
     "commit": {
@@ -167,7 +168,7 @@ PIN = re.compile(r"\d+\.\d+\.\d+")
 # The lists that switch a lint off for a path. A branch that adds to one judges itself by rules
 # it wrote, so the message gate compares them with the base.
 WIDENING = [("scope", "exclude"), ("lines", "exclude"), ("personal", "exempt"), ("scripts", "exempt"),
-            ("a11y", "known"), ("run", "shell_exclude"), ("frame", "script_hashes"), ("run", "shellcheck_exclude")]
+            ("a11y", "known"), ("run", "shell_exclude"), ("frame", "script_hashes"), ("run", "shellcheck_exclude"), ("make", "known")]
 
 
 def merged(got: dict) -> dict[str, dict]:

@@ -140,9 +140,21 @@ belong.
   nothing
   empties. It moves PATH into the repo's `.wt/.trash/` and purges entries after
   24
-  hours, so a wrong removal can be taken back for a day. A clone goes once every
-  commit in it is on main (checked by subject after a rewrite), with a bundle
-  first.
+  hours, so a wrong removal can be taken back for a day. A clone goes only when
+  every commit any of its refs or its HEAD reflog reaches is on the repository's
+  main, by hash or by patch identity (`git patch-id`, not the subject), with no
+  merge outside main. The base is the repository's main, not the clone's
+  `origin/main`, which a rewrite leaves stale. It also needs no stash, no
+  untracked or ignored files beyond rebuildable output, its origin pointing at
+  the repository, 24 idle hours and no process running in it. A bundle comes
+  first. The layout checker lists the clones that pass. It keeps one with ignored
+  work (a folder counts as output only when the clone's tracked `.gitignore`
+  names it and it holds no nested `.git` and no link leaving it), a custom git
+  hook, a symlink, a process whose working folder or command line names it, or a
+  path a `--ledger FILE` names. The kit has no ledger or claim file of its own, so
+  the sweep step owes the rest: pass every ledger file, check the board's claims
+  for the clone, and skip it when one names it. The tool does
+  not read the board.
 
 ## The shared tree always compiles
 

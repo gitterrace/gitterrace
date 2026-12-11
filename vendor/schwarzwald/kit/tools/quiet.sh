@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # quiet.sh: run a command only when the machine is quiet, one such command at a time.
 #
-#   quiet.sh [--max-load N] [--timeout S] -- cmd...
+#   quiet.sh [--class NAME] [--max-load N] [--timeout S] -- cmd...
 #
+# --class NAME (apple, sim, full, filtered) names the lock: one lock per class and machine, shared by
+# every product, so two gates of one class never overlap and an apple step waits only for apple.
 # Takes one machine-wide lock (a per-user 0700 dir under ${XDG_RUNTIME_DIR:-$TMPDIR}, mkdir is the
 # atomic step, the holder pid is written inside, a lock whose pid is dead is cleared), then waits
 # until the 1-minute load average is below N, runs cmd and releases the lock on any exit. N comes
@@ -12,16 +14,17 @@
 # full gates so lanes do not start them together and read noise.
 # QUIET_LOAD_CMD (tests only) replaces the load reading: a command printing a number.
 set -u
-max="${QUIET_MAX_LOAD:-}"; timeout=0
+max="${QUIET_MAX_LOAD:-}"; timeout=0; class=""
 while [ $# -gt 0 ]; do
   case $1 in
+    --class) class=${2:?--class needs a name}; shift 2 ;;
     --max-load) max=${2:?--max-load needs a value}; shift 2 ;;
     --timeout) timeout=${2:?--timeout needs a value}; shift 2 ;;
     --) shift; break ;;
     *) break ;;
   esac
 done
-[ $# -gt 0 ] || { echo "usage: quiet.sh [--max-load N] [--timeout S] -- cmd..." >&2; exit 2; }
+[ $# -gt 0 ] || { echo "usage: quiet.sh [--class NAME] [--max-load N] [--timeout S] -- cmd..." >&2; exit 2; }
 if [ -z "$max" ]; then
   max=$(( 2 * $(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 1) ))
 fi
@@ -33,7 +36,8 @@ load() {
 base=${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}
 dir="${base%/}/quiet-$(id -u)"
 mkdir -p "$dir" && chmod 700 "$dir" || exit 1
-lock="$dir/lock"
+case $class in *[!A-Za-z0-9_-]*) echo "quiet: bad class $class" >&2; exit 2 ;; esac
+lock="$dir/lock${class:+-$class}"
 start=$SECONDS
 holder() { cat "$lock/pid" 2>/dev/null || echo "?"; }
 announced=0

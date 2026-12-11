@@ -6,8 +6,9 @@
 # Clones <repo> (default: the checkout the cwd is in) to <repo>/<dir>/<label> with
 # `git clone --no-local`, where <dir> is GUARD_WORKTREE_DIR from the product's guards.env
 # (default .wt, which the product git-ignores). The clone gets a branch named <label> at <rev>
-# (default: the repo's HEAD), and core.hooksPath set to scripts/hooks when the product keeps
-# its hooks there. A fresh clone has no hooksPath, so without that step commit-msg and
+# (default: the repo's HEAD), and core.hooksPath set to the repo's own core.hooksPath, else scripts/hooks or
+# .githooks, whichever the repo has. It records lane.source and lane.hooks in the clone's config:
+# the marker a workspace checker reads. A fresh clone has no hooksPath, so without that step commit-msg and
 # pre-commit never run in it. The guards block a `git commit` in such a clone, and a clone
 # or a `git worktree add` made any other way.
 #
@@ -87,9 +88,23 @@ src="$repo"
 [ -z "$remote" ] || src="$dest"
 start="$(git -C "$src" rev-parse --verify --end-of-options "${rev:-HEAD}^{commit}")"
 git -C "$dest" switch -q -c "$label" "$start"
-if [ -d "$dest/scripts/hooks" ]; then
-    git -C "$dest" config core.hooksPath scripts/hooks
+# Hooks: the repo's own core.hooksPath (a path inside the repo) wins, then the known folders.
+hooks=""
+own="$(git -C "$repo" config --get core.hooksPath || true)"
+for cand in "$own" scripts/hooks .githooks; do
+    case "$cand" in "" | /* | ..*) continue ;; esac
+    [ -d "$dest/$cand" ] && { hooks="$cand"; break; }
+done
+if [ -n "$hooks" ]; then
+    git -C "$dest" config core.hooksPath "$hooks"
 else
-    echo "clone.sh: note: $dest has no scripts/hooks, so no hooks are installed" >&2
+    echo "clone.sh: note: $dest has no hooks folder (core.hooksPath, scripts/hooks, .githooks), so no hooks are installed" >&2
+fi
+# The marker a workspace checker reads: where the clone came from and which hooks it got.
+git -C "$dest" config lane.source "$repo"
+git -C "$dest" config lane.hooks "${hooks:-none}"
+# A repo that pins its tools with mise: trust the clone's mise.toml, or mise refuses to run there.
+if [ -f "$dest/mise.toml" ] && command -v mise >/dev/null 2>&1; then
+    mise trust -q "$dest/mise.toml" >/dev/null
 fi
 echo "$dest"
