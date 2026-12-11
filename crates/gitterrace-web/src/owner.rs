@@ -99,35 +99,23 @@ fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
+/// What the tests saw announced: the secret of the server, the code, and whether the pairing
+/// lock was free while it was written.
 #[cfg(test)]
-static ANNOUNCED: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+static ANNOUNCED: Mutex<Vec<(String, String, bool)>> = Mutex::new(Vec::new());
 
 /// The code announced for the server holding `secret`, for the tests.
 #[cfg(test)]
 pub(crate) fn announced(secret: &str) -> Option<String> {
     let g = ANNOUNCED.lock().unwrap_or_else(PoisonError::into_inner);
-    g.iter().rev().find(|(s, _)| s == secret).map(|(_, c)| c.clone())
+    g.iter().rev().find(|(s, ..)| s == secret).map(|(_, c, _)| c.clone())
 }
 
-/// Tells the person at the terminal of the server. Stderr, because stdout may carry output of
-/// a command; a line, so a log keeps it only as long as the code lives.
-fn announce(secret: &str, code: &str) {
-    #[cfg(test)]
-    ANNOUNCED
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .push((secret.to_owned(), code.to_owned()));
-    #[cfg(not(test))]
-    {
-        use std::io::Write as _;
-        let _ = secret;
-        let line = format!(
-            "gitterrace: sign-in code {} (one use, five minutes). Type it into the browser \
-             page that asked, nowhere else.\n",
-            grouped(code)
-        );
-        std::io::stderr().write_all(line.as_bytes()).ok();
-    }
+/// Whether the last code announced for `secret` was written with the pairing lock free.
+#[cfg(test)]
+fn announced_unlocked(secret: &str) -> Option<bool> {
+    let g = ANNOUNCED.lock().unwrap_or_else(PoisonError::into_inner);
+    g.iter().rev().find(|(s, ..)| s == secret).map(|(.., free)| *free)
 }
 
 /// The answer to a request for a pairing code. The code itself never leaves the server.
@@ -207,10 +195,42 @@ impl Owner {
             }
         }
         let Some(code) = new_code() else { return Asked::Failed };
-        announce(self.token.as_str(), &code);
-        g.code = Some((code, now, 0));
+        g.code = Some((code.clone(), now, 0));
         g.asked = Some(now);
+        drop(g);
+        self.announce(&code);
         Asked::Sent
+    }
+
+    /// Tells the person at the terminal of the server. Stderr, because stdout may carry output
+    /// of a command. A log keeps the line for good, which is harmless once the code is spent or
+    /// five minutes old.
+    ///
+    /// Called with the pairing lock released: a write to stderr can block (a full pipe, a
+    /// stopped terminal, a slow log), and holding the lock through it would stall every later
+    /// ask and pair and the worker thread they run on. The code is live a moment before it is
+    /// printed, which gives nobody anything.
+    #[cfg_attr(
+        not(test),
+        expect(clippy::unused_self, reason = "the test build records the server and its lock")
+    )]
+    fn announce(&self, code: &str) {
+        #[cfg(test)]
+        ANNOUNCED.lock().unwrap_or_else(PoisonError::into_inner).push((
+            self.token.as_str().to_owned(),
+            code.to_owned(),
+            self.pairing.try_lock().is_ok(),
+        ));
+        #[cfg(not(test))]
+        {
+            use std::io::Write as _;
+            let line = format!(
+                "gitterrace: sign-in code {} (one use, five minutes). Type it into the browser \
+                 page that asked, nowhere else.\n",
+                grouped(code)
+            );
+            std::io::stderr().write_all(line.as_bytes()).ok();
+        }
     }
 
     /// Spends `offered` against the pairing code: true once, for the live code. Every wrong
@@ -487,6 +507,12 @@ mod tests {
         let (_, code, _) = owner_with_code();
         assert_eq!(code.len(), super::CODE_LEN);
         assert!(code.bytes().all(|c| symbols.contains(&c)), "{code}");
+    }
+
+    #[test]
+    fn the_code_is_written_with_the_pairing_lock_released() {
+        let (o, _, _) = owner_with_code();
+        assert_eq!(super::announced_unlocked(o.token.as_str()), Some(true));
     }
 
     #[test]
