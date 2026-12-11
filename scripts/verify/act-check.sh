@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# make act-check [REV=main]: run ci.yml's fast tier (the Linux gate, deny, MSRV and the Docker
-# check) through act on a clean clone of one commit, then the browser checks in the Linux
-# Playwright container (browser-linux-run.sh), and on pass write .git/act-pass/<sha>,
-# which scripts/hooks/pre-push requires to push main.
+# make act-check [REV=main]: run ci.yml's fast tier (the Linux gate, deny, MSRV, the counted-work
+# gate and the Docker check) through act on a clean clone of one commit, then the browser checks
+# in the Linux Playwright container (browser-linux-run.sh), and on pass write
+# .git/act-pass/<sha>, which scripts/hooks/pre-push requires to push main.
 # A clean clone, so an uncommitted file can neither fix nor break the run. Needs act and docker.
 # Every job's full output goes to .git/act-logs/<sha>-<job>.log; a red job prints its error lines
 # and the log path, since act's console is gone once the run ends.
@@ -35,7 +35,7 @@ docker build -q -t gitterrace-act -f "$root/deploy/test/act.Dockerfile" "$root/d
   die "cannot build the runner image"
 logs="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)/act-logs"
 mkdir -p "$logs" || die "cannot make $logs"
-for job in check-linux deny msrv; do
+for job in check-linux deny msrv work-counts; do
   log="$logs/${sha:0:12}-$job.log"
   # pipefail (set above) makes the pipe's status act's, not tee's.
   if ! (cd "$tmp/r" && act workflow_call -W .github/workflows/lint-and-test.yml -j "$job" \
