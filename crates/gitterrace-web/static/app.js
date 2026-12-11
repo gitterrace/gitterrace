@@ -586,7 +586,9 @@
     bar = el("div", "gt-signin");
     bar.setAttribute("role", "region");
     bar.setAttribute("aria-label", "Read-only");
-    document.body.insertBefore(bar, document.body.firstChild);
+    // After the skip link, so the first Tab still lands on it and the next one on this bar.
+    var skip = document.querySelector("body > a.skip");
+    document.body.insertBefore(bar, skip ? skip.nextSibling : document.body.firstChild);
     ask();
   }
   window.gtOwner = { show: show };

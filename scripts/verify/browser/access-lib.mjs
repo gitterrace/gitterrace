@@ -46,6 +46,7 @@ const ROUTE_PAGE = {
   '/_dirty': 'json', '/_repos': 'write', '/_checkpoint': 'write', '/_viewed': 'write',
   '/_viewed/all': 'write', '/_findings': 'write', '/_launch': 'write',
   '/_settings/file': 'write', '/_settings/check': 'write',
+  '/_owner': 'json', '/_owner/pair': 'write', '/_owner/pair/redeem': 'write',
 };
 
 const NOT_A_PAGE = /^(fragment|bytes|json|stream|redirect|prefix|write|needs )/;
