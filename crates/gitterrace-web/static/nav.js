@@ -548,3 +548,27 @@
     } catch (e) {}
   }, 1000);
 })();
+
+// The actions note is rendered by the server and refreshed on show and focus. No timer: WebKit
+// caps connections per host. Nothing in an export, which has no server.
+(function () {
+  var noteEl = document.getElementById("actnote");
+  if (!noteEl || document.body.dataset.static !== undefined) return;
+  function pollNote() {
+    var off = document.querySelector('meta[name="gt-off"]');
+    if (document.hidden || (off && off.content.split(" ").indexOf("actions") >= 0)) return;
+    fetch("/_actions/status", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j) return;
+        if (!j.note) { noteEl.hidden = true; return; }
+        var line = noteEl.firstElementChild;
+        if (line.textContent !== j.note) line.textContent = j.note;
+        noteEl.hidden = false;
+      })
+      .catch(function () {});
+  }
+  pollNote();
+  document.addEventListener("visibilitychange", pollNote);
+  window.addEventListener("focus", pollNote);
+})();

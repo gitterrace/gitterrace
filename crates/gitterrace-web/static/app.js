@@ -117,46 +117,10 @@
       box.focus();
       return true;
     },
-    // Puts a position:fixed box beside `anchor`, using the box's measured size. An anchor that is
-    // scrolled out of view is ignored: the box goes top-center, under a pinned header or at 12vh
-    // like the centered overlays. It flips above the anchor when it would overflow below, and is
-    // clamped inside the viewport. It re-places on resize and on scroll (rather than closing on
-    // scroll) so a box stays glued to a visible trigger and long lists keep their place; a
-    // ResizeObserver covers content that arrives late.
+    // Puts a position:fixed box beside `anchor` (gtPlace, in tip.js) and keeps it there.
     place: function (box, anchor) {
-      var M = 8;
-      function go() {
-        if (!box.isConnected) return;
-        var vw = document.documentElement.clientWidth, vh = window.innerHeight;
-        var w = box.offsetWidth, h = box.offsetHeight;
-        var r = anchor && anchor.isConnected ? anchor.getBoundingClientRect() : null;
-        var seen = r && r.width + r.height > 0 && r.bottom > 0 && r.top < vh;
-        seen = seen && r.right > 0 && r.left < vw;
-        var left, top;
-        if (seen) {
-          left = r.left;
-          top = r.bottom + 6;
-          if (top + h > vh - M && r.top - 6 - h >= M) top = r.top - 6 - h;
-        } else {
-          var hd = document.querySelector("header.top");
-          var pinned = hd && /^(sticky|fixed)$/.test(getComputedStyle(hd).position);
-          left = (vw - w) / 2;
-          top = pinned ? hd.getBoundingClientRect().bottom + 8 : vh * 0.12;
-        }
-        box.style.left = Math.max(M, Math.min(left, vw - w - M)) + "px";
-        box.style.top = Math.max(M, Math.min(top, vh - h - M)) + "px";
-      }
-      go();
-      window.addEventListener("resize", go);
-      window.addEventListener("scroll", go, { passive: true });
-      var ro = window.ResizeObserver ? new ResizeObserver(go) : null;
-      if (ro) ro.observe(box);
-      ov.unplace = function () {
-        window.removeEventListener("resize", go);
-        window.removeEventListener("scroll", go);
-        if (ro) ro.disconnect();
-        ov.unplace = null;
-      };
+      var off = window.gtPlace(box, anchor);
+      ov.unplace = function () { off(); ov.unplace = null; };
     },
     unplace: null,
     close: function () {
@@ -484,26 +448,6 @@
 
   // Action menu: none in an export, which has no server.
   if (STATIC) return;
-  // The actions note is rendered by the server and refreshed on show and focus. No timer: WebKit
-  // caps connections per host.
-  var noteEl = document.getElementById("actnote");
-  function pollNote() {
-    if (!noteEl || document.hidden || OFF.indexOf("actions") >= 0) return;
-    fetch("/_actions/status", { cache: "no-store" })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) {
-        if (!j) return;
-        var line = noteEl.firstElementChild;
-        if (!j.note) { noteEl.hidden = true; return; }
-        if (line.textContent !== j.note) line.textContent = j.note;
-        noteEl.hidden = false;
-      })
-      .catch(function () {});
-  }
-  pollNote();
-  document.addEventListener("visibilitychange", pollNote);
-  window.addEventListener("focus", pollNote);
-
   var actions = false;
   function withActions(done) { actions = true; window.gtLazy("actions", done); }
   // A chord runs a user action, which needs a real key press: load at once.
