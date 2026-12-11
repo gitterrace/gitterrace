@@ -372,7 +372,7 @@ address, or one that outlived a restart of the server, reads but cannot save,
 and a bar at the top says so.
 
 1. Press **Sign in to this repo** in that bar.
-2. Read the code the server printed in its terminal (`sign-in code ABCD-EFGH`).
+2. Read the code the server printed in its terminal (`sign-in code ABCD-EFGH-JKMN`).
 3. Type it into the bar and press Enter.
 
 The code works once and for five minutes, and it never appears on a page. If

@@ -32,6 +32,8 @@ syntect.workspace = true
 two-face.workspace = true
 ammonia.workspace = true
 serde_json.workspace = true
+# The pairing code draws its symbols straight from the OS generator.
+getrandom = "0.4"
 regex = "1"
 csv = "1"
 calamine = { version = "0.39", default-features = false }

@@ -225,7 +225,8 @@ async fn a_browser_without_the_cookie_signs_in_with_the_code_from_the_terminal()
     assert_eq!(got.status, 403, "a foreign page with the right code: {}", got.head);
     assert!(!got.head.to_lowercase().contains("set-cookie"), "{}", got.head);
     let sent = both(&[]);
-    let wrong = request(addr, "POST", "/_owner/pair/redeem", &sent, r#"{"code":"AAAAAAAA"}"#).await;
+    let wrong =
+        request(addr, "POST", "/_owner/pair/redeem", &sent, r#"{"code":"AAAAAAAAAAAA"}"#).await;
     assert_eq!(wrong.status, 403, "{}", wrong.head);
     assert!(!wrong.head.to_lowercase().contains("set-cookie"), "{}", wrong.head);
 

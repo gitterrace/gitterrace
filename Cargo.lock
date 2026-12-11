@@ -1170,6 +1170,7 @@ dependencies = [
  "csv",
  "flate2",
  "futures-util",
+ "getrandom",
  "gitterrace-actions",
  "gitterrace-agents",
  "gitterrace-api",

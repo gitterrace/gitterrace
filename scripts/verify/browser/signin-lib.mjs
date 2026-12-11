@@ -15,7 +15,7 @@ export function checks(env) {
   const { r, browsers, bin, context } = env;
   const say = (ok, good, bad) => (ok ? r.ok(good) : r.fail(bad));
   const WAIT = { timeout: 15000 };
-  const CODE = /sign-in code ([A-Z2-9]{4})-([A-Z2-9]{4})/;
+  const CODE = /sign-in code ([0-9A-Z]{4})-([0-9A-Z]{4})-([0-9A-Z]{4})/;
 
   async function ownerSignIn() {
     for (const name of browsers) {
@@ -47,13 +47,13 @@ export function checks(env) {
             if (!m) await new Promise((x) => setTimeout(x, 100));
           }
           say(!!m, `${w}: the code is in the terminal`, `${w}: no code in the terminal`);
-          say(!(await p.content()).includes(m ? m[1] + m[2] : '@'), `${w}: the page never holds it`,
+          say(!(await p.content()).includes(m ? m[1] + m[2] + m[3] : '@'), `${w}: the page never holds it`,
             `${w}: the page holds the code`);
-          await p.locator('.gt-signin input').fill('AAAA-AAAA');
+          await p.locator('.gt-signin input').fill('AAAA-AAAA-AAAA');
           await p.locator('.gt-signin button:has-text("Sign in")').last().click();
           await p.waitForSelector('.gt-signin:has-text("Wrong")', WAIT);
           r.ok(`${w}: a wrong code is refused in words`);
-          await p.locator('.gt-signin input').fill(`${m[1]}-${m[2]}`.toLowerCase());
+          await p.locator('.gt-signin input').fill(`${m[1]}-${m[2]}-${m[3]}`.toLowerCase());
           await p.locator('.gt-signin input').press('Enter');
           await p.waitForSelector('.gt-signin', { state: 'detached', ...WAIT });
           r.ok(`${w}: the notice is gone after sign-in`);

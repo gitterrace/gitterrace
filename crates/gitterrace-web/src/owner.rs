@@ -16,7 +16,7 @@
 //! /_owner/pair/redeem`). Only the person who can read that terminal learns it. A code is
 //! single-use, lives five minutes, dies after five wrong guesses and is asked for at most once
 //! in twenty seconds, so another user of the machine, who can call both routes, gets no
-//! better than a few guesses in 2^39 per minute. Both routes demand same-origin fetch
+//! better than a few guesses in 2^60 per minute. Both routes demand same-origin fetch
 //! metadata and `Origin`, and the global guard demands a known `Host`, so another site and a
 //! rebound name get nothing.
 
@@ -37,8 +37,12 @@ const TICKET_TTL: Duration = Duration::from_secs(60);
 /// Unredeemed tickets kept: the oldest goes first, so a flood cannot grow memory. Not
 /// configurable: one launch needs one ticket, and the bound only caps a flood.
 const MAX_TICKETS: usize = 16;
-/// Characters of a pairing code, from 31 symbols: about 39 bits.
-const CODE_LEN: usize = 8;
+/// Symbols of a pairing code, each one of 32: 60 bits, drawn uniformly. The rate bounds below
+/// already make guessing hopeless at fewer bits; the margin is for a bound that a later change
+/// loosens and for a code read off a shared screen in part.
+const CODE_LEN: usize = 12;
+/// Symbols per group when the code is shown, so it is read and typed in three short pieces.
+const CODE_GROUP: usize = 4;
 /// How long a pairing code can be typed in.
 const CODE_TTL: Duration = Duration::from_secs(300);
 /// Wrong guesses a code survives. With `ASK_GAP` this bounds a guesser to a few tries a minute.
@@ -46,25 +50,48 @@ const PAIR_TRIES: u8 = 5;
 /// The least time between two codes, so a local client cannot flood the owner's terminal.
 const ASK_GAP: Duration = Duration::from_secs(20);
 
-/// The symbols of a code: no `0`, `O`, `1`, `I`, `L`, so one read off a terminal is typed right.
-const CODE_SYMBOLS: &str = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+/// The symbols of a code: Crockford's base32, digits and capitals without `I`, `L`, `O`, `U`.
+/// A fixed alphabet of exactly 32 lets one random byte give one uniform symbol (32 divides 256),
+/// and the reading rules in `typed_code` forgive the letters a person mistakes for digits.
+const CODE_SYMBOLS: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 
-/// A fresh code drawn from the system generator: symbols of a random token are kept, which
-/// leaves each of the 30 uniform. `None` when the generator fails.
+/// A fresh code from the system generator, one byte per symbol. `None` when the generator fails.
 fn new_code() -> Option<String> {
-    loop {
-        let t = Token::generate().ok()?;
-        let code: String = t
-            .as_str()
-            .chars()
-            .map(|c| c.to_ascii_uppercase())
-            .filter(|c| CODE_SYMBOLS.contains(*c))
-            .take(CODE_LEN)
-            .collect();
-        if code.len() == CODE_LEN {
-            return Some(code);
+    let mut raw = [0u8; CODE_LEN];
+    getrandom::fill(&mut raw).ok()?;
+    Some(raw.iter().map(|b| code_symbol(*b)).collect())
+}
+
+/// The symbol for a uniform byte: its low five bits, so each symbol takes exactly 8 of the 256
+/// byte values and none is favoured. No rejection loop, so no time or bias depends on the draw.
+fn code_symbol(b: u8) -> char {
+    char::from(CODE_SYMBOLS[usize::from(b & 0x1f)])
+}
+
+/// The code as shown: groups of `CODE_GROUP` joined by `-`.
+fn grouped(code: &str) -> String {
+    let mut out = String::with_capacity(code.len() + code.len() / CODE_GROUP);
+    for (i, c) in code.chars().enumerate() {
+        if i > 0 && i.is_multiple_of(CODE_GROUP) {
+            out.push('-');
         }
+        out.push(c);
     }
+    out
+}
+
+/// What a person typed, read as a code: case, spaces and dashes do not count, and the letters
+/// Crockford reads as digits (`O` as `0`, `I` and `L` as `1`) are read so.
+fn typed_code(offered: &str) -> String {
+    offered
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .map(|c| match c.to_ascii_uppercase() {
+            'O' => '0',
+            'I' | 'L' => '1',
+            c => c,
+        })
+        .collect()
 }
 
 /// Equality that takes the same time wherever the first difference is.
@@ -95,10 +122,9 @@ fn announce(secret: &str, code: &str) {
         use std::io::Write as _;
         let _ = secret;
         let line = format!(
-            "gitterrace: sign-in code {}-{} (one use, five minutes). Type it into the browser \
+            "gitterrace: sign-in code {} (one use, five minutes). Type it into the browser \
              page that asked, nowhere else.\n",
-            &code[..CODE_LEN / 2],
-            &code[CODE_LEN / 2..]
+            grouped(code)
         );
         std::io::stderr().write_all(line.as_bytes()).ok();
     }
@@ -196,11 +222,7 @@ impl Owner {
             g.code = None;
             return false;
         }
-        let typed: String = offered
-            .chars()
-            .filter(char::is_ascii_alphanumeric)
-            .map(|c| c.to_ascii_uppercase())
-            .collect();
+        let typed = typed_code(offered);
         if ct_eq(code.as_bytes(), typed.as_bytes()) {
             g.code = None;
             return true;
@@ -420,7 +442,7 @@ mod tests {
         let (o, code, now) = owner_with_code();
         assert_eq!(code.len(), super::CODE_LEN);
         assert!(!o.pair("", now));
-        let spelled = format!(" {}-{} ", &code[..4].to_lowercase(), &code[4..]);
+        let spelled = format!(" {} ", super::grouped(&code).to_lowercase());
         assert!(o.pair(&spelled, now));
         assert!(!o.pair(&code, now), "spent");
     }
@@ -429,7 +451,7 @@ mod tests {
     fn a_pairing_code_dies_after_a_few_wrong_guesses() {
         let (o, code, now) = owner_with_code();
         for _ in 0..super::PAIR_TRIES {
-            assert!(!o.pair("AAAAAAAA", now));
+            assert!(!o.pair("AAAAAAAAAAAA", now));
         }
         assert!(!o.pair(&code, now), "burned by the guesses");
     }
@@ -446,5 +468,31 @@ mod tests {
         assert!(matches!(o.ask(now + Duration::from_secs(1)), Asked::Wait(s) if s > 0));
         assert_eq!(o.ask(now + super::ASK_GAP), Asked::Sent);
         assert!(!o.pair(&first, now + super::ASK_GAP), "a new code replaces the old one");
+    }
+
+    #[test]
+    fn a_pairing_code_holds_at_least_sixty_uniform_bits() {
+        let symbols = super::CODE_SYMBOLS;
+        let distinct: std::collections::BTreeSet<u8> = symbols.iter().copied().collect();
+        assert_eq!(distinct.len(), symbols.len(), "no symbol twice");
+        let bits = super::CODE_LEN as f64 * (symbols.len() as f64).log2();
+        assert!(bits >= 60.0, "{bits} bits");
+        // Every byte value maps to a symbol, and each symbol takes the same share of them.
+        let mut hits = std::collections::BTreeMap::<char, usize>::new();
+        for b in 0..=u8::MAX {
+            *hits.entry(super::code_symbol(b)).or_default() += 1;
+        }
+        assert_eq!(hits.len(), symbols.len());
+        assert!(hits.values().all(|n| *n == 256 / symbols.len()), "{hits:?}");
+        let (_, code, _) = owner_with_code();
+        assert_eq!(code.len(), super::CODE_LEN);
+        assert!(code.bytes().all(|c| symbols.contains(&c)), "{code}");
+    }
+
+    #[test]
+    fn a_typed_code_forgives_case_dashes_and_lookalike_letters() {
+        assert_eq!(super::typed_code(" 0il1-abcd-wxyz "), "0111ABCDWXYZ");
+        assert_eq!(super::typed_code("o0O0"), "0000");
+        assert_eq!(super::grouped("0123456789AB"), "0123-4567-89AB");
     }
 }

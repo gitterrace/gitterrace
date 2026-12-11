@@ -58,7 +58,7 @@
     input.setAttribute("aria-label", "Sign-in code");
     input.autocomplete = "off";
     input.spellcheck = false;
-    input.maxLength = 12;
+    input.maxLength = 20;
     function submit() {
       send("/_owner/pair/redeem", { code: input.value }).then(function (r) {
         if (r.status === 204) { location.reload(); return; }

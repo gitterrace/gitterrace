@@ -158,9 +158,10 @@ nothing about who is asking, and a secret in a page is a secret given away.
   (`POST /_owner/pair/redeem`) and sets the same cookie. Threats and answers:
   another local user can call both routes but cannot read your terminal, and a
   code takes five wrong guesses at most, lives five minutes and is asked for
-  once in twenty seconds, which leaves a guesser a few tries a minute in about
-  2^39. Another site is refused by the same-origin and `Origin` checks, and a
-  rebound name by the `Host` check, so no foreign page can ask or redeem. A
+  once in twenty seconds, which leaves a guesser a few tries a minute in
+  2^60 (twelve symbols of 32, drawn uniformly). Another site is refused by
+  the same-origin and `Origin` checks, and a rebound name by the `Host` check,
+  so no foreign page can ask or redeem. A
   local user can still make the server print a code (a line on your terminal)
   or burn the live one with wrong guesses, which costs you a second request and
   never gives them the cookie. The trade-off: the code reaches the person who
