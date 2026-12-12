@@ -22,6 +22,8 @@ All notable changes are listed here. The format follows
 - xtask: share one budget guard between bytes and requests
 - Drop unused work::ENABLED
 - index: keep the store fixes inside the conventions test
+- Move three inline test modules out of line
+- service: merge the start and stop command builders
 
 ### Fixed
 

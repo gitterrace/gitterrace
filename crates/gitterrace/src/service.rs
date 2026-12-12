@@ -130,32 +130,23 @@ fn is_ours(file: &Path, kind: Kind) -> bool {
     })
 }
 
-/// The command that enables and starts the service.
-fn start_command(file: &Path, kind: Kind) -> Vec<String> {
-    match kind {
-        Kind::Systemd => {
+/// The command that enables and starts the service, or with `start` false stops it.
+fn service_command(file: &Path, kind: Kind, start: bool) -> Vec<String> {
+    match (kind, start) {
+        (Kind::Systemd, true) => {
             ["systemctl", "--user", "enable", "--now", UNIT_NAME].map(String::from).to_vec()
         }
-        Kind::Launchd => vec![
-            "launchctl".to_owned(),
-            "load".to_owned(),
-            "-w".to_owned(),
-            file.display().to_string(),
-        ],
-    }
-}
-
-fn stop_command(file: &Path, kind: Kind) -> Vec<String> {
-    match kind {
-        Kind::Systemd => {
+        (Kind::Systemd, false) => {
             ["systemctl", "--user", "disable", "--now", UNIT_NAME].map(String::from).to_vec()
         }
-        Kind::Launchd => vec![
-            "launchctl".to_owned(),
-            "unload".to_owned(),
-            "-w".to_owned(),
-            file.display().to_string(),
-        ],
+        (Kind::Launchd, _) => {
+            let verb = if start { "load" } else { "unload" };
+            ["launchctl", verb, "-w"]
+                .map(String::from)
+                .into_iter()
+                .chain([file.display().to_string()])
+                .collect()
+        }
     }
 }
 
@@ -204,7 +195,7 @@ pub(crate) fn run(
     }
     write_unit(&file, &text, spec.log.parent().filter(|_| kind == Kind::Launchd))?;
     println!("wrote {}", file.display());
-    let cmd = start_command(&file, kind);
+    let cmd = service_command(&file, kind, true);
     if now {
         run_command(&cmd)?;
         println!("ran: {}", cmd.join(" "));
@@ -240,12 +231,13 @@ fn uninstall(file: &Path, kind: Kind, now: bool) -> anyhow::Result<()> {
     }
     if now {
         // Best effort: the service may not be running.
-        let _ = run_command(&stop_command(file, kind));
+        let _ = run_command(&service_command(file, kind, false));
     }
     std::fs::remove_file(file).with_context(|| format!("removing {}", file.display()))?;
     println!("removed {}", file.display());
     if !now {
-        println!("stop it first, if running, with: {}", stop_command(file, kind).join(" "));
+        let stop = service_command(file, kind, false).join(" ");
+        println!("stop it first, if running, with: {stop}");
     }
     Ok(())
 }
