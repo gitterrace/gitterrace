@@ -34,7 +34,13 @@ export function checks(env) {
           { waitUntil: 'load' });
         const status = () => p.$eval('.find-status', (e) => e.textContent.trim());
         const at = async () => Number(/^(\d+) of/.exec(await status())?.[1] ?? 0);
-        const stepOf = (sel) => p.click(sel).then(() => p.waitForTimeout(100));
+        // A step is done when the find status names another match.
+        const stepOf = async (sel) => {
+          const was = await status();
+          await p.click(sel);
+          await p.waitForFunction((w) => document.querySelector('.find-status')
+            .textContent.trim() !== w, was, { timeout: 10000 });
+        };
 
         say(await p.$eval('.dt-next', (e) => e.disabled), `${where}: next starts disabled`,
           `${where}: next is enabled before a find`);

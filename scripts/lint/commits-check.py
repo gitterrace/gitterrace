@@ -23,6 +23,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
@@ -179,7 +180,7 @@ CARGO_ONLY_LINTS = (
 )
 
 
-def find_tool(name: str, which=shutil.which) -> str | None:
+def find_tool(name: str, which: Callable[[str], str | None] = shutil.which) -> str | None:
     """The repo's .tools/bin first, as lint prefers it, then PATH."""
     local = ROOT / ".tools" / "bin" / name
     if local.is_file() and os.access(local, os.X_OK):
@@ -188,7 +189,7 @@ def find_tool(name: str, which=shutil.which) -> str | None:
 
 
 def split_gates(
-    gates: list[tuple[str, list[str]]], which=shutil.which
+    gates: list[tuple[str, list[str]]], which: Callable[[str], str | None] = shutil.which
 ) -> tuple[list[tuple[str, list[str]]], list[str], list[str]]:
     """Gates to run (required tools resolved), skipped names, and gates missing a required tool."""
     keep: list[tuple[str, list[str]]] = []

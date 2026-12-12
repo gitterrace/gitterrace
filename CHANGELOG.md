@@ -67,6 +67,7 @@ All notable changes are listed here. The format follows
 - dev: copy the land-pass record home before the clone is swept
 - lint: fail commits-check when ruff is missing for a touched .py file
 - web: save the Actions form from a missing actions.toml
+- lint: type the new lint helpers and wait on the find status
 
 <!-- END GENERATED: unreleased -->
 

@@ -19,6 +19,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 DIR = ROOT / "scripts/verify/browser"
@@ -138,12 +139,12 @@ def launch_problems(files: dict[str, str]) -> list[str]:
 CLICKS = DIR / "clicks-table-lib.mjs"
 
 
-def click_table(text: str) -> list[dict]:
+def click_table(text: str) -> list[dict[str, Any]]:
     """The JSON after `export default` in the table module."""
     return json.loads(text.split("export default ", 1)[1].rstrip().rstrip(";"))
 
 
-def click_problems(table: list[dict], runner: str, libs: dict[str, str]) -> list[str]:
+def click_problems(table: list[dict[str, Any]], runner: str, libs: dict[str, str]) -> list[str]:
     """Each click-inventory entry is pressed by a case or has a reason, and says which.
 
     An entry is {family, key, case, selector} or {family, key, reason}. The case must be in ALL
