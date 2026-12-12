@@ -24,11 +24,17 @@ S
 done
 git config user.email t@example.org
 git config user.name t
-: >schwarzwald/config/lint.toml
-git add bin config
+printf '[run]\nshfmt_args = "-i 4 -ci"\n' >schwarzwald/config/lint.toml
+# A stub shfmt records its arguments: [run] shfmt_args reach it, the kit copy does not.
+printf '#!/bin/sh\necho "$*" >>"%s/shfmt-args"\n' "${SANDBOX}" >bin/shfmt
+chmod +x bin/shfmt
+mkdir -p vendor/schwarzwald/kit/tools
+echo 'echo ok' >own.sh
+echo 'echo ok' >vendor/schwarzwald/kit/tools/k.sh
+git add bin schwarzwald own.sh vendor
 git commit -qm case
 mkdir -p part/lint/lib part/configs
-cp "${here}/lib/pick-python.sh" part/lint/lib/
+cp "${here}/lib/pick-python.sh" "${here}/lib/config.py" "${here}/lib/pinned.sh" "${here}/lib/pinned.py" part/lint/lib/
 : >part/configs/drift.py
 awk '/^# The shared lints, each/ { exit } { print }' "${here}/run.sh" >part/lint/run.sh
 PATH="${PWD}/bin:${PATH}" bash part/lint/run.sh --repo "${PWD}" >out.txt 2>&1
@@ -37,6 +43,22 @@ if [[ $(cat "${SANDBOX}/drift-ran" 2>/dev/null) == python3.15 ]] && grep -q '^PA
   echo "ok   run.sh runs drift.py under the newest python"
 else
   echo "FAIL run.sh did not run drift.py under the newest python"
+  fail=1
+fi
+if [[ $(cat "${SANDBOX}/shfmt-args" 2>/dev/null) == "-d -i 4 -ci own.sh" ]]; then
+  echo "ok   run.sh gives shfmt [run] shfmt_args and skips the kit copy"
+else
+  echo "FAIL run.sh shfmt call: $(cat "${SANDBOX}/shfmt-args" 2>/dev/null)"
+  fail=1
+fi
+# A non-string shfmt_args stops run.sh with the reason, as config.load does.
+printf '[run]\nshfmt_args = ["-i", "4"]\n' >schwarzwald/config/lint.toml
+bad=$(PATH="${PWD}/bin:${PATH}" bash part/lint/run.sh --repo "${PWD}" 2>&1)
+rc=$?
+if [[ ${rc} != 0 && ${bad} == *"shfmt_args must be a string"* ]]; then
+  echo "ok   run.sh refuses a non-string shfmt_args"
+else
+  echo "FAIL run.sh with a list shfmt_args: rc=${rc} ${bad:0:300}"
   fail=1
 fi
 # A linter whose config is missing says so: a deleted .gitleaks.toml may not drop the secret scan.

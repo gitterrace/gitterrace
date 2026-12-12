@@ -37,9 +37,9 @@
 # new). stderr: stage lines, and on a failure or new findings the path of the kept raw log.
 # Exit: 0 nothing new outside the baseline, 1 new findings, 2 setup or docker error (with a remedy).
 set -uo pipefail
-export GIT_PAGER=cat PAGER=cat  # a pager on a terminal blocks a tool nobody is watching
+export GIT_PAGER=cat PAGER=cat # a pager on a terminal blocks a tool nobody is watching
 
-SONARQUBE_IMAGE='sonarqube@sha256:7b2296713a92b8ea0dd7a083a25faadc59376c9a1e6daf2744a89711c54ea1ba'  # community 26.11.0.134175
+SONARQUBE_IMAGE='sonarqube@sha256:7b2296713a92b8ea0dd7a083a25faadc59376c9a1e6daf2744a89711c54ea1ba' # community 26.11.0.134175
 SCANNER_IMAGE='sonarsource/sonar-scanner-cli@sha256:8bb84373f00346f9a579adb7ccb2999f8cd050ab7167fa9ae08a16069de03c84'
 CONTAINER=sonar-scan-server
 VOLUME=sonar-scan-data
@@ -54,42 +54,68 @@ fi
 
 update=0
 case "${1:-}" in
-  "") ;;
-  --update-baseline) update=1 ;;
-  *) echo "usage: sonar-scan.sh [--update-baseline]" >&2; exit 2 ;;
+"") ;;
+--update-baseline) update=1 ;;
+*)
+  echo "usage: sonar-scan.sh [--update-baseline]" >&2
+  exit 2
+  ;;
 esac
 
 # Progress: one stderr line when a stage starts and one when it ends, with the elapsed seconds.
 # Only stage names are printed here, never a token, password or URL with credentials.
-stage_name=""; stage_t=0
-stage() { stage_end; stage_name=$1; stage_t=$SECONDS; echo "sonar-scan: stage $1 start" >&2; }
+stage_name=""
+stage_t=0
+stage() {
+  stage_end
+  stage_name=$1
+  stage_t=$SECONDS
+  echo "sonar-scan: stage $1 start" >&2
+}
 stage_end() {
   [ -z "$stage_name" ] || echo "sonar-scan: stage $stage_name end $((SECONDS - stage_t))s" >&2
   stage_name=""
 }
 
-exec 3>&2  # die writes here, so a redirected command (>/dev/null 2>&1) cannot swallow it
-die() { # die <what failed> <remedy>
+exec 3>&2 # die writes here, so a redirected command (>/dev/null 2>&1) cannot swallow it
+die() {   # die <what failed> <remedy>
   [ -z "$stage_name" ] || echo "sonar-scan: stage $stage_name failed after $((SECONDS - stage_t))s" >&3
   stage_name=""
-  echo "sonar-scan: $1" >&3; echo "sonar-scan: remedy: $2" >&3; exit 2
+  echo "sonar-scan: $1" >&3
+  echo "sonar-scan: remedy: $2" >&3
+  exit 2
 }
 
 # bounded <seconds> <cmd...>: run the command, kill it after <seconds>; returns its status (143 on a kill).
 bounded() {
-  local secs=$1 p w rc; shift
-  "$@" & p=$!
-  ( sleep "$secs"; pkill -P "$p" 2>/dev/null; kill "$p" 2>/dev/null ) & w=$!
-  wait "$p"; rc=$?
-  pkill -P "$w" 2>/dev/null; kill "$w" 2>/dev/null; wait "$w" 2>/dev/null
+  local secs=$1 p w rc
+  shift
+  "$@" &
+  p=$!
+  (
+    sleep "$secs"
+    pkill -P "$p" 2>/dev/null
+    kill "$p" 2>/dev/null
+  ) &
+  w=$!
+  wait "$p"
+  rc=$?
+  pkill -P "$w" 2>/dev/null
+  kill "$w" 2>/dev/null
+  wait "$w" 2>/dev/null
   return "$rc"
 }
 
-scratch=""; child=""; watcher=""
+scratch=""
+child=""
+watcher=""
 cleanup() {
   local rc=$?
   trap - EXIT INT TERM HUP
-  [ -z "$watcher" ] || { pkill -P "$watcher" 2>/dev/null; kill "$watcher" 2>/dev/null; }
+  [ -z "$watcher" ] || {
+    pkill -P "$watcher" 2>/dev/null
+    kill "$watcher" 2>/dev/null
+  }
   [ -z "$child" ] || kill "$child" 2>/dev/null
   if command -v docker >/dev/null 2>&1; then
     # Each call is time-bound (SONAR_CLEANUP_TIMEOUT, default 30s), so a hung docker cannot hang the exit.
@@ -109,7 +135,8 @@ cleanup() {
       if mkdir -p "$keep" && chmod 700 "$keep" && mv "$log" "$dest"; then
         echo "sonar-scan: raw log kept at $dest" >&3
       else
-        echo "sonar-scan: could not move the raw log, it stays at $log" >&3; SONAR_KEEP_SCRATCH=1
+        echo "sonar-scan: could not move the raw log, it stays at $log" >&3
+        SONAR_KEEP_SCRATCH=1
       fi
     fi
     [ -n "${SONAR_KEEP_SCRATCH:-}" ] || rm -rf "$scratch"
@@ -122,18 +149,35 @@ trap 'exit 143' TERM
 trap 'exit 129' HUP
 
 # run_bg <cmd...>: run in the background and wait, so a signal reaches the trap at once.
-run_bg() { "$@" & child=$!; wait "$child"; local rc=$?; child=""; return "$rc"; }
+run_bg() {
+  "$@" &
+  child=$!
+  wait "$child"
+  local rc=$?
+  child=""
+  return "$rc"
+}
 
 # run_limited <seconds> <env var> <cmd...>: like run_bg, killed after <seconds>; then die naming the stage.
 run_limited() {
-  local secs=$1 var=$2; shift 2
+  local secs=$1 var=$2
+  shift 2
   local flag=$scratch/timedout
   rm -f "$flag"
-  "$@" & child=$!
-  ( sleep "$secs" && { : >"$flag"; kill "$child" 2>/dev/null; } ) & watcher=$!
-  wait "$child"; local rc=$?
-  pkill -P "$watcher" 2>/dev/null; kill "$watcher" 2>/dev/null; wait "$watcher" 2>/dev/null
-  watcher=""; child=""
+  "$@" &
+  child=$!
+  (sleep "$secs" && {
+    : >"$flag"
+    kill "$child" 2>/dev/null
+  }) &
+  watcher=$!
+  wait "$child"
+  local rc=$?
+  pkill -P "$watcher" 2>/dev/null
+  kill "$watcher" 2>/dev/null
+  wait "$watcher" 2>/dev/null
+  watcher=""
+  child=""
   if [ -e "$flag" ]; then
     die "stage ${stage_name:-?} timed out after ${secs}s ($var)" "raise $var, or check docker logs $CONTAINER and the machine load"
   fi
@@ -142,7 +186,10 @@ run_limited() {
 
 PY=""
 for cand in python3.15 python3.14 python3.13 python3.12 python3.11 python3; do
-  if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import tomllib' 2>/dev/null; then PY=$cand; break; fi
+  if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import tomllib' 2>/dev/null; then
+    PY=$cand
+    break
+  fi
 done
 [ -n "$PY" ] || die "no python with tomllib (3.11 or newer)" "install python 3.11 or newer"
 for tool in docker git curl; do
@@ -155,7 +202,8 @@ chmod 700 "$scratch"
 log=$scratch/sonar-raw.log
 : >"$log"
 
-settings=$("$PY" - "$cfgdir/sonar.toml" <<'PY'
+settings=$(
+  "$PY" - "$cfgdir/sonar.toml" <<'PY'
 import json, sys, tomllib, os
 p = sys.argv[1]
 d = tomllib.load(open(p, "rb")) if os.path.exists(p) else {}
@@ -171,9 +219,16 @@ exclusions=$(set_get exclusions "")
 admin_pw="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')Aa1!"
 token=""
 api_cfg() { # api_cfg <file> <user:pass> <path-and-query> [data...]
-  local f=$1 cred=$2 url=$3; shift 3
-  ( umask 077; { printf 'url = "%s%s"\nuser = "%s"\n' "$HOST_URL" "$url" "$cred"
-      local d; for d in "$@"; do printf 'data-urlencode = "%s"\n' "$d"; done; } >"$f" )
+  local f=$1 cred=$2 url=$3
+  shift 3
+  (
+    umask 077
+    {
+      printf 'url = "%s%s"\nuser = "%s"\n' "$HOST_URL" "$url" "$cred"
+      local d
+      for d in "$@"; do printf 'data-urlencode = "%s"\n' "$d"; done
+    } >"$f"
+  )
 }
 api() { # api <cfg-file>: print the response, nonzero on HTTP failure
   curl -sS -f -m "${SONAR_API_TIMEOUT:-15}" -K "$1"
@@ -182,15 +237,20 @@ api() { # api <cfg-file>: print the response, nonzero on HTTP failure
 stage container
 run_limited "${SONAR_DOCKER_TIMEOUT:-120}" SONAR_DOCKER_TIMEOUT docker volume create "$VOLUME" >/dev/null 2>&1
 if ! run_limited "${SONAR_DOCKER_TIMEOUT:-120}" SONAR_DOCKER_TIMEOUT docker run -d --name "$CONTAINER" -p "127.0.0.1:$PORT:9000" -e SONAR_ES_BOOTSTRAP_CHECKS_DISABLE=true \
-     -v "$VOLUME:/opt/sonarqube/data" --memory 4g "$SONARQUBE_IMAGE" >>"$log" 2>&1; then
+  -v "$VOLUME:/opt/sonarqube/data" --memory 4g "$SONARQUBE_IMAGE" >>"$log" 2>&1; then
   die "docker could not start the SonarQube container" "start the docker daemon, free port $PORT, remove a stale container with: docker rm -f $CONTAINER"
 fi
 
 stage up-wait
 api_cfg "$scratch/status.cfg" "" /api/system/status
-up=0; limit=${SONAR_UP_TIMEOUT:-240}; end=$((SECONDS + limit))
+up=0
+limit=${SONAR_UP_TIMEOUT:-240}
+end=$((SECONDS + limit))
 while [ "$SECONDS" -lt "$end" ]; do
-  if grep -q '"status" *: *"UP"' < <(api "$scratch/status.cfg" 2>/dev/null); then up=1; break; fi
+  if grep -q '"status" *: *"UP"' < <(api "$scratch/status.cfg" 2>/dev/null); then
+    up=1
+    break
+  fi
   run_bg sleep "${SONAR_POLL_SLEEP:-5}"
 done
 [ "$up" = 1 ] || die "stage up-wait timed out after ${limit}s (SONAR_UP_TIMEOUT)" "check docker logs $CONTAINER, give docker 4 GB of memory, raise SONAR_UP_TIMEOUT, re-run"
@@ -201,8 +261,8 @@ curl -sS -f -m "${SONAR_API_TIMEOUT:-15}" -X POST -K "$scratch/pw.cfg" >>"$log" 
 # A USER_TOKEN, not GLOBAL_ANALYSIS_TOKEN: an analysis token uploads a scan but gets 403 on
 # /api/hotspots/search. The admin's user token does both, on a server that lives for this run.
 api_cfg "$scratch/tok.cfg" "admin:$admin_pw" /api/user_tokens/generate "name=scan" "type=USER_TOKEN"
-token=$(curl -sS -f -m "${SONAR_API_TIMEOUT:-15}" -X POST -K "$scratch/tok.cfg" 2>>"$log" \
-  | "$PY" -c 'import json,sys;print(json.load(sys.stdin)["token"])') || die "could not create an API token" "re-run on a fresh container"
+token=$(curl -sS -f -m "${SONAR_API_TIMEOUT:-15}" -X POST -K "$scratch/tok.cfg" 2>>"$log" |
+  "$PY" -c 'import json,sys;print(json.load(sys.stdin)["token"])') || die "could not create an API token" "re-run on a fresh container"
 
 stage snapshot
 snap=$scratch/snap
@@ -212,7 +272,7 @@ git -C "$repo" archive HEAD | tar -x -C "$snap" || die "git archive HEAD failed"
 stage scanner
 export SONAR_HOST_URL=$HOST_URL SONAR_TOKEN=$token
 if ! run_limited "${SONAR_SCANNER_TIMEOUT:-300}" SONAR_SCANNER_TIMEOUT docker run --rm --name "$SCANNER_CONTAINER" --network host -v "$snap:/usr/src" -e SONAR_HOST_URL -e SONAR_TOKEN "$SCANNER_IMAGE" \
-     "-Dsonar.projectKey=$project_key" -Dsonar.sources=. "-Dsonar.exclusions=$exclusions" >>"$log" 2>&1; then
+  "-Dsonar.projectKey=$project_key" -Dsonar.sources=. "-Dsonar.exclusions=$exclusions" >>"$log" 2>&1; then
   die "the sonar scanner failed (see $log)" "check the log, make sure the docker daemon can pull $SCANNER_IMAGE"
 fi
 unset SONAR_TOKEN
@@ -220,10 +280,15 @@ unset SONAR_TOKEN
 # Wait for the server to finish processing the analysis report.
 stage ce-wait
 api_cfg "$scratch/ce.cfg" "$token:" "/api/ce/component?component=$project_key"
-ce_done=0; limit=${SONAR_CE_TIMEOUT:-240}; end=$((SECONDS + limit))
+ce_done=0
+limit=${SONAR_CE_TIMEOUT:-240}
+end=$((SECONDS + limit))
 while [ "$SECONDS" -lt "$end" ]; do
   ce=$(api "$scratch/ce.cfg" 2>/dev/null) || ce=""
-  if [ -n "$ce" ] && ! grep -q '"queue" *: *\[ *{' <<<"$ce"; then ce_done=1; break; fi
+  if [ -n "$ce" ] && ! grep -q '"queue" *: *\[ *{' <<<"$ce"; then
+    ce_done=1
+    break
+  fi
   run_bg sleep "${SONAR_POLL_SLEEP:-5}"
 done
 [ "$ce_done" = 1 ] || die "stage ce-wait timed out after ${limit}s (SONAR_CE_TIMEOUT)" "check docker logs $CONTAINER, raise SONAR_CE_TIMEOUT, re-run"
@@ -233,8 +298,8 @@ fetch_all() { # fetch_all <endpoint> <query> <outprefix>: pages of 500 into <out
   while [ "$p" -le 200 ]; do
     api_cfg "$scratch/page.cfg" "$token:" "$ep?$q&ps=500&p=$p"
     api "$scratch/page.cfg" >"$out.$p.json" || die "API call to $ep failed" "check docker logs $CONTAINER"
-    total=$("$PY" -c 'import json,sys;print(json.load(open(sys.argv[1]))["paging"]["total"])' "$out.$p.json") \
-      || die "bad API answer from $ep" "check $out.$p.json"
+    total=$("$PY" -c 'import json,sys;print(json.load(open(sys.argv[1]))["paging"]["total"])' "$out.$p.json") ||
+      die "bad API answer from $ep" "check $out.$p.json"
     [ $((p * 500)) -lt "$total" ] || break
     p=$((p + 1))
   done

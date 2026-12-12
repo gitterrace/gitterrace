@@ -29,11 +29,26 @@ out=""
 paths=()
 while [ $# -gt 0 ]; do
   case $1 in
-  --epoch) epoch=${2:?--epoch needs a number}; shift ;;
-  --base) base=${2:?--base needs a directory}; shift ;;
-  --prefix) prefix=${2:?--prefix needs a name}; shift ;;
-  -o) out=${2:?-o needs a file}; shift ;;
-  -h | --help) sed -n '2,18p' "${BASH_SOURCE[0]}"; exit 0 ;;
+  --epoch)
+    epoch=${2:?--epoch needs a number}
+    shift
+    ;;
+  --base)
+    base=${2:?--base needs a directory}
+    shift
+    ;;
+  --prefix)
+    prefix=${2:?--prefix needs a name}
+    shift
+    ;;
+  -o)
+    out=${2:?-o needs a file}
+    shift
+    ;;
+  -h | --help)
+    sed -n '2,18p' "${BASH_SOURCE[0]}"
+    exit 0
+    ;;
   -*) die "unknown option $1" "usage: repro-archive.sh [--epoch N] [--base DIR] [--prefix DIR] -o OUT PATH..." ;;
   *) paths+=("$1") ;;
   esac

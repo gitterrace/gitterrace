@@ -144,30 +144,30 @@ CORPUS
 # gate ships (the shared destructive rule ON). BLOCK, ALLOW, or NONE (no
 # verdict line).
 _bp_engine() {
-    local out
-    out=$(jq -cn --arg d "$1" --arg c "$2" \
-        '{event:"pre_tool",tool:"bash",cwd:$d,status:"ok",input:{command:$c}}' |
-        env "${UNSET_ENV[@]}" GUARD_REPO="$REPO" \
-            "${NEUTRAL_ENV[@]}" \
-            bash "$ENGINE" 2>/dev/null)
-    case "$out" in
-        *"verdict: block"*) printf BLOCK ;;
-        *"verdict: allow"*) printf ALLOW ;;
-        *) printf NONE ;;
-    esac
+  local out
+  out=$(jq -cn --arg d "$1" --arg c "$2" \
+    '{event:"pre_tool",tool:"bash",cwd:$d,status:"ok",input:{command:$c}}' |
+    env "${UNSET_ENV[@]}" GUARD_REPO="$REPO" \
+      "${NEUTRAL_ENV[@]}" \
+      bash "$ENGINE" 2>/dev/null)
+  case "$out" in
+  *"verdict: block"*) printf BLOCK ;;
+  *"verdict: allow"*) printf ALLOW ;;
+  *) printf NONE ;;
+  esac
 }
 _bp_cwd() {
-    case "$1" in
-        REPO) printf '%s' "$REPO" ;;
-        OUT) printf /tmp ;;
-        LNK) printf '%s' "$BP_LNK" ;;
-        *) ;;
-    esac
+  case "$1" in
+  REPO) printf '%s' "$REPO" ;;
+  OUT) printf /tmp ;;
+  LNK) printf '%s' "$BP_LNK" ;;
+  *) ;;
+  esac
 }
 _bp_cmd() {
-    local c="${1//\\n/$'\n'}"
-    c="${c//%LNK%/$BP_LNK}"
-    printf '%s' "${c//%REPO%/$REPO}"
+  local c="${1//\\n/$'\n'}"
+  c="${c//%LNK%/$BP_LNK}"
+  printf '%s' "${c//%REPO%/$REPO}"
 }
 # A symlink OUTSIDE the org that points into it: the lexical path never names the org.
 BP_LNK="$SELFTEST_ROOT/lnk"
@@ -183,87 +183,87 @@ printf 'echo hi\n' >"$REPO/.runs/bp-ok.sh"
 printf 'git %s\n' "$_bp_v" >"$REPO/.runs/bp-noshebang"
 chmod +x "$REPO/.runs/bp-noshebang"
 {
-    i=0
-    while [ "$i" -lt 7000 ]; do
-        printf 'echo line %s\n' "$i"
-        i=$((i + 1))
-    done
-    printf 'git %s\n' "$_bp_v"
+  i=0
+  while [ "$i" -lt 7000 ]; do
+    printf 'echo line %s\n' "$i"
+    i=$((i + 1))
+  done
+  printf 'git %s\n' "$_bp_v"
 } >"$REPO/.runs/bp-big.sh"
 sed 's/^echo/print/' "$REPO/.runs/bp-big.sh" | grep -v '^git' >"$REPO/.runs/bp-big.py"
 # The fallback judge, degraded and healthy, for every row of both corpora:
 # "<degraded> <healthy>" per line, in corpus order.
 bp_judged=$(
-    # shellcheck source=/dev/null
-    . "$GUARDS_SRC/rules/fallback/fail-closed.sh" || exit 1
-    # shellcheck disable=SC2034 # read by the sourced judge
-    GUARD_FALLBACK_ORG="$ORG" GUARD_TOOL=bash
-    while IFS='@' read -r fb eng cw cmd; do
-        [ -n "$fb" ] || continue
-        # shellcheck disable=SC2034
-        GUARD_CWD="$(_bp_cwd "$cw")" GUARD_CMD="$(_bp_cmd "$cmd")"
-        if guard_fallback_judge; then d=ALLOW; else d=BLOCK; fi
-        if GUARD_FALLBACK_HEALTHY=1 guard_fallback_judge; then h=ALLOW; else h=BLOCK; fi
-        printf '%s %s\n' "$d" "$h"
-    done <<<"$FC_BYPASS"
-    while IFS='@' read -r want cmd; do
-        [ -n "$want" ] || continue
-        # shellcheck disable=SC2034
-        GUARD_CWD="$REPO" GUARD_CMD="$cmd"
-        if guard_fallback_judge; then d=ALLOW; else d=BLOCK; fi
-        if GUARD_FALLBACK_HEALTHY=1 guard_fallback_judge; then h=ALLOW; else h=BLOCK; fi
-        printf '%s %s\n' "$d" "$h"
-    done <<<"$FC_CORPUS"
+  # shellcheck source=/dev/null
+  . "$GUARDS_SRC/rules/fallback/fail-closed.sh" || exit 1
+  # shellcheck disable=SC2034 # read by the sourced judge
+  GUARD_FALLBACK_ORG="$ORG" GUARD_TOOL=bash
+  while IFS='@' read -r fb eng cw cmd; do
+    [ -n "$fb" ] || continue
+    # shellcheck disable=SC2034
+    GUARD_CWD="$(_bp_cwd "$cw")" GUARD_CMD="$(_bp_cmd "$cmd")"
+    if guard_fallback_judge; then d=ALLOW; else d=BLOCK; fi
+    if GUARD_FALLBACK_HEALTHY=1 guard_fallback_judge; then h=ALLOW; else h=BLOCK; fi
+    printf '%s %s\n' "$d" "$h"
+  done <<<"$FC_BYPASS"
+  while IFS='@' read -r want cmd; do
+    [ -n "$want" ] || continue
+    # shellcheck disable=SC2034
+    GUARD_CWD="$REPO" GUARD_CMD="$cmd"
+    if guard_fallback_judge; then d=ALLOW; else d=BLOCK; fi
+    if GUARD_FALLBACK_HEALTHY=1 guard_fallback_judge; then h=ALLOW; else h=BLOCK; fi
+    printf '%s %s\n' "$d" "$h"
+  done <<<"$FC_CORPUS"
 )
 _bp_fail() {
-    printf '  FAIL %s\n' "$1"
-    FAIL_LOG="${FAIL_LOG}  FAIL $1
+  printf '  FAIL %s\n' "$1"
+  FAIL_LOG="${FAIL_LOG}  FAIL $1
 "
-    FAILED=1
+  FAILED=1
 }
 bp_n=0
 bp_inv=0
 {
-    while IFS='@' read -r fb eng cw cmd; do
-        [ -n "$fb" ] || continue
-        read -r d h <&3 || d=MISSING
-        bp_n=$((bp_n + 1))
-        c=$(_bp_cmd "$cmd")
-        label="[$cw] $(printf '%s' "$cmd" | tr '\n' '~')"
-        e=$(_bp_engine "$(_bp_cwd "$cw")" "$c")
-        CASES=$((CASES + 2))
-        if [ "$d" = "$fb" ]; then
-            printf '  ok   [%-6s] degraded judge: %s\n' "$d" "$label"
-        else
-            _bp_fail "expected $fb got $d -- degraded judge: $label"
-        fi
-        if [ "$e" = "$eng" ]; then
-            printf '  ok   [%-6s] engine: %s\n' "$e" "$label"
-        else
-            _bp_fail "expected $eng got $e -- engine: $label"
-        fi
-        # The invariant: whatever the healthy judge refuses, the engine refuses.
-        if [ "$h" = BLOCK ] && [ "$e" != BLOCK ]; then
-            _bp_fail "the engine is laxer than the shared deny list ($e) -- invariant: $label"
-        fi
-        bp_inv=$((bp_inv + 1))
-    done <<<"$FC_BYPASS"
-    # The same invariant over the original corpus, whose cwd is the checkout.
-    while IFS='@' read -r want cmd; do
-        [ -n "$want" ] || continue
-        read -r d h <&3 || d=MISSING
-        [ "$h" = BLOCK ] || continue
-        e=$(_bp_engine "$REPO" "$cmd")
-        bp_inv=$((bp_inv + 1))
-        [ "$e" = BLOCK ] || _bp_fail "the engine is laxer than the shared deny list ($e) -- invariant: $cmd"
-    done <<<"$FC_CORPUS"
+  while IFS='@' read -r fb eng cw cmd; do
+    [ -n "$fb" ] || continue
+    read -r d h <&3 || d=MISSING
+    bp_n=$((bp_n + 1))
+    c=$(_bp_cmd "$cmd")
+    label="[$cw] $(printf '%s' "$cmd" | tr '\n' '~')"
+    e=$(_bp_engine "$(_bp_cwd "$cw")" "$c")
+    CASES=$((CASES + 2))
+    if [ "$d" = "$fb" ]; then
+      printf '  ok   [%-6s] degraded judge: %s\n' "$d" "$label"
+    else
+      _bp_fail "expected $fb got $d -- degraded judge: $label"
+    fi
+    if [ "$e" = "$eng" ]; then
+      printf '  ok   [%-6s] engine: %s\n' "$e" "$label"
+    else
+      _bp_fail "expected $eng got $e -- engine: $label"
+    fi
+    # The invariant: whatever the healthy judge refuses, the engine refuses.
+    if [ "$h" = BLOCK ] && [ "$e" != BLOCK ]; then
+      _bp_fail "the engine is laxer than the shared deny list ($e) -- invariant: $label"
+    fi
+    bp_inv=$((bp_inv + 1))
+  done <<<"$FC_BYPASS"
+  # The same invariant over the original corpus, whose cwd is the checkout.
+  while IFS='@' read -r want cmd; do
+    [ -n "$want" ] || continue
+    read -r d h <&3 || d=MISSING
+    [ "$h" = BLOCK ] || continue
+    e=$(_bp_engine "$REPO" "$cmd")
+    bp_inv=$((bp_inv + 1))
+    [ "$e" = BLOCK ] || _bp_fail "the engine is laxer than the shared deny list ($e) -- invariant: $cmd"
+  done <<<"$FC_CORPUS"
 } 3<<<"$bp_judged"
 CASES=$((CASES + 1))
 bp_want=$(printf '%s\n' "$FC_BYPASS" | grep -c '@')
 if [ "$bp_n" -eq "$bp_want" ] && [ "$bp_n" -gt 0 ]; then
-    printf '  ok   [COUNT ] %s bypass rows judged, %s rows held to "healthy judge refuses => engine refuses"\n' "$bp_n" "$bp_inv"
+  printf '  ok   [COUNT ] %s bypass rows judged, %s rows held to "healthy judge refuses => engine refuses"\n' "$bp_n" "$bp_inv"
 else
-    _bp_fail "judged $bp_n of $bp_want bypass rows (did fail-closed.sh load?)"
+  _bp_fail "judged $bp_n of $bp_want bypass rows (did fail-closed.sh load?)"
 fi
 
 # The jcode adapter's own front door. jcode sends the whole input on stdin and
@@ -272,14 +272,14 @@ fi
 # it, and check for jq.
 # $1=copy $2=cwd $3=stdin ("-" for none) $4=env copy. Sets FC_RC, FC_OUT.
 _jc_run() {
-    if [ "$3" = - ]; then
-        FC_OUT=$(JCODE_HOOK_CWD="$2" JCODE_HOOK_TOOL_NAME=bash JCODE_HOOK_TOOL_INPUT="$4" \
-            env "${UNSET_ENV[@]}" ${JC_PATH:+PATH="$JC_PATH"} /bin/bash "$1/adapters/jcode-pre.sh" </dev/null 2>&1)
-    else
-        FC_OUT=$(printf '%s' "$3" | JCODE_HOOK_CWD="$2" JCODE_HOOK_TOOL_NAME=bash JCODE_HOOK_TOOL_INPUT="$4" \
-            env "${UNSET_ENV[@]}" ${JC_PATH:+PATH="$JC_PATH"} /bin/bash "$1/adapters/jcode-pre.sh" 2>&1)
-    fi
-    FC_RC=$?
+  if [ "$3" = - ]; then
+    FC_OUT=$(JCODE_HOOK_CWD="$2" JCODE_HOOK_TOOL_NAME=bash JCODE_HOOK_TOOL_INPUT="$4" \
+      env "${UNSET_ENV[@]}" ${JC_PATH:+PATH="$JC_PATH"} /bin/bash "$1/adapters/jcode-pre.sh" </dev/null 2>&1)
+  else
+    FC_OUT=$(printf '%s' "$3" | JCODE_HOOK_CWD="$2" JCODE_HOOK_TOOL_NAME=bash JCODE_HOOK_TOOL_INPUT="$4" \
+      env "${UNSET_ENV[@]}" ${JC_PATH:+PATH="$JC_PATH"} /bin/bash "$1/adapters/jcode-pre.sh" 2>&1)
+  fi
+  FC_RC=$?
 }
 fc=$(_fc_copy none)
 _jc_in() { jq -cn --arg c "$1" '{command:$c}'; }
@@ -321,4 +321,3 @@ _fc_expect 2 'Blocked' "jcode-pre without jq refuses a payload with the command 
 JC_PATH=/nonexistent _jc_run "$fc" "$fc" '{"command":"git reset --\u0068ard"}' ""
 _fc_expect 2 'Blocked' "jcode-pre without jq refuses a flag spelled with a \\u escape"
 rm -rf "$fc"
-

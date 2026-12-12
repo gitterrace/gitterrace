@@ -66,12 +66,18 @@
 # moves land-tip to the new tip and lists the rewritten commits in the landed ledger. It refuses
 # unequal trees, a new tip that is not main, and an old tip that is not land-tip.
 set -euo pipefail
-export GIT_PAGER=cat PAGER=cat  # a pager on a terminal blocks a tool nobody is watching
+export GIT_PAGER=cat PAGER=cat # a pager on a terminal blocks a tool nobody is watching
 # --sent-back <repo> <sha> <reason>: record a refused tip, then exit. Keyed by the tree, so the
 # same content re-offered under another commit is refused too.
 if [[ ${1:-} == --sent-back ]]; then
-  [[ $# == 4 ]] || { echo "usage: land.sh --sent-back <repo> <sha> <reason>" >&2; exit 1; }
-  [[ $3 =~ ^[0-9a-fA-F]{7,64}$ ]] || { echo "refused: '$3' is not a commit id (7 to 64 hex digits)" >&2; exit 1; }
+  [[ $# == 4 ]] || {
+    echo "usage: land.sh --sent-back <repo> <sha> <reason>" >&2
+    exit 1
+  }
+  [[ $3 =~ ^[0-9a-fA-F]{7,64}$ ]] || {
+    echo "refused: '$3' is not a commit id (7 to 64 hex digits)" >&2
+    exit 1
+  }
   tree=$(git -C "$2" rev-parse --verify --end-of-options "$3^{tree}") || exit 1
   blob=$(printf 'sent back %s: %s\n' "$3" "$4" | git -C "$2" hash-object -w --stdin)
   git -C "$2" update-ref "refs/gate/sent-back/$tree" "$blob"
@@ -82,18 +88,32 @@ fi
 # OK), move land-tip to the new tip and record it as landed. Only a rewrite that keeps the content
 # is accepted: the two trees must be equal, and the new tip must be main.
 if [[ ${1:-} == --rewritten ]]; then
-  [[ $# == 4 ]] || { echo "usage: land.sh --rewritten <repo> <old-tip> <new-tip>" >&2; exit 1; }
+  [[ $# == 4 ]] || {
+    echo "usage: land.sh --rewritten <repo> <old-tip> <new-tip>" >&2
+    exit 1
+  }
   for x in "$3" "$4"; do
-    [[ $x =~ ^[0-9a-fA-F]{7,64}$ ]] || { echo "refused: '$x' is not a commit id (7 to 64 hex digits)" >&2; exit 1; }
+    [[ $x =~ ^[0-9a-fA-F]{7,64}$ ]] || {
+      echo "refused: '$x' is not a commit id (7 to 64 hex digits)" >&2
+      exit 1
+    }
   done
   old=$(git -C "$2" rev-parse --verify --end-of-options "$3^{commit}") || exit 1
   new=$(git -C "$2" rev-parse --verify --end-of-options "$4^{commit}") || exit 1
   [ "$(git -C "$2" rev-parse "$old^{tree}")" = "$(git -C "$2" rev-parse "$new^{tree}")" ] ||
-    { echo "refused: the trees of $3 and $4 differ, so this is not a message-only rewrite" >&2; exit 1; }
-  [ "$(git -C "$2" rev-parse main)" = "$new" ] || { echo "refused: $4 is not main's tip" >&2; exit 1; }
-  c=$(git -C "$2" rev-parse --git-common-dir); [[ $c == /* ]] || c="$2/$c"
+    {
+      echo "refused: the trees of $3 and $4 differ, so this is not a message-only rewrite" >&2
+      exit 1
+    }
+  [ "$(git -C "$2" rev-parse main)" = "$new" ] || {
+    echo "refused: $4 is not main's tip" >&2
+    exit 1
+  }
+  c=$(git -C "$2" rev-parse --git-common-dir)
+  [[ $c == /* ]] || c="$2/$c"
   if [ -f "$c/land-tip" ] && [ "$(cat "$c/land-tip")" != "$old" ]; then
-    echo "refused: land-tip is $(cat "$c/land-tip"), not the old tip $3" >&2; exit 1
+    echo "refused: land-tip is $(cat "$c/land-tip"), not the old tip $3" >&2
+    exit 1
   fi
   echo "$new" >"$c/land-tip"
   touch "$c/landed"
@@ -104,9 +124,13 @@ if [[ ${1:-} == --rewritten ]]; then
 fi
 plan_mode=0 full_gate=0 no_gate=0 gate_change=0 no_cache=0
 while [[ ${1:-} == --full-gate || ${1:-} == --no-gate || ${1:-} == --plan || ${1:-} == --gate-change || ${1:-} == --no-cache ]]; do
-  case $1 in --full-gate) full_gate=1 ;; --no-gate) no_gate=1 ;; --plan) plan_mode=1 ;; --gate-change) gate_change=1 ;; --no-cache) no_cache=1 ;; esac; shift
+  case $1 in --full-gate) full_gate=1 ;; --no-gate) no_gate=1 ;; --plan) plan_mode=1 ;; --gate-change) gate_change=1 ;; --no-cache) no_cache=1 ;; esac
+  shift
 done
-usage() { sed -n '2,33s/^# \{0,1\}//p' "$0" >&2; exit 1; }
+usage() {
+  sed -n '2,33s/^# \{0,1\}//p' "$0" >&2
+  exit 1
+}
 GATE_FILES=(schwarzwald/config/land.toml scripts/land-check.sh)
 if [[ $plan_mode == 0 ]]; then
   if [[ -n ${LAND_REPO:-} && $# == 2 ]]; then set -- "${LAND_REPO}" "$@"; fi
@@ -120,30 +144,60 @@ else
 fi
 # A relative <repo> or <clone> is resolved here, before any cd: after the cd into the temporary
 # clone "." would name the clone, and the landing would never reach main.
-repo=$(cd "$repo" 2>/dev/null && pwd) || { echo "refused: no repository at '$repo'" >&2; exit 1; }
-clone=$(cd "$clone" 2>/dev/null && pwd) || { echo "refused: no clone at '$clone'" >&2; exit 1; }
+repo=$(cd "$repo" 2>/dev/null && pwd) || {
+  echo "refused: no repository at '$repo'" >&2
+  exit 1
+}
+clone=$(cd "$clone" 2>/dev/null && pwd) || {
+  echo "refused: no clone at '$clone'" >&2
+  exit 1
+}
 # Every rev a caller or a plan names is a hex object id, checked before any git call sees it: a
 # word starting with - would be taken as an option (--upload-pack=, --output=).
 is_oid() { [[ $1 =~ ^[0-9a-fA-F]{7,64}$ ]]; }
 if [[ $plan_mode == 0 ]]; then
-  is_oid "$sha" || { echo "refused: '$sha' is not a commit id (7 to 64 hex digits)" >&2; exit 1; }
+  is_oid "$sha" || {
+    echo "refused: '$sha' is not a commit id (7 to 64 hex digits)" >&2
+    exit 1
+  }
 else
-  is_oid "$base_arg" || { echo "refused: base '$base_arg' is not a commit id (7 to 64 hex digits)" >&2; exit 1; }
-  [[ -f $plan ]] || { echo "refused: no plan file $plan" >&2; exit 1; }
+  is_oid "$base_arg" || {
+    echo "refused: base '$base_arg' is not a commit id (7 to 64 hex digits)" >&2
+    exit 1
+  }
+  [[ -f $plan ]] || {
+    echo "refused: no plan file $plan" >&2
+    exit 1
+  }
   while read -r s mode extra; do
     [ -z "$s" ] && continue
-    is_oid "$s" || { echo "refused: plan line '$s' is not a commit id (7 to 64 hex digits)" >&2; exit 1; }
-    [[ -z $mode || $mode == fold ]] || { echo "refused: plan line '$s $mode': unknown mode '$mode', want fold or nothing" >&2; exit 1; }
-    [[ -z $extra ]] || { echo "refused: plan line '$s $mode $extra': unknown mode, too many words" >&2; exit 1; }
+    is_oid "$s" || {
+      echo "refused: plan line '$s' is not a commit id (7 to 64 hex digits)" >&2
+      exit 1
+    }
+    [[ -z $mode || $mode == fold ]] || {
+      echo "refused: plan line '$s $mode': unknown mode '$mode', want fold or nothing" >&2
+      exit 1
+    }
+    [[ -z $extra ]] || {
+      echo "refused: plan line '$s $mode $extra': unknown mode, too many words" >&2
+      exit 1
+    }
   done <"$plan"
 fi
 deny="$(cd "$(dirname "${BASH_SOURCE[0]}")/../rules" && pwd)/deny.toml"
 # The [partial_subject] patterns are Python regexes: read them with the first python3 >= 3.11.
 py=""
 for c in python3 python3.15 python3.14 python3.13 python3.12 python3.11; do
-  if command -v "$c" >/dev/null && "$c" -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then py=$c; break; fi
+  if command -v "$c" >/dev/null && "$c" -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+    py=$c
+    break
+  fi
 done
-[[ -n $py ]] || { echo "land.sh needs python 3.11 or newer to read deny.toml" >&2; exit 1; }
+[[ -n $py ]] || {
+  echo "land.sh needs python 3.11 or newer to read deny.toml" >&2
+  exit 1
+}
 partial() { # partial <subject>: succeeds when the subject is a partial step
   "$py" -c '
 import re, sys, tomllib
@@ -158,13 +212,24 @@ fetch_remote_main() {
   f=$(mktemp)
   GIT_TERMINAL_PROMPT=0 git fetch -q --no-tags -- "$1" main >"$f" 2>&1 &
   pid=$!
-  ( sleep "$limit"; kill "$pid" 2>/dev/null ) >/dev/null 2>&1 &
+  (
+    sleep "$limit"
+    kill "$pid" 2>/dev/null
+  ) >/dev/null 2>&1 &
   local dog=$!
   wait "$pid" || rc=$?
-  kill "$dog" 2>/dev/null || true; wait "$dog" 2>/dev/null || true
-  out=$(tr '\n' ' ' <"$f"); rm -f "$f"
-  if [ "$rc" != 0 ]; then echo "git fetch exited $rc within ${limit}s: $out"; return 1; fi
-  git rev-parse --verify -q 'FETCH_HEAD^{commit}' || { echo "no commit fetched"; return 1; }
+  kill "$dog" 2>/dev/null || true
+  wait "$dog" 2>/dev/null || true
+  out=$(tr '\n' ' ' <"$f")
+  rm -f "$f"
+  if [ "$rc" != 0 ]; then
+    echo "git fetch exited $rc within ${limit}s: $out"
+    return 1
+  fi
+  git rev-parse --verify -q 'FETCH_HEAD^{commit}' || {
+    echo "no commit fetched"
+    return 1
+  }
 }
 # landed_log <git log args...>: sha, author|committer identity, the dates, the subject
 landed_log() { git --no-pager log --format='%h %an <%ae>|%cn <%ce> %ad|%cd %s' --date=iso "$@"; }
@@ -206,18 +271,25 @@ gate_env() {
 make_retired() {
   local a err flags=() targets=() kept=() takes=""
   for a in "$@"; do
-    if [ -n "$takes" ]; then flags+=("$a"); takes=""; continue; fi
+    if [ -n "$takes" ]; then
+      flags+=("$a")
+      takes=""
+      continue
+    fi
     case $a in
-      -C | -f | -I | -o | -W | --directory | --file | --include-dir) flags+=("$a"); takes=1 ;;
-      -* | *=* | [0-9]*) flags+=("$a") ;;
-      *) targets+=("$a") ;;
+    -C | -f | -I | -o | -W | --directory | --file | --include-dir)
+      flags+=("$a")
+      takes=1
+      ;;
+    -* | *=* | [0-9]*) flags+=("$a") ;;
+    *) targets+=("$a") ;;
     esac
   done
   for a in "${targets[@]+"${targets[@]}"}"; do
     err=$(make "${flags[@]+"${flags[@]}"}" -n -q "$a" 2>&1 >/dev/null) || true
     case $err in
-      *"No rule to make target"*) echo "gate change: main's make target $a is skipped, the result's Makefile has no rule for it" >&2 ;;
-      *) kept+=("$a") ;;
+    *"No rule to make target"*) echo "gate change: main's make target $a is skipped, the result's Makefile has no rule for it" >&2 ;;
+    *) kept+=("$a") ;;
     esac
   done
   [ "${#kept[@]}" -gt 0 ] || return 1
@@ -255,7 +327,10 @@ cache_key() { # cache_key <base> <gate-changed>: a hash of everything but the co
 cache_hit() { # cache_hit <entry>: succeeds, with one note, for a fresh entry
   local f=$1 ts=0 when="" now
   [ -f "$f" ] || return 1
-  { read -r ts; read -r when; } <"$f" || true
+  {
+    read -r ts
+    read -r when
+  } <"$f" || true
   [[ $ts =~ ^[0-9]+$ ]] || return 1
   now=$(date +%s)
   { [ $((now - ts)) -lt "$CACHE_TTL" ] && [ "$ts" -le "$now" ]; } || return 1
@@ -277,10 +352,17 @@ gate_step() {
   if [ "$no_cache" = 0 ]; then
     [ -n "$skey" ] || skey=$(cache_key "$base" "$changed")
     k=$(printf '%s\nkind=%s\ncmd=%s\n' "$skey" "$kind" "$cmd" | git hash-object --stdin)
-    for f in "${fresh[@]+"${fresh[@]}"}"; do [ "$cmd" != "$f" ] || { k=""; break; }; done
+    for f in "${fresh[@]+"${fresh[@]}"}"; do [ "$cmd" != "$f" ] || {
+      k=""
+      break
+    }; done
     if [ -n "$k" ] && cache_hit "$cdir/$k"; then return 0; fi
   fi
-  out=$(gate_env "$@" 2>&1) || { echo "refused: $fail" >&2; gate_out "$out"; exit 1; }
+  out=$(gate_env "$@" 2>&1) || {
+    echo "refused: $fail" >&2
+    gate_out "$out"
+    exit 1
+  }
   [ -z "$k" ] || cache_store "$cdir" "$k" "== $cmd"$'\n'"$out"$'\n'
 }
 
@@ -310,7 +392,8 @@ run_gate() {
   # result tree: a candidate that edits land.toml or land-check.sh would otherwise pick its gate.
   changed=$(git --no-pager diff --name-only "$base" HEAD -- "${GATE_FILES[@]}")
   if [ -n "$changed" ] && [ "$gate_change" = 0 ]; then
-    echo "refused: the landing changes the landing gate ($(echo "$changed" | tr '\n' ' ')). Pass --gate-change to land it, and the candidate's gate judges it." >&2; exit 1
+    echo "refused: the landing changes the landing gate ($(echo "$changed" | tr '\n' ' ')). Pass --gate-change to land it, and the candidate's gate judges it." >&2
+    exit 1
   fi
   gd=$(mktemp -d "$tmp/gate.XXXX")
   for f in "${GATE_FILES[@]}"; do
@@ -331,14 +414,17 @@ run_gate() {
   [ -z "$hooks" ] || git config core.hooksPath "$hooks"
   while IFS= read -r -d '' item; do
     case $st in
-      0) if [ "$item" = -- ]; then seen=1 st=1; else gates+=("$item"); fi ;;
-      1) msgcmd=$item st=2 ;;
-      2) st=3 ;;
-      *) fresh+=("$item") ;;
+    0) if [ "$item" = -- ]; then seen=1 st=1; else gates+=("$item"); fi ;;
+    1) msgcmd=$item st=2 ;;
+    2) st=3 ;;
+    *) fresh+=("$item") ;;
     esac
   done < <(landing_cfg "$cfg")
   if [ -n "$changed" ]; then
-    [ "${#gates[@]}" -gt 0 ] || { echo "refused: the candidate's gate is empty, so nothing would judge this gate change" >&2; exit 1; }
+    [ "${#gates[@]}" -gt 0 ] || {
+      echo "refused: the candidate's gate is empty, so nothing would judge this gate change" >&2
+      exit 1
+    }
     # Every command of main's gate whose files the result still has runs as well: a candidate
     # cannot drop a check by rewriting the list, only by moving a file it runs. Every word with a
     # slash counts: a runner script that stayed put must not run a script that moved.
@@ -346,25 +432,46 @@ run_gate() {
     local -a ws=()
     while IFS= read -r -d '' mitem; do
       case $mst in
-        0) if [ "$mitem" = -- ]; then mseen=1 mst=1; continue; fi ;;
-        1) mst=2; continue ;;
-        2) mst=3; continue ;;
-        *) continue ;;
+      0) if [ "$mitem" = -- ]; then
+        mseen=1 mst=1
+        continue
+      fi ;;
+      1)
+        mst=2
+        continue
+        ;;
+      2)
+        mst=3
+        continue
+        ;;
+      *) continue ;;
       esac
       for mcmd in "${gates[@]}"; do [ "$mcmd" = "$mitem" ] && continue 2; done
       read -ra ws <<<"$mitem"
       w=""
-      for x in "${ws[@]}"; do case $x in */*) [ -e "$x" ] || { w=$x; break; } ;; esac; done
-      if [ -n "$w" ]; then echo "gate change: main's '$mitem' is skipped, $w is not in the result" >&2; continue; fi
+      for x in "${ws[@]}"; do case $x in */*) [ -e "$x" ] || {
+        w=$x
+        break
+      } ;; esac done
+      if [ -n "$w" ]; then
+        echo "gate change: main's '$mitem' is skipped, $w is not in the result" >&2
+        continue
+      fi
       if [ "${ws[0]:-}" = make ]; then
-        mitem=$(make_retired "${ws[@]:1}") || { echo "gate change: main's '$mitem' is skipped, the result's Makefile has none of its targets" >&2; continue; }
+        mitem=$(make_retired "${ws[@]:1}") || {
+          echo "gate change: main's '$mitem' is skipped, the result's Makefile has none of its targets" >&2
+          continue
+        }
       fi
       gates+=("$mitem")
     done < <(landing_cfg "$gd/land.toml")
   fi
   if [ "$seen" = 0 ]; then
     echo "landing gate: none configured (schwarzwald/config/land.toml [landing] is missing)" >&2
-    [ "$no_gate" = 1 ] || { echo "refused: no landing gate. Add [landing] to schwarzwald/config/land.toml, or pass --no-gate." >&2; exit 1; }
+    [ "$no_gate" = 1 ] || {
+      echo "refused: no landing gate. Add [landing] to schwarzwald/config/land.toml, or pass --no-gate." >&2
+      exit 1
+    }
   fi
   # Each command is cached on its own key (see gate_step).
   cdir=$(cache_dir)
@@ -385,15 +492,24 @@ run_gate() {
 }
 
 cd "$repo"
-[ "$(git symbolic-ref --short HEAD)" = main ] || { echo "not on main" >&2; exit 1; }
-[ -z "$(git status --porcelain)" ] || { echo "main tree is dirty" >&2; exit 1; }
+[ "$(git symbolic-ref --short HEAD)" = main ] || {
+  echo "not on main" >&2
+  exit 1
+}
+[ -z "$(git status --porcelain)" ] || {
+  echo "main tree is dirty" >&2
+  exit 1
+}
 # Opt-in (MAIN_CHECKOUT_LANDS_ONLY=1 in the product's guards.env): every commit since the last
 # landed tip (.git/land-tip) must be listed in <git-common-dir>/landed, since --no-verify skips
 # the hook. The ledger is local and never committed, so a landed message carries nothing extra.
 # Read through the guards' own loader, so every spelling the config shape allows counts.
 lands_only=0
 # shellcheck source=/dev/null
-. "$(dirname "${BASH_SOURCE[0]}")/../guards/config.sh" || { echo "land.sh cannot load guards/config.sh beside it" >&2; exit 1; }
+. "$(dirname "${BASH_SOURCE[0]}")/../guards/config.sh" || {
+  echo "land.sh cannot load guards/config.sh beside it" >&2
+  exit 1
+}
 guard_config_value schwarzwald/config/guards.env MAIN_CHECKOUT_LANDS_ONLY
 [ "$GUARD_CONFIG_VALUE" = 1 ] && lands_only=1
 common="$(git rev-parse --git-common-dir)"
@@ -405,16 +521,27 @@ tipfile="$common/land-tip" ledger="$common/landed"
 owner="$common/GATE-OWNER" locked=0 tmp=""
 # A token the hook did not spend (the merge failed, a signal) is emptied on every exit path.
 blessed=""
-cleanup() { [ -z "$blessed" ] || : >"$blessed"; [ -z "$tmp" ] || rm -rf "$tmp"; [ "$locked" = 0 ] || rm -f "$owner"; }
+cleanup() {
+  [ -z "$blessed" ] || : >"$blessed"
+  [ -z "$tmp" ] || rm -rf "$tmp"
+  [ "$locked" = 0 ] || rm -f "$owner"
+}
 trap cleanup EXIT
-take_lock() { ( set -C; printf '%s %s\n' "$$" "${LAND_SESSION:-pid}" >"$owner" ) 2>/dev/null; }
+take_lock() { (
+  set -C
+  printf '%s %s\n' "$$" "${LAND_SESSION:-pid}" >"$owner"
+) 2>/dev/null; }
 if ! take_lock; then
   read -r opid osess <"$owner" || opid=""
   if [[ $opid =~ ^[0-9]+$ ]] && kill -0 "$opid" 2>/dev/null; then
-    echo "refused: another gate holds this repository ($osess, pid $opid, $owner). One gate per clone." >&2; exit 1
+    echo "refused: another gate holds this repository ($osess, pid $opid, $owner). One gate per clone." >&2
+    exit 1
   fi
   rm -f "$owner"
-  take_lock || { echo "refused: could not take $owner" >&2; exit 1; }
+  take_lock || {
+    echo "refused: could not take $owner" >&2
+    exit 1
+  }
 fi
 locked=1
 if [ "$lands_only" = 1 ] && [ -f "$tipfile" ]; then
@@ -428,7 +555,10 @@ if [ "$lands_only" = 1 ] && [ -f "$tipfile" ]; then
     for c in $(git rev-list "$tip..HEAD"); do
       grep -qx "$c" "$ledger" 2>/dev/null && continue
       short=$(git rev-parse --short "$c")
-      refuse_unledgered() { echo "refused: $short sits between land-tip and HEAD and is not in the landed ledger$1. Move it to a worktree, then reset main to $(git rev-parse --short "$tip")." >&2; exit 1; }
+      refuse_unledgered() {
+        echo "refused: $short sits between land-tip and HEAD and is not in the landed ledger$1. Move it to a worktree, then reset main to $(git rev-parse --short "$tip")." >&2
+        exit 1
+      }
       git remote get-url "$remote" >/dev/null 2>&1 || refuse_unledgered " (no remote '$remote' to show it landed)"
       if [ -z "$origin_main" ]; then
         origin_main=$(fetch_remote_main "$remote") || refuse_unledgered " (fetching $remote main failed: $origin_main)"
@@ -444,13 +574,22 @@ fi
 if [ "$plan_mode" = 1 ]; then
   old=$(git -C "$clone" rev-parse HEAD)
   base=$(git rev-parse --verify --end-of-options "$base_arg^{commit}")
-  [ "$base" = "$(git rev-parse HEAD)" ] || { echo "refused: stale plan, base $(git rev-parse --short "$base") is not main's tip $(git rev-parse --short HEAD)" >&2; exit 1; }
+  [ "$base" = "$(git rev-parse HEAD)" ] || {
+    echo "refused: stale plan, base $(git rev-parse --short "$base") is not main's tip $(git rev-parse --short HEAD)" >&2
+    exit 1
+  }
   lastsha=$(awk 'NF {s=$1} END {print s}' "$plan")
-  [ -n "$lastsha" ] && [ "$(git -C "$clone" rev-parse --verify --end-of-options "$lastsha^{commit}")" = "$old" ] || { echo "refused: stale plan, it ends at ${lastsha:-nothing}, the clone HEAD is $(git rev-parse --short "$old")" >&2; exit 1; }
+  [ -n "$lastsha" ] && [ "$(git -C "$clone" rev-parse --verify --end-of-options "$lastsha^{commit}")" = "$old" ] || {
+    echo "refused: stale plan, it ends at ${lastsha:-nothing}, the clone HEAD is $(git rev-parse --short "$old")" >&2
+    exit 1
+  }
   while read -r s _; do
     [ -z "$s" ] && continue
     subj=$(git --no-pager -C "$clone" log -1 --format=%s --end-of-options "$s")
-    if partial "$subj"; then echo "refused: $s '$subj' is a partial step. Squash it into its change." >&2; exit 3; fi
+    if partial "$subj"; then
+      echo "refused: $s '$subj' is a partial step. Squash it into its change." >&2
+      exit 3
+    fi
   done <"$plan"
   tmp=$(mktemp -d)
   git clone -q "$clone" "$tmp/w"
@@ -459,27 +598,49 @@ if [ "$plan_mode" = 1 ]; then
   export GIT_AUTHOR_NAME=$name GIT_AUTHOR_EMAIL=$email GIT_COMMITTER_NAME=$name GIT_COMMITTER_EMAIL=$email LAND_TOOL=1
   cd "$tmp/w"
   git checkout -q --detach "$base"
-  t=$(date +%s); b=$(git --no-pager log -1 --format=%ct "$base"); zone=$(date +%z)
+  t=$(date +%s)
+  b=$(git --no-pager log -1 --format=%ct "$base")
+  zone=$(date +%z)
   [ "$t" -gt "$b" ] || t=$((b + 1))
   stamp=""
   while read -r s mode _; do
     [ -z "$s" ] && continue
     if [ "$mode" = fold ]; then
-      git cherry-pick -n --end-of-options "$s" >/dev/null 2>&1 || { echo "conflict: $s does not apply on $(git rev-parse --short "$base")" >&2; exit 2; }
+      git cherry-pick -n --end-of-options "$s" >/dev/null 2>&1 || {
+        echo "conflict: $s does not apply on $(git rev-parse --short "$base")" >&2
+        exit 2
+      }
     else
-      git cherry-pick --end-of-options "$s" >/dev/null 2>&1 || { echo "conflict: $s does not apply on $(git rev-parse --short "$base")" >&2; exit 2; }
-      stamp="$t $zone"; t=$((t + 1))
+      git cherry-pick --end-of-options "$s" >/dev/null 2>&1 || {
+        echo "conflict: $s does not apply on $(git rev-parse --short "$base")" >&2
+        exit 2
+      }
+      stamp="$t $zone"
+      t=$((t + 1))
     fi
     GIT_AUTHOR_DATE=$stamp GIT_COMMITTER_DATE=$stamp git commit -q --amend --no-edit --no-verify --date="$stamp"
   done <"$plan"
-  [ "$(git rev-parse 'HEAD^{tree}')" = "$(git -C "$clone" rev-parse "$old^{tree}")" ] || { echo "refused: the rebuilt tree differs from the plan's tree" >&2; exit 1; }
+  [ "$(git rev-parse 'HEAD^{tree}')" = "$(git -C "$clone" rev-parse "$old^{tree}")" ] || {
+    echo "refused: the rebuilt tree differs from the plan's tree" >&2
+    exit 1
+  }
   run_gate "$base"
   new=$(git rev-parse HEAD)
   cd "$repo"
-  [ -z "$(git status --porcelain)" ] || { echo "main tree is dirty" >&2; exit 1; }
+  [ -z "$(git status --porcelain)" ] || {
+    echo "main tree is dirty" >&2
+    exit 1
+  }
   git fetch -q "$tmp/w" "$new"
-  bless_main "$new"; git merge -q --ff-only "$new" >/dev/null 2>&1 || { echo "refused: not a fast-forward" >&2; exit 1; }
-  [ "$(git -C "$repo" rev-parse main)" = "$new" ] || { echo "refused: main did not move to $(git rev-parse --short "$new"), nothing recorded" >&2; exit 1; }
+  bless_main "$new"
+  git merge -q --ff-only "$new" >/dev/null 2>&1 || {
+    echo "refused: not a fast-forward" >&2
+    exit 1
+  }
+  [ "$(git -C "$repo" rev-parse main)" = "$new" ] || {
+    echo "refused: main did not move to $(git rev-parse --short "$new"), nothing recorded" >&2
+    exit 1
+  }
   git rev-list "$base..$new" >>"$ledger"
   if [ "$lands_only" = 1 ]; then git rev-parse HEAD >"$tipfile"; fi
   echo "landed plan as $(git rev-parse --short HEAD)"
@@ -489,22 +650,33 @@ fi
 
 git fetch -q -- "$clone" "$(git -C "$clone" rev-parse --verify --end-of-options "$sha^{commit}")" 2>/dev/null || git fetch -q -- "$clone"
 full=$(git rev-parse --verify --end-of-options "$sha^{commit}")
-[ "$(git rev-list --count "$full^!")" = 1 ] || { echo "not a single commit" >&2; exit 1; }
+[ "$(git rev-list --count "$full^!")" = 1 ] || {
+  echo "not a single commit" >&2
+  exit 1
+}
 # One change, one commit: a fixup, a re-bless or a style pass belongs inside its change.
 subj=$(git --no-pager log -1 --format=%s "$full")
 if partial "$subj"; then
-  echo "refused: '$subj' is a partial step. Squash it into its change and send that." >&2; exit 3
+  echo "refused: '$subj' is a partial step. Squash it into its change and send that." >&2
+  exit 3
 fi
 # Skip if the same change is already on main.
 pid=$(git --no-pager show "$full" | git patch-id --stable | cut -d' ' -f1)
 if grep -qx "$pid" < <(git --no-pager log --format=%H -200 main | xargs -I{} sh -c 'git --no-pager show {} | git patch-id --stable' | cut -d' ' -f1); then
-  echo "already on main: $sha"; exit 0
+  echo "already on main: $sha"
+  exit 0
 fi
 before=$(git rev-parse HEAD)
-git merge-base --is-ancestor "$before" "$full" || { echo "refused: $sha is not based on main's tip $(git rev-parse --short HEAD), rebase onto main first" >&2; exit 1; }
+git merge-base --is-ancestor "$before" "$full" || {
+  echo "refused: $sha is not based on main's tip $(git rev-parse --short HEAD), rebase onto main first" >&2
+  exit 1
+}
 # The landing cherry-picks one commit: a parent that is not main's tip would be dropped silently.
 parent=$(git rev-parse "$full^")
-[ "$parent" = "$before" ] || { echo "refused: $sha has an ancestor not on main: $(git rev-parse --short "$parent") sits between main's tip $(git rev-parse --short "$before") and it. Land that first, or send a rebased single commit." >&2; exit 1; }
+[ "$parent" = "$before" ] || {
+  echo "refused: $sha has an ancestor not on main: $(git rev-parse --short "$parent") sits between main's tip $(git rev-parse --short "$before") and it. Land that first, or send a rebased single commit." >&2
+  exit 1
+}
 now=$(date +%s)
 last=$(git --no-pager log -1 --format=%ct)
 [ "$now" -gt "$last" ] || now=$((last + 1))
@@ -518,21 +690,35 @@ cd "$tmp/w"
 git fetch -q "$repo" "$full"
 git checkout -q --detach "$before"
 if ! git cherry-pick --no-commit "$full" >/dev/null 2>&1; then
-  echo "conflict: rebase $sha onto main $(git -C "$repo" rev-parse --short HEAD) first" >&2; exit 2
+  echo "conflict: rebase $sha onto main $(git -C "$repo" rev-parse --short HEAD) first" >&2
+  exit 2
 fi
 # The message goes through -F, not -C: -C would keep the old author date.
 git --no-pager log -1 --format=%B "$full" | LAND_TOOL=1 GIT_AUTHOR_NAME=$name GIT_AUTHOR_EMAIL=$email \
   GIT_COMMITTER_NAME=$name GIT_COMMITTER_EMAIL=$email \
   GIT_AUTHOR_DATE="$now $zone" GIT_COMMITTER_DATE="$now $zone" \
   git commit -q --no-verify --cleanup=whitespace -F -
-[ "$(git rev-parse HEAD^)" = "$before" ] || { echo "unexpected parent" >&2; exit 1; }
+[ "$(git rev-parse HEAD^)" = "$before" ] || {
+  echo "unexpected parent" >&2
+  exit 1
+}
 run_gate "$before"
 landed=$(git rev-parse HEAD)
 cd "$repo"
-[ -z "$(git status --porcelain)" ] || { echo "main tree is dirty" >&2; exit 1; }
+[ -z "$(git status --porcelain)" ] || {
+  echo "main tree is dirty" >&2
+  exit 1
+}
 git fetch -q "$tmp/w" "$landed"
-bless_main "$landed"; git merge -q --ff-only "$landed" >/dev/null 2>&1 || { echo "refused: main moved during the gate, not a fast-forward" >&2; exit 1; }
-[ "$(git rev-parse main)" = "$landed" ] || { echo "refused: main did not move to $(git rev-parse --short "$landed"), nothing recorded" >&2; exit 1; }
+bless_main "$landed"
+git merge -q --ff-only "$landed" >/dev/null 2>&1 || {
+  echo "refused: main moved during the gate, not a fast-forward" >&2
+  exit 1
+}
+[ "$(git rev-parse main)" = "$landed" ] || {
+  echo "refused: main did not move to $(git rev-parse --short "$landed"), nothing recorded" >&2
+  exit 1
+}
 new=$(git rev-parse --short HEAD)
 git rev-parse HEAD >>"$ledger"
 if [ "$lands_only" = 1 ]; then git rev-parse HEAD >"$tipfile"; fi

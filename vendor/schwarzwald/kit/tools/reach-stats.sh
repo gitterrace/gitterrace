@@ -27,17 +27,24 @@
 set -uo pipefail
 
 die() { # die <what failed> <remedy>
-  echo "reach-stats: $1" >&2; echo "reach-stats: remedy: $2" >&2; exit 2
+  echo "reach-stats: $1" >&2
+  echo "reach-stats: remedy: $2" >&2
+  exit 2
 }
 
-json=0; traffic=1; roots=()
+json=0
+traffic=1
+roots=()
 while [ $# -gt 0 ]; do
   case $1 in
-    --json) json=1 ;;
-    --no-traffic) traffic=0 ;;
-    -h | --help) sed -n '2,24p' "${BASH_SOURCE[0]}"; exit 0 ;;
-    -*) die "unknown option $1" "usage: reach-stats.sh [--json] [--no-traffic] [product-root ...]" ;;
-    *) roots+=("$1") ;;
+  --json) json=1 ;;
+  --no-traffic) traffic=0 ;;
+  -h | --help)
+    sed -n '2,24p' "${BASH_SOURCE[0]}"
+    exit 0
+    ;;
+  -*) die "unknown option $1" "usage: reach-stats.sh [--json] [--no-traffic] [product-root ...]" ;;
+  *) roots+=("$1") ;;
   esac
   shift
 done
@@ -49,7 +56,10 @@ fi
 
 PY=""
 for cand in python3.15 python3.14 python3.13 python3.12 python3.11 python3; do
-  if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import tomllib' 2>/dev/null; then PY=$cand; break; fi
+  if command -v "$cand" >/dev/null 2>&1 && "$cand" -c 'import tomllib' 2>/dev/null; then
+    PY=$cand
+    break
+  fi
 done
 [ -n "$PY" ] || die "no python with tomllib (3.11 or newer)" "install python 3.11 or newer"
 command -v gh >/dev/null 2>&1 || die "gh is not installed" "install the GitHub CLI (https://cli.github.com) and re-run"

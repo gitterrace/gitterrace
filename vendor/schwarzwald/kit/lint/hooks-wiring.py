@@ -38,6 +38,9 @@ SHIMS = {
     "post-commit": "post-commit",
     "reference-transaction": "reference-transaction",
 }
+# Hook names git runs that the kit ships no hook for. A product's own hook of that name (a pre-push
+# with its release rules) is product logic: it is listed on [hooks] extra, never a kit shim.
+GIT_HOOKS = {"pre-push", "prepare-commit-msg", "post-merge", "post-checkout", "pre-rebase", "pre-merge-commit"}
 
 
 def shim_text(kit: str, target: str) -> str:
@@ -105,6 +108,11 @@ def problems(root: Path, hooks: dict, installed: bool) -> list[str]:
     for p in sorted(mode):
         base = p[len(d) + 1 :]
         if base in used or base in hooks["extra"] or p in hooks["extra"] or p in called:
+            continue
+        if base in GIT_HOOKS and base not in SHIMS:
+            # No kit hook to exec, so no shim: the product's own hook, declared where it is reviewed.
+            out.append(f"{p}: the kit ships no {base} hook, so a product {base} goes on [hooks] extra "
+                       f'(extra = ["{base}"]) or is called by a pre_commit_checks command')
             continue
         out.append(f"{p}: in the hooks dir but no shim, no pre_commit_checks command and not on [hooks] extra")
     if installed:

@@ -15,7 +15,10 @@ root="${COMMIT_MSG_REPO:-$(git rev-parse --show-toplevel)}"
 
 # shellcheck source=../lint/lib/pick-python.sh
 . "${lint}/lib/pick-python.sh"
-pick_py || { echo "commit-msg: needs python 3.11 or newer" >&2; exit 1; }
+pick_py || {
+  echo "commit-msg: needs python 3.11 or newer" >&2
+  exit 1
+}
 py=${PY}
 
 msg=$1
@@ -30,7 +33,10 @@ fi
 (cd "${root}" && bash "${hooks}/stale-index.sh" "${msg}") || exit 1
 rc=0
 for rule in internal-refs personal-data own-shas; do
-  out=$("$py" "${lint}/${rule}.py" --repo "${root}" --message "${msg}" 2>&1) || { printf '%s\n' "${out}" >&2; rc=1; }
+  out=$("$py" "${lint}/${rule}.py" --repo "${root}" --message "${msg}" 2>&1) || {
+    printf '%s\n' "${out}" >&2
+    rc=1
+  }
 done
 # The product's own message checks ([hooks] commit_msg_checks in lint.toml): commands run through bash
 # from the repo root with the message file as $1, after the kit's. A product keeps stricter rules
@@ -44,7 +50,10 @@ if [[ -f ${conf} ]]; then
       rc=1
       continue
     fi
-    (cd "${root}" && bash -c "${c}" commit-msg "${msg}") || { echo "commit-msg: check failed: ${c}" >&2; rc=1; }
+    (cd "${root}" && bash -c "${c}" commit-msg "${msg}") || {
+      echo "commit-msg: check failed: ${c}" >&2
+      rc=1
+    }
   done < <("$py" -c '
 import sys, tomllib
 for c in tomllib.load(open(sys.argv[1], "rb")).get("hooks", {}).get("commit_msg_checks", []): print("!multiline: " + c.splitlines()[0] if "\n" in c.strip() else c)

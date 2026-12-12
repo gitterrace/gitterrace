@@ -14,7 +14,9 @@ site`). A page fails on:
   4. A script that is not site/theme.js (once, in the head), site/outline.js (once, ending the
      body) or site/viewer.js (once, after outline.js, on a page with a .shots row and only there),
      by its sha256, or a page without them. `<html data-theme>` names one of the themes.
-  5. A Content-Security-Policy meta that differs from site/csp.txt.
+  5. A Content-Security-Policy meta that differs from site/csp.txt narrowed to the page: without
+     frame-ancestors, script-src keeping only the hashes of the inline scripts the page carries
+     (page_policy; a generator calls page_meta). The host header stays the whole csp.txt.
   6. The head's stylesheets: separate links in frame order (fonts, tokens, frame.css, landing.css
      on a landing only, x.css) or one bundled stylesheet that holds frame.css (and landing.css on
      a landing) in that order.
@@ -22,8 +24,9 @@ site`). A page fails on:
      which must stay as text.
 A landing page's main is the product's own: only the header, footer, policy, inline styles
 and the script hash are read there, and its x- classes are not counted. A landing may also carry
-site/landing.js once (the carousel tabs) and inline scripts inside main that hash to `[frame] script_hashes`; the meta policy then is csp.txt
-with those hashes added to script-src, and a declared hash no page uses fails.
+site/landing.js once (the carousel tabs) and inline scripts inside main that hash to `[frame] script_hashes`; the policy then is csp.txt
+with those hashes added to script-src (each page's meta naming only those it carries), and a
+declared hash no page uses fails.
 The part's own stylesheets fail on a colour literal in frame.css or landing.css, or a var()
 naming a custom property the token files (site/tokens/*.css) do not define.
 
@@ -147,6 +150,42 @@ def with_hashes(policy: str, extra: list[str]) -> str:
     return "; ".join(d + " " + add if d.startswith("script-src ") and extra else d for d in policy.split("; "))
 
 
+SHA_SOURCE = re.compile(r"'sha256-([A-Za-z0-9+/]{43}=)'")
+
+
+def page_policy(policy: str, carried: set[str]) -> str:
+    """The meta policy of one page: `policy` without frame-ancestors (a meta ignores it), its
+    script-src keeping only the hashes of the inline scripts the page carries, in csp.txt order. A
+    page admits no script it does not hold (landing.js only on the landing, viewer.js only beside
+    a .shots row). The host's header keeps the whole csp.txt, which covers every page."""
+    out = []
+    for d in policy.split("; "):
+        if d.startswith("frame-ancestors"):
+            continue
+        if d.startswith("script-src "):
+            kept = [w for w in d.split(" ")[1:] if not (m := SHA_SOURCE.fullmatch(w)) or m.group(1) in carried]
+            d = "script-src " + (" ".join(kept) or "'none'")
+        out.append(d)
+    return "; ".join(out)
+
+
+def is_data(script) -> bool:
+    """A structured data block (ld+json): never run, so no policy names it."""
+    return script.attrs.get("type", "").lower() == "application/ld+json"
+
+
+def carried_hashes(html: str) -> set[str]:
+    """The hash of every inline script that runs on the page."""
+    t = Tree()
+    t.feed(html)
+    return {outline_hash(s.text) for s in t.root.find("script") if "src" not in s.attrs and not is_data(s)}
+
+
+def page_meta(html: str, policy: str) -> str:
+    """The meta policy a generator writes into `html` (built with any policy in its meta)."""
+    return page_policy(policy, carried_hashes(html))
+
+
 def hash_problems(extra: list[str]) -> list[str]:
     """A declared hash is base64 of a sha256 and nothing else: the value lands in the policy, so a
     stray quote or semicolon would add a directive."""
@@ -248,20 +287,23 @@ def page_problems(html: str, sha: dict[str, str], policy: str, extra: list[str] 
     t.feed(html)
     out: list[str] = []
     # Structured data is not run, so the policy needs no hash for it: it only has to parse.
-    data = [s for s in t.root.find("script") if s.attrs.get("type", "").lower() == "application/ld+json"]
+    data = [s for s in t.root.find("script") if is_data(s)]
     doc = one(t.root.find("html"))
     if not doc or not doc.attrs.get("lang"):
         out.append("no <html lang>")
     if not doc or doc.attrs.get("data-theme") not in THEMES:
         out.append(f"<html data-theme> is not one of {', '.join(THEMES)}")
     # A meta policy ignores frame-ancestors (the host's header carries it), so the meta is the
-    # policy without it. It must come before the head's script, or that script runs unpoliced.
-    meta_policy = "; ".join(d for d in policy.split("; ") if not d.startswith("frame-ancestors"))
+    # policy without it, narrowed to the scripts this page carries. It must come before the
+    # head's script, or that script runs unpoliced.
+    meta_policy = page_policy(policy, {outline_hash(s.text) for s in t.root.find("script")
+                                       if s not in data and "src" not in s.attrs})
     metas = [m for m in t.root.find("meta") if m.attrs.get("http-equiv", "").lower() == "content-security-policy"]
     if len(metas) != 1:
         out.append(f"{len(metas)} Content-Security-Policy metas, need 1")
     elif metas[0].attrs.get("content", "").strip() != meta_policy:
-        out.append("Content-Security-Policy differs from site/csp.txt (without frame-ancestors)")
+        out.append("Content-Security-Policy differs from site/csp.txt narrowed to the scripts this page carries "
+                   "(without frame-ancestors)")
     elif metas[0].parent is not None and any(
             k.tag == "script" and k not in data for k in children(metas[0].parent)[:children(metas[0].parent).index(metas[0])]):
         out.append("a script comes before the Content-Security-Policy meta")

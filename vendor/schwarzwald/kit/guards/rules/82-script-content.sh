@@ -7,34 +7,34 @@
 
 guard_register script_content
 guard_rule_script_content() {
-    case "$GUARD_TOOL" in write | edit | multiedit | apply_patch) ;; *) return 0 ;; esac
-    [ -n "${GUARD_CONTENT:-}" ] || return 0
-    guard_is_script_path "${GUARD_FILE:-}" || return 0
-    local tool="$GUARD_TOOL" cmd="${GUARD_CMD:-}" head="${GUARD_HEAD_CACHE:-}" body="" line r
-    # Comment lines are prose about the code, not code.
-    while IFS= read -r line || [ -n "$line" ]; do
-        case "${line#"${line%%[![:space:]]*}"}" in '#'* | '') continue ;; esac
-        body="$body$line"$'\n'
-    done <<<"$GUARD_CONTENT"
-    [ -n "$body" ] || return 0
-    GUARD_TOOL=bash
-    GUARD_CMD="$body"
-    _guard_head_fill
-    for r in broad_process_kill git_stash git_checkout_discards containment; do
-        "guard_rule_$r" || true
-        [ "$GUARD_VERDICT" = block ] && break
-    done
-    # The destructive class through its one definition, the fallback's deny list, not the
-    # destructive_class rule: that rule stands down when the selftest isolates a dedicated rule.
-    if [ "$GUARD_VERDICT" != block ] &&
-        ! GUARD_EVENT=pre_tool GUARD_FALLBACK_HEALTHY=1 GUARD_FALLBACK_ORG="$GUARD_ORG" guard_fallback_judge; then
-        guard_block "$GUARD_FALLBACK_REASON" \
-            "This is the destructive class, written into a script: running it would do the same."
-    fi
-    GUARD_TOOL="$tool"
-    GUARD_CMD="$cmd"
-    GUARD_HEAD_CACHE="$head"
-    [ "$GUARD_VERDICT" = block ] &&
-        printf '         (in the script %s: running it would do this)\n' "${GUARD_FILE##*/}" >&2
-    return 0
+  case "$GUARD_TOOL" in write | edit | multiedit | apply_patch) ;; *) return 0 ;; esac
+  [ -n "${GUARD_CONTENT:-}" ] || return 0
+  guard_is_script_path "${GUARD_FILE:-}" || return 0
+  local tool="$GUARD_TOOL" cmd="${GUARD_CMD:-}" head="${GUARD_HEAD_CACHE:-}" body="" line r
+  # Comment lines are prose about the code, not code.
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "${line#"${line%%[![:space:]]*}"}" in '#'* | '') continue ;; esac
+    body="$body$line"$'\n'
+  done <<<"$GUARD_CONTENT"
+  [ -n "$body" ] || return 0
+  GUARD_TOOL=bash
+  GUARD_CMD="$body"
+  _guard_head_fill
+  for r in broad_process_kill git_stash git_checkout_discards containment; do
+    "guard_rule_$r" || true
+    [ "$GUARD_VERDICT" = block ] && break
+  done
+  # The destructive class through its one definition, the fallback's deny list, not the
+  # destructive_class rule: that rule stands down when the selftest isolates a dedicated rule.
+  if [ "$GUARD_VERDICT" != block ] &&
+    ! GUARD_EVENT=pre_tool GUARD_FALLBACK_HEALTHY=1 GUARD_FALLBACK_ORG="$GUARD_ORG" guard_fallback_judge; then
+    guard_block "$GUARD_FALLBACK_REASON" \
+      "This is the destructive class, written into a script: running it would do the same."
+  fi
+  GUARD_TOOL="$tool"
+  GUARD_CMD="$cmd"
+  GUARD_HEAD_CACHE="$head"
+  [ "$GUARD_VERDICT" = block ] &&
+    printf '         (in the script %s: running it would do this)\n' "${GUARD_FILE##*/}" >&2
+  return 0
 }

@@ -48,7 +48,10 @@ rm -r config
 mv "${SANDBOX}/lint.toml" schwarzwald/config/lint.toml
 printf '[commit]\nallow_prefix = "a[$(touch %s/pwned)]b"\n' "${SANDBOX}" >schwarzwald/config/lint.toml
 expect "a prefix holding a command substitution still refuses" 1
-[[ -e ${SANDBOX}/pwned ]] && { echo "  FAIL the prefix ran a command"; fail=1; }
+[[ -e ${SANDBOX}/pwned ]] && {
+  echo "  FAIL the prefix ran a command"
+  fail=1
+}
 printf '[commit]\nallow_prefix = "DEMO_"\n' >schwarzwald/config/lint.toml
 
 # Case 1 alone: the old index re-adds b, which HEAD cut, and carries HEAD's other paths.

@@ -14,7 +14,7 @@
 # then run this: with no such commit yet the date is HEAD's committer date and the lint fails
 # after the bump if that day differs.
 set -euo pipefail
-export GIT_PAGER=cat PAGER=cat  # a pager on a terminal blocks a tool nobody is watching
+export GIT_PAGER=cat PAGER=cat # a pager on a terminal blocks a tool nobody is watching
 
 repo=""
 args=()
@@ -45,6 +45,18 @@ conf() {
   printf '%s' "${v:-$2}"
 }
 want=$(conf git_cliff "")
+# mise.toml, where the repo has one, is the one home of the pin: it fills an empty key and a
+# differing key is drift (the lint config's MISE_PINS does the same).
+mise_pin=""
+[[ -f mise.toml ]] && mise_pin=$(awk '/^\[/ { on = ($0 == "[tools]"); next }
+  on && $1 ~ /^"?git-cliff"?$/ && $2 == "=" { gsub(/^[^"]*"|"[^"]*$/, "", $3); print $3; exit }' mise.toml)
+if [[ -n ${mise_pin} ]]; then
+  [[ -z ${want} || ${want} == "${mise_pin}" ]] || {
+    echo "changelog-gen: [changelog] git_cliff = ${want} but mise.toml pins git-cliff = ${mise_pin}: drop the lint.toml key" >&2
+    exit 1
+  }
+  want=${mise_pin}
+fi
 file=$(conf file CHANGELOG.md)
 prefix=$(conf tag_prefix v)
 
@@ -58,11 +70,13 @@ prefix=$(conf tag_prefix v)
 }
 tag=${prefix}${version}
 
-command -v git-cliff >/dev/null || {
-  echo "git-cliff ${want} is not installed (brew install git-cliff, or cargo install git-cliff --version ${want} --locked)" >&2
+# mise's pinned binary before PATH's: a host upgrade must not decide the changelog.
+cliff=$(cd "${repo}" && mise which git-cliff 2>/dev/null) || cliff=""
+[[ -n ${cliff} ]] || cliff=$(command -v git-cliff) || {
+  echo "git-cliff ${want} is not installed (mise install git-cliff, or cargo install git-cliff --version ${want} --locked)" >&2
   exit 1
 }
-have=$(git-cliff --version | awk '{print $2}')
+have=$("${cliff}" --version | awk '{print $2}')
 [[ ${have} == "${want}" ]] || {
   echo "git-cliff ${have} found, ${want} expected (cargo install git-cliff --version ${want} --locked)" >&2
   exit 1
@@ -76,14 +90,14 @@ day=$(bash "$(dirname "${BASH_SOURCE[0]}")/release-date.sh" --repo "${repo}" --d
 fix_date() { awk -v v="## [${version}] - " -v d="${day}" \
   '!done && index($0, v) == 1 { print v d; done = 1; next } { print }'; }
 if [[ ${mode} == --print ]]; then
-  git-cliff --unreleased --tag "${tag}" --strip header | fix_date
+  "${cliff}" --unreleased --tag "${tag}" --strip header | fix_date
   exit 0
 fi
 if grep -q "^## \[${version}\]" "${file}"; then
   echo "${file} already has a section for ${version}" >&2
   exit 1
 fi
-git-cliff --unreleased --tag "${tag}" --prepend "${file}"
+"${cliff}" --unreleased --tag "${tag}" --prepend "${file}"
 fixed=$(mktemp)
 fix_date <"${file}" >"${fixed}"
 cat "${fixed}" >"${file}"

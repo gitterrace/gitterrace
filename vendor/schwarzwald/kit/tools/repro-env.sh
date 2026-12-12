@@ -23,7 +23,7 @@
 # The root is --root, else the git toplevel of --repo (default the cwd), else the cwd.
 # Exit: 0, 2 on a setup error (a path with whitespace cannot go into RUSTFLAGS) with a remedy line.
 set -euo pipefail
-export GIT_PAGER=cat PAGER=cat  # a pager on a terminal blocks a tool nobody is watching
+export GIT_PAGER=cat PAGER=cat # a pager on a terminal blocks a tool nobody is watching
 
 die() { # die <what failed> <remedy>
   echo "repro-env: $1" >&2
@@ -38,10 +38,22 @@ epoch=""
 name=""
 while [ $# -gt 0 ]; do
   case $1 in
-  --repo) repo=${2:?--repo needs a directory}; shift ;;
-  --root) root=${2:?--root needs a directory}; shift ;;
-  --epoch) epoch=${2:?--epoch needs a number}; shift ;;
-  -h | --help) sed -n '2,26p' "${BASH_SOURCE[0]}"; exit 0 ;;
+  --repo)
+    repo=${2:?--repo needs a directory}
+    shift
+    ;;
+  --root)
+    root=${2:?--root needs a directory}
+    shift
+    ;;
+  --epoch)
+    epoch=${2:?--epoch needs a number}
+    shift
+    ;;
+  -h | --help)
+    sed -n '2,26p' "${BASH_SOURCE[0]}"
+    exit 0
+    ;;
   -*) die "unknown option $1" "usage: repro-env.sh [--repo DIR] [--root DIR] [--epoch N] [X.Y.Z | TAG]" ;;
   *) name=$1 ;;
   esac

@@ -12,65 +12,65 @@ FC_RC=0
 # $1=mutation: none, norules, noengine, badengine (a parse error, so no
 # verdict line), slowengine (hangs past the deadline). Prints the copy's path.
 _fc_copy() {
-    local d
-    # Under .runs/, not $TMPDIR: the guards treat scratch as deletable, and a fixture whose "org" is
-    # scratch cannot show the org boundary. Cleaned with the fixture.
-    d=$(_guards_install "$(mktemp -d "$_SCRATCH_PREFIX.fc.XXXXXX")")
-    case "$1" in
-        norules) rm -f "$d"/rules/*.sh ;;
-        noengine) rm -f "$d/engine.sh" ;;
-        badengine) { printf 'if then\n' && cat "$GUARDS_SRC/engine.sh"; } >"$d/engine.sh" ;;
-        slowengine) { printf '#!/usr/bin/env bash\nexec sleep 30\n' && cat "$GUARDS_SRC/engine.sh"; } >"$d/engine.sh" ;;
-    esac
-    printf '%s' "$d"
+  local d
+  # Under .runs/, not $TMPDIR: the guards treat scratch as deletable, and a fixture whose "org" is
+  # scratch cannot show the org boundary. Cleaned with the fixture.
+  d=$(_guards_install "$(mktemp -d "$_SCRATCH_PREFIX.fc.XXXXXX")")
+  case "$1" in
+  norules) rm -f "$d"/rules/*.sh ;;
+  noengine) rm -f "$d/engine.sh" ;;
+  badengine) { printf 'if then\n' && cat "$GUARDS_SRC/engine.sh"; } >"$d/engine.sh" ;;
+  slowengine) { printf '#!/usr/bin/env bash\nexec sleep 30\n' && cat "$GUARDS_SRC/engine.sh"; } >"$d/engine.sh" ;;
+  esac
+  printf '%s' "$d"
 }
 
 # $1=adapter (cli, jcode, or <name>-starved: no fork possible)
 # $2=copy  $3=command  [$4=adapter path relative to the copy]. Sets FC_RC, FC_OUT.
 _fc_run() {
-    local a="$1" d="$2" c="$3" rel="${4:-}" lim=""
-    # The child limits ITSELF, then execs the adapter: $1 empty means no limit.
-    # shellcheck disable=SC2016 # expanded by that child, not here
-    local starve='[ -z "$1" ] || ulimit -u 1; shift; exec bash "$@"'
-    case "$a" in *-starved) lim=1 a="${a%-starved}" ;; esac
-    local input
-    # Through stdin, not --arg: Linux caps one argument at 128 KB, so a 300 KB case made jq
-    # fail, the adapter got no input and allowed it.
-    input=$(printf '%s' "$c" | jq -Rsc '{command:.}')
-    case "$a" in
-        cli)
-            FC_OUT=$(env -u GUARD_SCRATCH_DIR bash -c "$starve" \
-                _ "$lim" "$d/${rel:-adapters/cli.sh}" --cwd "$d" --command "$c" 2>&1)
-            FC_RC=$?
-            ;;
-        jcode)
-            # The input on stdin AND in the 16 KB-capped env copy, as jcode sends it.
-            FC_OUT=$(printf '%s' "$input" | JCODE_HOOK_CWD="$d" JCODE_HOOK_TOOL_NAME=bash JCODE_HOOK_TOOL_INPUT="${input:0:16384}" \
-                env -u GUARD_SCRATCH_DIR bash -c "$starve" \
-                _ "$lim" "$d/${rel:-adapters/jcode-pre.sh}" 2>&1)
-            FC_RC=$?
-            ;;
-    esac
+  local a="$1" d="$2" c="$3" rel="${4:-}" lim=""
+  # The child limits ITSELF, then execs the adapter: $1 empty means no limit.
+  # shellcheck disable=SC2016 # expanded by that child, not here
+  local starve='[ -z "$1" ] || ulimit -u 1; shift; exec bash "$@"'
+  case "$a" in *-starved) lim=1 a="${a%-starved}" ;; esac
+  local input
+  # Through stdin, not --arg: Linux caps one argument at 128 KB, so a 300 KB case made jq
+  # fail, the adapter got no input and allowed it.
+  input=$(printf '%s' "$c" | jq -Rsc '{command:.}')
+  case "$a" in
+  cli)
+    FC_OUT=$(env -u GUARD_SCRATCH_DIR bash -c "$starve" \
+      _ "$lim" "$d/${rel:-adapters/cli.sh}" --cwd "$d" --command "$c" 2>&1)
+    FC_RC=$?
+    ;;
+  jcode)
+    # The input on stdin AND in the 16 KB-capped env copy, as jcode sends it.
+    FC_OUT=$(printf '%s' "$input" | JCODE_HOOK_CWD="$d" JCODE_HOOK_TOOL_NAME=bash JCODE_HOOK_TOOL_INPUT="${input:0:16384}" \
+      env -u GUARD_SCRATCH_DIR bash -c "$starve" \
+      _ "$lim" "$d/${rel:-adapters/jcode-pre.sh}" 2>&1)
+    FC_RC=$?
+    ;;
+  esac
 }
 
 # $1=expected rc  $2=regex the output must hold, or empty for NO output  $3=label
 _fc_expect() {
-    local said=1
-    if [ -n "$2" ]; then
-        grep -q -- "$2" <<<"$FC_OUT" || said=0
-    else
-        [ -z "$FC_OUT" ] || said=0
-    fi
-    CASES=$((CASES + 1))
-    if [ "$FC_RC" -eq "$1" ] && [ "$said" = 1 ]; then
-        printf '  ok   [rc=%s  ] %s\n' "$FC_RC" "$3"
-    else
-        printf '  FAIL expected rc=%s and /%s/, got rc=%s -- %s\n' "$1" "$2" "$FC_RC" "$3"
-        printf '%s\n' "$FC_OUT" | head -4 | sed 's/^/       out: /'
-        FAIL_LOG="${FAIL_LOG}  FAIL expected rc=$1 got rc=$FC_RC -- $3
+  local said=1
+  if [ -n "$2" ]; then
+    grep -q -- "$2" <<<"$FC_OUT" || said=0
+  else
+    [ -z "$FC_OUT" ] || said=0
+  fi
+  CASES=$((CASES + 1))
+  if [ "$FC_RC" -eq "$1" ] && [ "$said" = 1 ]; then
+    printf '  ok   [rc=%s  ] %s\n' "$FC_RC" "$3"
+  else
+    printf '  FAIL expected rc=%s and /%s/, got rc=%s -- %s\n' "$1" "$2" "$FC_RC" "$3"
+    printf '%s\n' "$FC_OUT" | head -4 | sed 's/^/       out: /'
+    FAIL_LOG="${FAIL_LOG}  FAIL expected rc=$1 got rc=$FC_RC -- $3
 "
-        FAILED=1
-    fi
+    FAILED=1
+  fi
 }
 FC_REFUSED='fail-closed fallback'
 FC_LOUD='NOT running'
@@ -83,8 +83,8 @@ export GUARD_ADAPTER_DEADLINE=60
 _fc_run cli "$fc" 'git stash'
 _fc_expect 1 'Blocked: git stash in a shared checkout' "control: a healthy engine refuses git stash itself"
 case "$FC_OUT" in *"$FC_REFUSED"* | *"$FC_LOUD"*)
-    FAILED=1 && printf '  FAIL the fallback spoke on a HEALTHY engine\n'
-    ;;
+  FAILED=1 && printf '  FAIL the fallback spoke on a HEALTHY engine\n'
+  ;;
 esac
 _fc_run cli "$fc" 'git status'
 _fc_expect 0 '' "control: a healthy engine allows git status, and nothing warns"
@@ -135,7 +135,7 @@ fc_t0=$SECONDS
 GUARD_ADAPTER_DEADLINE=1 _fc_run jcode "$fc" 'git stash'
 _fc_expect 2 'deadline' "hung engine: jcode-pre refuses git stash at the deadline"
 _assert yes "$([ $((SECONDS - fc_t0)) -lt 30 ] && echo yes || echo no)" \
-    "hung engine: answered in $((SECONDS - fc_t0)) s, before its 30 s sleep ended"
+  "hung engine: answered in $((SECONDS - fc_t0)) s, before its 30 s sleep ended"
 rm -rf "$fc"
 
 # The fallback's own judgement, asked directly. The class is a denylist; the
@@ -259,47 +259,47 @@ BLOCK@sed -ni p f
 BLOCK@x=sed; $x -i s f
 CORPUS
 fc_judged=$(
-    # shellcheck source=/dev/null
-    . "$GUARDS_SRC/rules/fallback/fail-closed.sh" || exit 1
-    # Pinned: a COPY derives its org from its own location, which is not
-    # where these cases' cwd lives. Both are read by the sourced judge.
-    # shellcheck disable=SC2034
-    GUARD_FALLBACK_ORG="$ORG"
-    # shellcheck disable=SC2034
-    GUARD_TOOL=bash
-    while IFS='@' read -r want cmd; do
-        [ -n "$want" ] || continue
-        GUARD_CWD="$REPO" GUARD_CMD="$cmd"
-        if guard_fallback_judge; then got=ALLOW; else got=BLOCK; fi
-        printf '%s %s %s\n' "$want" "$got" "$cmd"
-    done <<<"$FC_CORPUS"
-    # The data rows, judged degraded and healthy (healthy is how the script-content rule asks).
-    while IFS='@' read -r want cmd; do
-        [ -n "$want" ] && [ "${want#\#}" = "$want" ] || continue
-        for h in "" 1; do
-            GUARD_CWD="$REPO" GUARD_CMD="$cmd"
-            if GUARD_FALLBACK_HEALTHY=$h guard_fallback_judge; then got=ALLOW; else got=BLOCK; fi
-            printf '%s %s %s%s\n' "$want" "$got" "$cmd" "${h:+ (healthy)}"
-        done
-    done <"$GUARDS_SRC/tests/fallback-corpus.tsv"
-    # shellcheck disable=SC2034 # read by the sourced judge
-    GUARD_CWD=/tmp GUARD_CMD='git stash'
+  # shellcheck source=/dev/null
+  . "$GUARDS_SRC/rules/fallback/fail-closed.sh" || exit 1
+  # Pinned: a COPY derives its org from its own location, which is not
+  # where these cases' cwd lives. Both are read by the sourced judge.
+  # shellcheck disable=SC2034
+  GUARD_FALLBACK_ORG="$ORG"
+  # shellcheck disable=SC2034
+  GUARD_TOOL=bash
+  while IFS='@' read -r want cmd; do
+    [ -n "$want" ] || continue
+    GUARD_CWD="$REPO" GUARD_CMD="$cmd"
     if guard_fallback_judge; then got=ALLOW; else got=BLOCK; fi
-    printf 'ALLOW %s git stash with a cwd outside the org\n' "$got"
+    printf '%s %s %s\n' "$want" "$got" "$cmd"
+  done <<<"$FC_CORPUS"
+  # The data rows, judged degraded and healthy (healthy is how the script-content rule asks).
+  while IFS='@' read -r want cmd; do
+    [ -n "$want" ] && [ "${want#\#}" = "$want" ] || continue
+    for h in "" 1; do
+      GUARD_CWD="$REPO" GUARD_CMD="$cmd"
+      if GUARD_FALLBACK_HEALTHY=$h guard_fallback_judge; then got=ALLOW; else got=BLOCK; fi
+      printf '%s %s %s%s\n' "$want" "$got" "$cmd" "${h:+ (healthy)}"
+    done
+  done <"$GUARDS_SRC/tests/fallback-corpus.tsv"
+  # shellcheck disable=SC2034 # read by the sourced judge
+  GUARD_CWD=/tmp GUARD_CMD='git stash'
+  if guard_fallback_judge; then got=ALLOW; else got=BLOCK; fi
+  printf 'ALLOW %s git stash with a cwd outside the org\n' "$got"
 )
 fc_n=0
 while read -r want got cmd; do
-    [ -n "$want" ] || continue
-    fc_n=$((fc_n + 1))
-    CASES=$((CASES + 1))
-    if [ "$want" = "$got" ]; then
-        printf '  ok   [%-6s] fallback judge: %s\n' "$got" "$cmd"
-    else
-        printf '  FAIL expected %s got %s -- fallback judge: %s\n' "$want" "$got" "$cmd"
-        FAIL_LOG="${FAIL_LOG}  FAIL expected $want got $got -- fallback judge: $cmd
+  [ -n "$want" ] || continue
+  fc_n=$((fc_n + 1))
+  CASES=$((CASES + 1))
+  if [ "$want" = "$got" ]; then
+    printf '  ok   [%-6s] fallback judge: %s\n' "$got" "$cmd"
+  else
+    printf '  FAIL expected %s got %s -- fallback judge: %s\n' "$want" "$got" "$cmd"
+    FAIL_LOG="${FAIL_LOG}  FAIL expected $want got $got -- fallback judge: $cmd
 "
-        FAILED=1
-    fi
+    FAILED=1
+  fi
 done <<<"$fc_judged"
 # A corpus that did not load or did not parse reads like a clean run.
 fc_want=$(printf '%s\n' "$FC_CORPUS" | grep -c '@')
@@ -307,10 +307,10 @@ fc_want=$(printf '%s\n' "$FC_CORPUS" | grep -c '@')
 fc_want=$((fc_want + 2 * $(grep -c '^[A-Z]*@' "$GUARDS_SRC/tests/fallback-corpus.tsv")))
 CASES=$((CASES + 1))
 if [ "$fc_n" -eq $((fc_want + 1)) ]; then
-    printf '  ok   [COUNT ] fallback judge answered all %s corpus rows\n' "$fc_n"
+  printf '  ok   [COUNT ] fallback judge answered all %s corpus rows\n' "$fc_n"
 else
-    printf '  FAIL fallback judge answered %s of %s rows (did fail-closed.sh load?)\n' "$fc_n" "$((fc_want + 1))"
-    FAILED=1
+  printf '  FAIL fallback judge answered %s of %s rows (did fail-closed.sh load?)\n' "$fc_n" "$((fc_want + 1))"
+  FAILED=1
 fi
 COVERED="$COVERED fail_closed "
 
@@ -364,15 +364,15 @@ t ALLOW containment "$REPO" bash '{"command":"git commit -F - <<'"'"'MSG'"'"'\nt
 # engine cannot read: the engine gives NO verdict and the adapter's fallback
 # judges the raw command, instead of the engine saying allow.
 _dc_nojq=$(printf '{"event":"pre_tool","tool":"bash","cwd":"%s","input":{"command":"x"}}' "$REPO" |
-    env "${UNSET_ENV[@]}" PATH=/nonexistent /bin/bash "$ENGINE" 2>/dev/null)
+  env "${UNSET_ENV[@]}" PATH=/nonexistent /bin/bash "$ENGINE" 2>/dev/null)
 CASES=$((CASES + 1))
 if [ -z "$_dc_nojq" ]; then
-    printf '  ok   [NOVERD] a missing jq gives NO verdict, never allow\n'
+  printf '  ok   [NOVERD] a missing jq gives NO verdict, never allow\n'
 else
-    printf '  FAIL a missing jq must give no verdict (%s)\n' "$_dc_nojq"
-    FAIL_LOG="${FAIL_LOG}  FAIL a missing jq must give no verdict
+  printf '  FAIL a missing jq must give no verdict (%s)\n' "$_dc_nojq"
+  FAIL_LOG="${FAIL_LOG}  FAIL a missing jq must give no verdict
 "
-    FAILED=1
+  FAILED=1
 fi
 
 # Oversize input. Past any size the healthy engine must still
@@ -388,11 +388,11 @@ _fc_expect 2 'Blocked' "healthy jcode-pre refuses a stash after 20 KB of argumen
 _dc_pad=$(head -c 30000 /dev/zero | tr '\0' "'")
 _dc_huge=$(head -c 300000 /dev/zero | tr '\0' x)
 for _dc_c in "echo $_dc_pad; git reset --ha""rd" "echo $_dc_huge; git reset --ha""rd" "echo $(printf '"a" %.0s' $(seq 6000)); git reset --ha""rd" "echo $_dc_huge"; do
-    _dc_t0=$SECONDS
-    _fc_run jcode "$fc" "$_dc_c"
-    _fc_expect 2 'Blocked' "healthy jcode-pre refuses ${#_dc_c} bytes of padding (a script file is the way)"
-    _assert yes "$([ $((SECONDS - _dc_t0)) -lt 6 ] && echo yes || echo no)" \
-        "... and answers inside the hook timeout ($((SECONDS - _dc_t0)) s)"
+  _dc_t0=$SECONDS
+  _fc_run jcode "$fc" "$_dc_c"
+  _fc_expect 2 'Blocked' "healthy jcode-pre refuses ${#_dc_c} bytes of padding (a script file is the way)"
+  _assert yes "$([ $((SECONDS - _dc_t0)) -lt 6 ] && echo yes || echo no)" \
+    "... and answers inside the hook timeout ($((SECONDS - _dc_t0)) s)"
 done
 rm -rf "$fc"
 fc=$(_fc_copy noengine)
@@ -402,4 +402,3 @@ _fc_run jcode "$fc" "echo $_dc_big; git status"
 _fc_expect 0 "$FC_LOUD" "degraded jcode-pre allows a long read-only command, loudly"
 rm -rf "$fc"
 COVERED="$COVERED destructive_class "
-

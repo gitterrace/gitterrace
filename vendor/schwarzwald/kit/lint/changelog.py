@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -27,6 +26,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # the copy in a product stays equal to its manifest
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 import config  # noqa: E402
+import pinned  # noqa: E402
 
 RULE = "CONV-CHANGELOG"
 
@@ -214,14 +214,16 @@ def main(argv: list[str]) -> int:
     if not known:
         print(f"{RULE}: no release tags yet, nothing to compare")
         return 0
-    if not shutil.which("git-cliff"):
-        print(f"FAIL [{RULE}] git-cliff {want} is not installed (mise install git-cliff)", file=sys.stderr)
+    try:  # mise's pinned binary before PATH's (lint/lib/pinned.py)
+        cliff = pinned.tool("git-cliff", root)
+    except pinned.PinError as e:
+        print(f"FAIL [{RULE}] {e} (git-cliff {want} pinned in lint.toml)", file=sys.stderr)
         return 1
-    have = subprocess.run(["git-cliff", "--version"], capture_output=True, text=True).stdout.split()[-1:]
+    have = subprocess.run([cliff, "--version"], capture_output=True, text=True).stdout.split()[-1:]
     if have != [want]:
         print(f"FAIL [{RULE}] git-cliff {' '.join(have)} found, {want} pinned in lint.toml", file=sys.stderr)
         return 1
-    gen = subprocess.run(["git-cliff"], cwd=root, capture_output=True, check=True, text=True).stdout
+    gen = subprocess.run([cliff], cwd=root, capture_output=True, check=True, text=True).stdout
     bad = diff(text, gen, known, prefix, name) + dates(root, text, known, prefix, name, s.get("dates_since", ""))
     for b in bad:
         print(f"FAIL [{RULE}] {b}", file=sys.stderr)

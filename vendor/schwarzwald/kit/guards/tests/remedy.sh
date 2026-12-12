@@ -5,9 +5,9 @@
 # not to do and nothing to do instead. Read from the source, so a new rule is judged at once.
 # Prints one line per offender and returns 1 when there is one. GUARDS_SRC is the tree to read.
 remedy_offenders() {
-    local src="${1:-$GUARDS_SRC}" f
-    for f in "$src"/engine.sh "$src"/rules/*.sh "$src"/rules/fallback/*.sh; do
-        awk -v file="${f#"$src"/}" '
+  local src="${1:-$GUARDS_SRC}" f
+  for f in "$src"/engine.sh "$src"/rules/*.sh "$src"/rules/fallback/*.sh; do
+    awk -v file="${f#"$src"/}" '
             function flush() {
                 if (stmt == "") return
                 s = stmt
@@ -24,25 +24,25 @@ remedy_offenders() {
                 else { stmt = stmt line; cont = 0; flush() }
             }
         ' "$f"
-    done
-    # A remedy that names a kit tool takes the folder from ${GUARD_KIT_DIR}: a product keeps its
-    # kit copy in vendor/schwarzwald/kit, schwarzwald/kit or its own --to, so a literal path (or a
-    # default for it) names a file that does not exist there. Comment lines are prose.
-    local kf
-    for kf in "$src"/engine.sh "$src"/rules/*.sh "$src"/rules/fallback/*.sh "$src"/adapters/*.sh; do
-        [ -f "$kf" ] || continue
-        awk -v file="${kf#"$src"/}" '
+  done
+  # A remedy that names a kit tool takes the folder from ${GUARD_KIT_DIR}: a product keeps its
+  # kit copy in vendor/schwarzwald/kit, schwarzwald/kit or its own --to, so a literal path (or a
+  # default for it) names a file that does not exist there. Comment lines are prose.
+  local kf
+  for kf in "$src"/engine.sh "$src"/rules/*.sh "$src"/rules/fallback/*.sh "$src"/adapters/*.sh; do
+    [ -f "$kf" ] || continue
+    awk -v file="${kf#"$src"/}" '
             /^[ \t]*#/ { next }
             /(schwarzwald\/kit\/(tools|hooks|lint)|:-[^}]*schwarzwald\/kit[^}]*})/ {
                 print file ":" NR ": remedy names a literal kit path, use ${GUARD_KIT_DIR}"
             }' "$kf"
-    done
-    # The fallback prints its Blocked: line by hand: each must be followed by a remedy line.
-    awk '/printf .Blocked: %s\\n. "\$GUARD_FALLBACK_REASON" >&2/ {
+  done
+  # The fallback prints its Blocked: line by hand: each must be followed by a remedy line.
+  awk '/printf .Blocked: %s\\n. "\$GUARD_FALLBACK_REASON" >&2/ {
             getline nxt
             if (nxt !~ /echo|printf/) print "rules/fallback/fail-closed.sh:" NR-1 ": Blocked: printf has no remedy line"
         }' "$src"/rules/fallback/fail-closed.sh
-    awk '/printf .Blocked: %s\\n. "\$GUARD_FALLBACK_REASON" >&2/ {
+  awk '/printf .Blocked: %s\\n. "\$GUARD_FALLBACK_REASON" >&2/ {
             getline nxt
             if (nxt !~ /echo|printf/) print "adapters/jcode-pre.sh:" NR-1 ": Blocked: printf has no remedy line"
         }' "$src"/adapters/jcode-pre.sh

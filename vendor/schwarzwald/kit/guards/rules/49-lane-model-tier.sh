@@ -9,17 +9,17 @@
 
 guard_register lane_model_tier
 guard_rule_lane_model_tier() {
-    [ "${GUARD_TOOL:-}" = swarm ] || return 0
-    [ "${GUARD_ACTION:-}" = spawn ] || return 0
-    case "${GUARD_MODEL:-}" in
-        *opus* | *Opus*) ;;
-        *) return 0 ;;
-    esac
-    local prompt classes="${GUARD_OPUS_CLASS_RE:-schema|migration|security|irreversible}"
-    prompt=$(printf '%s' "${GUARD_PROMPT:-}" | tr '[:upper:]' '[:lower:]' |
-        sed 's/"[^"]*"/ /g; s/`[^`]*`/ /g')
-    guard_match "$prompt" "($classes)" && return 0
-    guard_block "an Opus lane whose prompt names no Opus class." \
-        "The cheaper tier is the default lane. Opus is for: ${GUARD_OPUS_CLASS_NAMES:-$classes}." \
-        "Name the class in the brief (not inside a quoted example), or spawn on the cheaper model."
+  [ "${GUARD_TOOL:-}" = swarm ] || return 0
+  [ "${GUARD_ACTION:-}" = spawn ] || return 0
+  case "${GUARD_MODEL:-}" in
+  *opus* | *Opus*) ;;
+  *) return 0 ;;
+  esac
+  local prompt classes="${GUARD_OPUS_CLASS_RE:-schema|migration|security|irreversible}"
+  prompt=$(printf '%s' "${GUARD_PROMPT:-}" | tr '[:upper:]' '[:lower:]' |
+    sed 's/"[^"]*"/ /g; s/`[^`]*`/ /g')
+  guard_match "$prompt" "($classes)" && return 0
+  guard_block "an Opus lane whose prompt names no Opus class." \
+    "The cheaper tier is the default lane. Opus is for: ${GUARD_OPUS_CLASS_NAMES:-$classes}." \
+    "Name the class in the brief (not inside a quoted example), or spawn on the cheaper model."
 }

@@ -205,7 +205,9 @@ given = ["git", "bash", "python3"]
 # "name|tool|install hint|command" run from the repository root, with $PY set to the python 3.11
 # or newer the runner picked. shell_exclude are git
 # pathspecs kept out of shellcheck and shfmt. shellcheck_exclude are the codes dropped from
-# `shellcheck -o all`. shfmt runs with `-i 2`. markdownlint pins the
+# `shellcheck -o all`. shfmt_args are the flags shfmt runs with, in the hook and here (split on
+# spaces; "-i 4 -ci" for 4-space shell with indented case arms). The kit copy (vendor/schwarzwald)
+# is skipped: the kit's own gate formats it. markdownlint pins the
 # markdownlint-cli2 version, x.y.z only ("" skips it).
 # steps are trusted product code: each runs through bash on every `make lint`, so a change to
 # them is a change to the product's scripts and is reviewed as one. CI runs pull requests with
@@ -214,6 +216,7 @@ steps = []
 shell_exclude = []
 shellcheck_exclude = ["SC2250", "SC2292", "SC2310", "SC2312"]
 markdownlint = ""
+shfmt_args = "-i 2"
 
 [hooks]
 # hooks/pre-commit. markdown_exclude: globs over staged paths kept out of the staged markdown lint
@@ -226,8 +229,9 @@ pre_commit_checks = []
 # own rules, with the message file as $1. A failure refuses the commit. Trusted product code.
 commit_msg_checks = []
 # hooks-wiring: dir is the tracked hooks folder core.hooksPath names (make setup sets it). It holds
-# the four kit shims (hooks-wiring.py --write makes them) and nothing else unless a pre_commit_checks
-# command calls it or it is listed in extra (a pre-push, say). kit is where the copy's hooks live.
+# the kit shims named in shims (hooks-wiring.py --write makes them) and nothing else unless a
+# pre_commit_checks command calls it or it is listed in extra. The kit ships no pre-push hook: a
+# product pre-push is its own and goes in extra. kit is where the copy's hooks live.
 dir = "scripts/hooks"
 kit = "vendor/schwarzwald/kit/hooks"
 extra = []

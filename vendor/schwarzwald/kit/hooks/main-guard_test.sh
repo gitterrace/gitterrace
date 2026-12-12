@@ -39,7 +39,10 @@ moves() {
   "$@" >/dev/null 2>&1
   after=$(git rev-parse -q --verify "$ref" || echo none)
   [[ $before != "$after" ]] && got=yes
-  if [[ $got == "$want" ]]; then echo "ok   $label"; else echo "FAIL $label ($ref moved: $got, want $want)"; fail=1; fi
+  if [[ $got == "$want" ]]; then echo "ok   $label"; else
+    echo "FAIL $label ($ref moved: $got, want $want)"
+    fail=1
+  fi
 }
 M=refs/heads/main
 tip=$(git rev-parse HEAD)

@@ -10,8 +10,8 @@ d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 fails=0
 bad() {
-    echo "FAIL $1"
-    fails=$((fails + 1))
+  echo "FAIL $1"
+  fails=$((fails + 1))
 }
 # Each case runs in its own shell: the core keeps state in globals.
 run() { (cd "$d" && bash -c ". '$CORE'; $1" 2>&1); }

@@ -60,7 +60,10 @@ rm -r config
 mv "$SANDBOX/lint.toml" schwarzwald/config/lint.toml
 printf '[commit]\nallow_prefix = "a[$(touch %s/pwned)]b"\n' "$SANDBOX" >schwarzwald/config/lint.toml
 lands "a prefix holding a command substitution refuses an old date" no git update-ref refs/heads/main "$old2"
-[[ -e $SANDBOX/pwned ]] && { echo "FAIL the prefix ran a command"; fail=1; }
+[[ -e $SANDBOX/pwned ]] && {
+  echo "FAIL the prefix ran a command"
+  fail=1
+}
 # A git log that fails (a missing object, a broken repo) refuses: the hook fails closed.
 broken=$SANDBOX/broken-git
 mkdir -p "$broken"

@@ -9,13 +9,13 @@ d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 fails=0
 expect() { # name, want-rc, want-output, file body, [extra components], [extra targets], [x: whole line]
-    printf '%s' "$4" >"$d/rust-toolchain.toml"
-    out=$(EXTRA_COMPONENTS="${5:-}" EXTRA_TARGETS="${6:-}" bash "$PIN" "$d/rust-toolchain.toml" 2>&1)
-    rc=$?
-    if [ "$rc" != "$2" ] || ! grep -q"${7:-}" -F -- "$3" <<<"$out"; then
-        echo "FAIL $1: rc $rc (want $2), output: $out"
-        fails=$((fails + 1))
-    fi
+  printf '%s' "$4" >"$d/rust-toolchain.toml"
+  out=$(EXTRA_COMPONENTS="${5:-}" EXTRA_TARGETS="${6:-}" bash "$PIN" "$d/rust-toolchain.toml" 2>&1)
+  rc=$?
+  if [ "$rc" != "$2" ] || ! grep -q"${7:-}" -F -- "$3" <<<"$out"; then
+    echo "FAIL $1: rc $rc (want $2), output: $out"
+    fails=$((fails + 1))
+  fi
 }
 full='# a comment
 [toolchain]
@@ -33,8 +33,8 @@ expect "a key in another table is not read" 0 "targets=" $'[other]\ntargets = ["
 expect "floating stable fails" 1 "pins no exact channel" $'[toolchain]\nchannel = "stable"\n'
 expect "no channel fails" 1 "pins no exact channel" $'[toolchain]\ncomponents = ["clippy"]\n'
 out=$(bash "$PIN" "$d/missing.toml" 2>&1) && {
-    echo "FAIL missing file: rc 0, output: $out"
-    fails=$((fails + 1))
+  echo "FAIL missing file: rc 0, output: $out"
+  fails=$((fails + 1))
 }
 [ "$fails" = 0 ] && echo "pin_test: ok" || echo "pin_test: $fails failed"
 exit $((fails > 0))

@@ -40,7 +40,10 @@ idxname=$(basename "${GIT_INDEX_FILE:-index}")
 if [[ ${1:-} == --record ]]; then
   # Stamp this index as built from the commit given as $2 (default HEAD).
   sha=$(git rev-parse -q --verify "${2:-HEAD}^{commit}" 2>/dev/null) || exit 0
-  { grep -v -F -x -e "" "${recfile}" 2>/dev/null | awk -v n="${idxname}" '$1 != n'; echo "${idxname} ${sha}"; } >"${recfile}.$$" &&
+  {
+    grep -v -F -x -e "" "${recfile}" 2>/dev/null | awk -v n="${idxname}" '$1 != n'
+    echo "${idxname} ${sha}"
+  } >"${recfile}.$$" &&
     mv "${recfile}.$$" "${recfile}"
   exit 0
 fi

@@ -27,7 +27,7 @@
 # (/Users/, /home/ but not the /home/user remap target, and the copy's own path).
 # Exit: 0 identical, 1 differing, 2 a setup error with a remedy line.
 set -uo pipefail
-export GIT_PAGER=cat PAGER=cat  # a pager on a terminal blocks a tool nobody is watching
+export GIT_PAGER=cat PAGER=cat # a pager on a terminal blocks a tool nobody is watching
 
 die() { # die <what failed> <remedy>
   echo "repro-check: $1" >&2
@@ -41,11 +41,24 @@ root=""
 cmd=()
 while [ $# -gt 0 ]; do
   case $1 in
-  --version) version=${2:?--version needs a value}; shift ;;
-  -h | --help) sed -n '2,29p' "${BASH_SOURCE[0]}"; exit 0 ;;
-  --) shift; cmd=("$@"); break ;;
+  --version)
+    version=${2:?--version needs a value}
+    shift
+    ;;
+  -h | --help)
+    sed -n '2,29p' "${BASH_SOURCE[0]}"
+    exit 0
+    ;;
+  --)
+    shift
+    cmd=("$@")
+    break
+    ;;
   -*) die "unknown option $1" "usage: repro-check.sh [--version V] <product root> [-- build command]" ;;
-  *) [ -z "${root}" ] || die "two roots given" "pass one product root"; root=$1 ;;
+  *)
+    [ -z "${root}" ] || die "two roots given" "pass one product root"
+    root=$1
+    ;;
   esac
   shift
 done
@@ -55,7 +68,10 @@ root=$(cd "${root}" && pwd -P)
 
 PY=""
 for cand in python3.15 python3.14 python3.13 python3.12 python3.11 python3; do
-  if command -v "${cand}" >/dev/null 2>&1 && "${cand}" -c 'import tomllib' 2>/dev/null; then PY=${cand}; break; fi
+  if command -v "${cand}" >/dev/null 2>&1 && "${cand}" -c 'import tomllib' 2>/dev/null; then
+    PY=${cand}
+    break
+  fi
 done
 [ -n "${PY}" ] || die "no python with tomllib (3.11 or newer)" "install python 3.11 or newer"
 if command -v sha256sum >/dev/null 2>&1; then sha() { sha256sum "$1" | cut -d' ' -f1; }; else sha() { shasum -a 256 "$1" | cut -d' ' -f1; }; fi
@@ -72,7 +88,8 @@ while IFS=$'\t' read -r kind val; do
   output) outputs+=("${val}") ;;
   target) targets+=("${val}") ;;
   esac
-done < <("${PY}" - "${cfg}" <<'PY'
+done < <(
+  "${PY}" - "${cfg}" <<'PY'
 import sys, tomllib
 try:
     with open(sys.argv[1], "rb") as fh:
@@ -199,7 +216,10 @@ for target in "${targets[@]}"; do
         echo "  first difference: $(cmp "${a}" "${b}" 2>&1 | sed -e "s#${copies[0]}#<one>#g" -e "s#${copies[1]}#<two>#g")"
         for pair in "${a}:${copies[0]}" "${b}:${copies[1]}"; do
           found=$(leaks "${pair%%:*}" "${pair#*:}")
-          [ -z "${found}" ] || { echo "  host paths in ${pair%%:*}:"; while IFS= read -r l; do echo "    $l"; done <<<"${found}"; }
+          [ -z "${found}" ] || {
+            echo "  host paths in ${pair%%:*}:"
+            while IFS= read -r l; do echo "    $l"; done <<<"${found}"
+          }
         done
       fi
     done <<<"${la}"

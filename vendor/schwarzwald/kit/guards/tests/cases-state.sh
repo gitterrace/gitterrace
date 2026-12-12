@@ -15,10 +15,10 @@ req_fail=$(printf '{"event":"post_tool","tool":"edit","cwd":"%s","status":"error
 err_fail=$(printf '%s' "$req_fail" | bash "$ENGINE" 2>&1 >/dev/null)
 CASES=$((CASES + 1))
 if [ -z "$err_fail" ]; then
-    printf '  ok   [ALLOW ] a FAILED tool call produces no advice\n'
+  printf '  ok   [ALLOW ] a FAILED tool call produces no advice\n'
 else
-    printf '  FAIL expected silence after a failed call -- got: %s\n' "$err_fail"
-    FAILED=1
+  printf '  FAIL expected silence after a failed call -- got: %s\n' "$err_fail"
+  FAILED=1
 fi
 EVENT=pre_tool
 
@@ -57,24 +57,24 @@ echo "robustness -- the engine must never be the thing that breaks a session"
 # not parse (truncated, empty, not JSON) is a question the engine could not read, so
 # it emits NO verdict, which every pre adapter hands to the fail-closed fallback.
 for payload in '{}' 'null'; do
-    out=$(printf '%s' "$payload" | bash "$ENGINE" 2>/dev/null)
-    CASES=$((CASES + 1))
-    if [ "$out" = "verdict: allow" ]; then
-        printf '  ok   [ALLOW ] a request that asks about nothing allows: %s\n' "${payload:0:28}"
-    else
-        printf '  FAIL a request that asks about nothing must allow (%s): %s\n' "$out" "${payload:0:28}"
-        FAILED=1
-    fi
+  out=$(printf '%s' "$payload" | bash "$ENGINE" 2>/dev/null)
+  CASES=$((CASES + 1))
+  if [ "$out" = "verdict: allow" ]; then
+    printf '  ok   [ALLOW ] a request that asks about nothing allows: %s\n' "${payload:0:28}"
+  else
+    printf '  FAIL a request that asks about nothing must allow (%s): %s\n' "$out" "${payload:0:28}"
+    FAILED=1
+  fi
 done
 for payload in '{"event":"pre_tool","tool":"bash","cwd":"'"$REPO"'","input":{"command":' '' 'not json at all'; do
-    out=$(printf '%s' "$payload" | bash "$ENGINE" 2>/dev/null)
-    CASES=$((CASES + 1))
-    if [ -z "$out" ]; then
-        printf '  ok   [NOVERD] an unparseable request gives NO verdict, never allow: %s\n' "${payload:0:28}"
-    else
-        printf '  FAIL an unparseable request must give no verdict (%s): %s\n' "$out" "${payload:0:28}"
-        FAILED=1
-    fi
+  out=$(printf '%s' "$payload" | bash "$ENGINE" 2>/dev/null)
+  CASES=$((CASES + 1))
+  if [ -z "$out" ]; then
+    printf '  ok   [NOVERD] an unparseable request gives NO verdict, never allow: %s\n' "${payload:0:28}"
+  else
+    printf '  FAIL an unparseable request must give no verdict (%s): %s\n' "$out" "${payload:0:28}"
+    FAILED=1
+  fi
 done
 COVERED="$COVERED malformed "
 
@@ -89,10 +89,10 @@ out=$(printf '{"event":"pre_tool","tool":"bash","cwd":"%s","input":{"command":"g
 rc=$?
 CASES=$((CASES + 1))
 if [ "$rc" -eq 0 ] && [ "$out" = "verdict: block" ]; then
-    printf '  ok   [BLOCK ] a block is a VERDICT LINE, not an exit code (rc=0)\n'
+  printf '  ok   [BLOCK ] a block is a VERDICT LINE, not an exit code (rc=0)\n'
 else
-    printf '  FAIL a block must exit 0 and print a verdict line -- rc=%s out=%s\n' "$rc" "$out"
-    FAILED=1
+  printf '  FAIL a block must exit 0 and print a verdict line -- rc=%s out=%s\n' "$rc" "$out"
+  FAILED=1
 fi
 COVERED="$COVERED verdict_contract "
 
@@ -113,12 +113,12 @@ CASES=$((CASES + 1))
 deg_engine=$(printf '%s' "$deg_out" | grep -c 'failed to load rules')
 deg_adapter=$(printf '%s' "$deg_out" | grep -c 'NOT running')
 if [ "$deg_rc" -eq 0 ] && [ "$deg_engine" -ge 1 ] && [ "$deg_adapter" -ge 1 ]; then
-    printf '  ok   [ALLOW ] no rules: fails OPEN (rc=0), warned by BOTH engine and adapter\n'
+  printf '  ok   [ALLOW ] no rules: fails OPEN (rc=0), warned by BOTH engine and adapter\n'
 else
-    printf '  FAIL no-rules degradation: rc=%s engine_warn=%s adapter_warn=%s\n' \
-        "$deg_rc" "$deg_engine" "$deg_adapter"
-    printf '       out: %s\n' "$deg_out"
-    FAILED=1
+  printf '  FAIL no-rules degradation: rc=%s engine_warn=%s adapter_warn=%s\n' \
+    "$deg_rc" "$deg_engine" "$deg_adapter"
+  printf '       out: %s\n' "$deg_out"
+  FAILED=1
 fi
 COVERED="$COVERED degradation "
 
@@ -138,14 +138,13 @@ CASES=$((CASES + 1))
 # The engine gives no verdict, so the fail-closed fallback judges: `rm -r` is
 # in its class and is refused even with containment gone.
 if [ "$par_rc" -eq 1 ] && grep -q 'INCOMPLETE' <<<"$par_out" &&
-    grep -q 'fail-closed fallback' <<<"$par_out"; then
-    printf '  ok   [BLOCK ] a missing rule FILE says INCOMPLETE, and the fallback still refuses rm -r\n'
+  grep -q 'fail-closed fallback' <<<"$par_out"; then
+  printf '  ok   [BLOCK ] a missing rule FILE says INCOMPLETE, and the fallback still refuses rm -r\n'
 else
-    printf '  FAIL missing-rule-file degradation: rc=%s out=%s\n' "$par_rc" "$par_out"
-    FAILED=1
+  printf '  FAIL missing-rule-file degradation: rc=%s out=%s\n' "$par_rc" "$par_out"
+  FAILED=1
 fi
 COVERED="$COVERED partial_install "
-
 
 # A product rule dir is loaded after the shared rules, and a product rule file that goes
 # missing is INCOMPLETE too: the floor counts the product's files apart from the shared ones.
@@ -155,24 +154,24 @@ prod_g=$(_guards_install "$prod")
 rm -rf "$prod/rules"
 mkdir -p "$prod/rules"
 printf '%s\n' 'guard_register product_probe' 'guard_rule_product_probe() {' \
-    '    guard_cmd_is "product-probe" && guard_block "the product rule spoke."' '    return 0' '}' >"$prod/rules/90-probe.sh"
+  '    guard_cmd_is "product-probe" && guard_block "the product rule spoke."' '    return 0' '}' >"$prod/rules/90-probe.sh"
 printf '%s\n' 'GUARD_PRODUCT_RULE_DIRS="rules"' 'GUARD_PRODUCT_RULE_FILES="1"' >>"$prod/schwarzwald/config/guards.env"
 pr_out=$(env "${UNSET_ENV[@]}" -u GUARD_CONFIG bash "$prod_g/adapters/cli.sh" --cwd "$prod" --command 'product-probe' 2>&1)
 pr_rc=$?
 _assert BLOCK "$([ "$pr_rc" -eq 1 ] && grep -q 'the product rule spoke' <<<"$pr_out" && echo BLOCK || echo "rc=$pr_rc")" \
-    "a product rule dir named in the config is loaded" product_rules
+  "a product rule dir named in the config is loaded" product_rules
 # GUARD_REPO pointing at another checkout (a caller's scratch repo, a sibling project) still
 # loads the install's OWN product rules: they belong to the product, not to the cwd.
 other=$(mktemp -d "${TMPDIR:-/tmp}/guards-other.XXXXXX")
 pr_out=$(env "${UNSET_ENV[@]}" -u GUARD_CONFIG GUARD_REPO="$other" bash "$prod_g/adapters/cli.sh" --cwd "$prod" --command 'product-probe' 2>&1)
 pr_rc=$?
 _assert BLOCK "$([ "$pr_rc" -eq 1 ] && grep -q 'the product rule spoke' <<<"$pr_out" && echo BLOCK || echo "rc=$pr_rc")" \
-    "product rules load from the install's product, whatever GUARD_REPO says" product_rules
+  "product rules load from the install's product, whatever GUARD_REPO says" product_rules
 rm -rf "$other"
 rm -f "$prod/rules/90-probe.sh"
 pr_out=$(env "${UNSET_ENV[@]}" -u GUARD_CONFIG bash "$prod_g/adapters/cli.sh" --cwd "$prod" --command 'git status' 2>&1)
 _assert INCOMPLETE "$(grep -q "INCOMPLETE -- $(sed -n 's/^GUARD_SHARED_RULE_FILES=//p' "$ENGINE") shared and 0 product" <<<"$pr_out" && echo INCOMPLETE || echo silent)" \
-    "a missing PRODUCT rule file says INCOMPLETE" product_rules
+  "a missing PRODUCT rule file says INCOMPLETE" product_rules
 rm -rf "$prod"
 
 # The kit at vendor/schwarzwald/kit: the engine still finds the product (its own rule dir and its
@@ -185,26 +184,26 @@ vprod_g=$(_guards_install "$vprod" vendor/schwarzwald/kit)
 rm -rf "$vprod/rules"
 mkdir -p "$vprod/rules"
 printf '%s\n' 'guard_register product_probe' 'guard_rule_product_probe() {' \
-    '    guard_cmd_is "product-probe" && guard_block "the vendored kit found its product."' '    return 0' '}' >"$vprod/rules/90-probe.sh"
+  '    guard_cmd_is "product-probe" && guard_block "the vendored kit found its product."' '    return 0' '}' >"$vprod/rules/90-probe.sh"
 printf '%s\n' 'GUARD_PRODUCT_RULE_DIRS="rules"' 'GUARD_PRODUCT_RULE_FILES="1"' >>"$vprod/schwarzwald/config/guards.env"
 vp_out=$(env "${UNSET_ENV[@]}" -u GUARD_CONFIG bash "$vprod_g/adapters/cli.sh" --cwd "$vprod" --command 'product-probe' 2>&1)
 vp_rc=$?
 _assert BLOCK "$([ "$vp_rc" -eq 1 ] && grep -q 'the vendored kit found its product' <<<"$vp_out" && echo BLOCK || echo "rc=$vp_rc")" \
-    "a kit at vendor/schwarzwald/kit loads its product's rules and config" product_rules
+  "a kit at vendor/schwarzwald/kit loads its product's rules and config" product_rules
 # The org boundary: a stash from a sibling of the product is inside the org (judged), one from
 # outside the org is not (silent). Both through jcode-pre, which derives the org on its own.
 mkdir -p "$vprod/../sibling"
 vp_sib=$(cd "$vprod/../sibling" && pwd)
 vp_out=$(printf '%s' '{"command":"git st''ash"}' | JCODE_HOOK_CWD="$vp_sib" JCODE_HOOK_TOOL_NAME=bash \
-    env "${UNSET_ENV[@]}" -u GUARD_CONFIG /bin/bash "$vprod_g/adapters/jcode-pre.sh" 2>&1)
+  env "${UNSET_ENV[@]}" -u GUARD_CONFIG /bin/bash "$vprod_g/adapters/jcode-pre.sh" 2>&1)
 vp_rc=$?
 _assert BLOCK "$([ "$vp_rc" -eq 2 ] && echo BLOCK || echo "rc=$vp_rc: $vp_out")" \
-    "a vendored kit's jcode-pre judges a sibling of the product (the org is the product's parent)" destructive_class
+  "a vendored kit's jcode-pre judges a sibling of the product (the org is the product's parent)" destructive_class
 vp_out=$(printf '%s' '{"command":"git st''ash"}' | JCODE_HOOK_CWD="${vprod%/org/product}" JCODE_HOOK_TOOL_NAME=bash \
-    env "${UNSET_ENV[@]}" -u GUARD_CONFIG /bin/bash "$vprod_g/adapters/jcode-pre.sh" 2>&1)
+  env "${UNSET_ENV[@]}" -u GUARD_CONFIG /bin/bash "$vprod_g/adapters/jcode-pre.sh" 2>&1)
 vp_rc=$?
 _assert ALLOW "$([ "$vp_rc" -eq 0 ] && echo ALLOW || echo "rc=$vp_rc: $vp_out")" \
-    "a vendored kit's jcode-pre stays silent above the org" destructive_class
+  "a vendored kit's jcode-pre stays silent above the org" destructive_class
 rm -rf "${vprod%/org/product}"
 
 # The config is the product's, so a missing one or one that is not data is no config at all:
@@ -215,31 +214,37 @@ rm -f "$cfg/schwarzwald/config/guards.env"
 cf_out=$(env "${UNSET_ENV[@]}" -u GUARD_CONFIG bash "$cfg_g/adapters/cli.sh" --cwd "$cfg" --command 'git stash' 2>&1)
 cf_rc=$?
 _assert REFUSED "$([ "$cf_rc" -eq 1 ] && grep -q 'no usable config' <<<"$cf_out" && grep -q 'fail-closed fallback' <<<"$cf_out" && echo REFUSED || echo "rc=$cf_rc")" \
-    "no config: no verdict, and the fallback refuses git stash" config_shape
+  "no config: no verdict, and the fallback refuses git stash" config_shape
 printf '%s\n' 'GUARD_PRODUCT="$(touch '"$cfg"'/ran)"' >"$cfg/schwarzwald/config/guards.env"
 cf_out=$(env "${UNSET_ENV[@]}" -u GUARD_CONFIG bash "$cfg_g/adapters/cli.sh" --cwd "$cfg" --command 'git status' 2>&1)
 _assert REFUSED "$(grep -q 'line not data' <<<"$cf_out" && [ ! -e "$cfg/ran" ] && echo REFUSED || echo ran)" \
-    "a config line that is code is refused and never run" config_shape
+  "a config line that is code is refused and never run" config_shape
 printf '%s\n' 'GUARD_NOT_A_KEY="x"' >"$cfg/schwarzwald/config/guards.env"
 cf_out=$(env "${UNSET_ENV[@]}" -u GUARD_CONFIG bash "$cfg_g/adapters/cli.sh" --cwd "$cfg" --command 'git status' 2>&1)
 _assert NAMED "$(grep -q 'unknown key GUARD_NOT_A_KEY' <<<"$cf_out" && echo NAMED || echo silent)" \
-    "a config key the guards do not read is named on every call" config_shape
+  "a config key the guards do not read is named on every call" config_shape
 # One stray key must not degrade every guard to the fallback: the ENGINE still blocks, with
 # rules the fallback does not hold (git add -A), and the key is named.
-{ cat "$REPO/schwarzwald/config/guards.env"; printf '%s\n' 'GUARD_NOT_A_KEY="x"'; } >"$cfg/schwarzwald/config/guards.env"
+{
+  cat "$REPO/schwarzwald/config/guards.env"
+  printf '%s\n' 'GUARD_NOT_A_KEY="x"'
+} >"$cfg/schwarzwald/config/guards.env"
 cf_out=$(env "${UNSET_ENV[@]}" -u GUARD_CONFIG bash "$cfg_g/adapters/cli.sh" --cwd "$cfg" --command 'git stash' 2>&1)
 cf_rc=$?
 _assert BLOCK "$([ "$cf_rc" -eq 1 ] && grep -q 'unknown key GUARD_NOT_A_KEY' <<<"$cf_out" && ! grep -q 'NOT running' <<<"$cf_out" && echo BLOCK || echo "rc=$cf_rc")" \
-    "an unknown key keeps the engine's BLOCK for git stash and names the key" config_shape
+  "an unknown key keeps the engine's BLOCK for git stash and names the key" config_shape
 cf_out=$(env "${UNSET_ENV[@]}" -u GUARD_CONFIG bash "$cfg_g/adapters/cli.sh" --cwd "$cfg" --command 'git add -A' 2>&1)
 cf_rc=$?
 _assert BLOCK "$([ "$cf_rc" -eq 1 ] && grep -q 'unknown key GUARD_NOT_A_KEY' <<<"$cf_out" && echo BLOCK || echo "rc=$cf_rc")" \
-    "an unknown key does not degrade the guards: git add -A is still blocked" config_shape
-{ cat "$REPO/schwarzwald/config/guards.env"; printf '%s\n' 'MAIN_CHECKOUT_LANDS_ONLY="1"'; } >"$cfg/schwarzwald/config/guards.env"
+  "an unknown key does not degrade the guards: git add -A is still blocked" config_shape
+{
+  cat "$REPO/schwarzwald/config/guards.env"
+  printf '%s\n' 'MAIN_CHECKOUT_LANDS_ONLY="1"'
+} >"$cfg/schwarzwald/config/guards.env"
 cf_out=$(env "${UNSET_ENV[@]}" -u GUARD_CONFIG bash "$cfg_g/adapters/cli.sh" --cwd "$cfg" --command 'git add -A' 2>&1)
 cf_rc=$?
 _assert BLOCK "$([ "$cf_rc" -eq 1 ] && ! grep -q 'unknown key\|NOT running\|no usable config' <<<"$cf_out" && echo BLOCK || echo "rc=$cf_rc")" \
-    "MAIN_CHECKOUT_LANDS_ONLY set does not degrade the guards" config_shape
+  "MAIN_CHECKOUT_LANDS_ONLY set does not degrade the guards" config_shape
 rm -rf "$cfg"
 # The two accepted forms, each with $HOME and a backslash kept, are read; a single-quoted or bare
 # value, a default naming another key and any expansion are refused.
@@ -247,6 +252,6 @@ rm -rf "$cfg"
 cf_out=$(bash -c '. "$1/config.sh"; GUARD_CONFIG_KEYS="A B C"; unset A B C; B=env; shift
     for l in "$@"; do _guard_config_line "$l"; done
     printf "%s|%s|%s|%s" "$A" "$B" "$C" "$GUARD_CONFIG_PROBLEM"' _ "$GUARDS_SRC" \
-    'A="$HOME/x\.y"' 'B="${B:-dflt}"' 'C="${C:-${HOME}/s}"' "A='q'" 'A=bare' 'A="${B:-x}"' 'A="$(id)"' 'A="${A:-$PATH}"')
+  'A="$HOME/x\.y"' 'B="${B:-dflt}"' 'C="${C:-${HOME}/s}"' "A='q'" 'A=bare' 'A="${B:-x}"' 'A="$(id)"' 'A="${A:-$PATH}"')
 _assert READ "$([ "$cf_out" = "$HOME/x\.y|env|$HOME/s| line not data: A='q'; line not data: A=bare; line not data: A=\"\${B:-x}\"; line not data: A=\"\$(id)\"; line not data: A=\"\${A:-\$PATH}\";" ] && echo READ || echo "got $cf_out")" \
-    "the config's two forms are read and every other shape is refused" config_shape
+  "the config's two forms are read and every other shape is refused" config_shape

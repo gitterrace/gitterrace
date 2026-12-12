@@ -17,15 +17,15 @@ du dust dust <dir>'
 
 guard_register better_tools
 guard_rule_better_tools() {
-    [ "${GUARD_EVENT:-pre_tool}" = pre_tool ] || return 0
-    [ "$GUARD_TOOL" = bash ] || return 0
-    local old better hint table="${GUARD_BETTER_TOOLS:-$GUARD_BETTER_TOOLS_DEFAULT}"
-    while read -r old better hint; do
-        [ -n "$old" ] || continue
-        guard_cmd_is "$old([[:space:]]|$)" || continue
-        command -v "$better" >/dev/null 2>&1 || continue
-        guard_advise "Tip: $better is installed here and does what $old does." "$hint"
-        return 0
-    done <<<"$table"
+  [ "${GUARD_EVENT:-pre_tool}" = pre_tool ] || return 0
+  [ "$GUARD_TOOL" = bash ] || return 0
+  local old better hint table="${GUARD_BETTER_TOOLS:-$GUARD_BETTER_TOOLS_DEFAULT}"
+  while read -r old better hint; do
+    [ -n "$old" ] || continue
+    guard_cmd_is "$old([[:space:]]|$)" || continue
+    command -v "$better" >/dev/null 2>&1 || continue
+    guard_advise "Tip: $better is installed here and does what $old does." "$hint"
     return 0
+  done <<<"$table"
+  return 0
 }

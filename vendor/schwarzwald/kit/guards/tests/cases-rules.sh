@@ -45,15 +45,15 @@ t ALLOW containment "$REPO" bash '{"command":"python3 -c '"'"'print(\"rm -rf ~/D
 OTHER_ORG="$SELFTEST_ROOT/other-org"
 mkdir -p "$OTHER_ORG"
 for v in "rm -rf $OTHER_ORG/zz/x" "mv $OTHER_ORG/zz /tmp/zz" "cp /tmp/zz $OTHER_ORG/zz" \
-    "dd if=/dev/zero of=$OTHER_ORG/zz" "rm -rf $HOME/zz" "cd $OTHER_ORG && rm -rf zz" \
-    "cd /etc && rm -f zz" "rm -rf ../../other-org/zz" "rm -rf ~/zz" "rm -rf \$HOME/zz" \
-    "rm -f ~/.jcode/config.toml" "rm -rf ~/.jcode/sessions" "rm -rf ~/.jcode/scratch/../config.toml"; do
-    t BLOCK containment "$REPO" bash "$(jq -cn --arg c "$v" '{command:$c}')" "out of the org: $v"
+  "dd if=/dev/zero of=$OTHER_ORG/zz" "rm -rf $HOME/zz" "cd $OTHER_ORG && rm -rf zz" \
+  "cd /etc && rm -f zz" "rm -rf ../../other-org/zz" "rm -rf ~/zz" "rm -rf \$HOME/zz" \
+  "rm -f ~/.jcode/config.toml" "rm -rf ~/.jcode/sessions" "rm -rf ~/.jcode/scratch/../config.toml"; do
+  t BLOCK containment "$REPO" bash "$(jq -cn --arg c "$v" '{command:$c}')" "out of the org: $v"
 done
 for v in "rm -rf $ORG/sibling/zz" "rm -rf ../sibling/zz" "mv ../sibling/zz ../other/zz" \
-    "cp /etc/hosts $ORG/sibling/zz" "rm -rf \$TMPDIR/zz" "rm -rf /var/folders/zz/x" \
-    "rm -rf ~/.jcode/scratch/zz" "rm -rf $HOME/.jcode/scratch/lane/x"; do
-    t ALLOW containment "$REPO" bash "$(jq -cn --arg c "$v" '{command:$c}')" "inside the org or scratch: $v"
+  "cp /etc/hosts $ORG/sibling/zz" "rm -rf \$TMPDIR/zz" "rm -rf /var/folders/zz/x" \
+  "rm -rf ~/.jcode/scratch/zz" "rm -rf $HOME/.jcode/scratch/lane/x"; do
+  t ALLOW containment "$REPO" bash "$(jq -cn --arg c "$v" '{command:$c}')" "inside the org or scratch: $v"
 done
 # The session's own scratch dir counts only when the adapter passes it, and never widens to
 # $HOME: a scratch dir set to $HOME or one of its ancestors is ignored.
@@ -78,7 +78,7 @@ t ALLOW containment "$REPO" bash '{"command":"mv '"$REPO"'/target '"$REPO"'/.wt/
 # but would send the agent looking for another place to put the clone.
 _run_engine '{"event":"pre_tool","tool":"bash","cwd":"'"$REPO"'","status":"ok","input":{"command":"mv .wt/done ~/.Trash/done"}}' "$REPO" GUARD_SELFTEST_NO_DESTRUCTIVE=1
 _assert NAMED "$(grep -q 'tools/bin.sh' <<<"$_RUN_ERR" && echo NAMED || echo "got: $(grep '^guard-' <<<"$_RUN_ERR" | tr '\n' ' ')")" \
-    "a move into the Trash is refused with tools/bin.sh named" containment
+  "a move into the Trash is refused with tools/bin.sh named" containment
 t BLOCK containment "$REPO" bash '{"command":"rm -rf '"$HOME"'/.Trash/done"}' "rm in the Trash is still outside the org"
 t BLOCK containment "$REPO" bash '{"command":"mv '"$HOME"'/.Trash/done '"$HOME"'/Documents/x"}' "the Trash is no mv source"
 t BLOCK containment "$REPO" bash '{"command":"mv '"$HOME"'/Documents/x '"$HOME"'/.Trash/x"}' "trashing a file outside the org"
@@ -214,34 +214,34 @@ t ALLOW git_stash "$REPO" bash '{"command":"python3 .runs/sc-stash.py"}' "a pyth
 # A script near GUARD_SCRIPT_MAX with the pkill on its last line: the body is read whole and in
 # time. Joining it line by line once cost 36 s at 256 KiB, past the hook's 4 s deadline.
 {
-    printf '#!/usr/bin/env bash\n'
-    i=0
-    while [ "$i" -lt 4000 ]; do
-        printf 'echo line %s\n' "$i"
-        i=$((i + 1))
-    done
-    printf 'pkill -f "x.app/Contents/MacOS/x"\n'
+  printf '#!/usr/bin/env bash\n'
+  i=0
+  while [ "$i" -lt 4000 ]; do
+    printf 'echo line %s\n' "$i"
+    i=$((i + 1))
+  done
+  printf 'pkill -f "x.app/Contents/MacOS/x"\n'
 } >"$REPO/.runs/sc-big.sh"
 # A short command naming a big harmless python script is judged on what was typed, not refused
 # for the script's size (the bug: the body was counted against the typed-command cap). Defect
 # class: any wrapper judged by its callee's size. Still refused: a huge INLINE command, a big
 # python body that holds the class, and a shell script over GUARD_SCRIPT_MAX.
 {
-    printf 'import os\n'
-    i=0
-    while [ "$i" -lt 2500 ]; do
-        printf 'x%s = "a%s"  # pad\n' "$i" "$i"
-        i=$((i + 1))
-    done
+  printf 'import os\n'
+  i=0
+  while [ "$i" -lt 2500 ]; do
+    printf 'x%s = "a%s"  # pad\n' "$i" "$i"
+    i=$((i + 1))
+  done
 } >"$REPO/.runs/sc-bigok.py"
 {
-    cat "$REPO/.runs/sc-bigok.py"
-    printf 'git %s\n' "st""ash"
+  cat "$REPO/.runs/sc-bigok.py"
+  printf 'git %s\n' "st""ash"
 } >"$REPO/.runs/sc-bigbad.py"
 # The class on the FIRST line: every chunk but the trailing one must be judged too.
 {
-    printf 'git %s\n' "st""ash"
-    cat "$REPO/.runs/sc-bigok.py"
+  printf 'git %s\n' "st""ash"
+  cat "$REPO/.runs/sc-bigok.py"
 } >"$REPO/.runs/sc-bigtop.py"
 printf '#!/usr/bin/env bash\npython3 .runs/sc-bigok.py --help\n' >"$REPO/.runs/sc-wrap.sh"
 t ALLOW destructive_class "$REPO" bash '{"command":"python3 .runs/sc-bigok.py --help"}' "a short command naming a 50 KB harmless .py"
@@ -254,23 +254,23 @@ t BLOCK destructive_class "$REPO" bash "$(jq -cn --arg c "echo $(head -c 40000 "
 # waits under a parallel build are not CPU, so load cannot inflate the ratio. Not called through
 # $(...): a subshell's `times` starts from zero.
 _sc_now() {
-    times >"$SELFTEST_ROOT/times"
-    _sc_t=$(sed -n 2p "$SELFTEST_ROOT/times" | awk 'function f(x, m, r) { m = index(x, "m"); r = substr(x, m + 1); sub(/s$/, "", r); return substr(x, 1, m - 1) * 60 + r }
+  times >"$SELFTEST_ROOT/times"
+  _sc_t=$(sed -n 2p "$SELFTEST_ROOT/times" | awk 'function f(x, m, r) { m = index(x, "m"); r = substr(x, m + 1); sub(/s$/, "", r); return substr(x, 1, m - 1) * 60 + r }
         { printf "%d", (f($1) + f($2)) * 1000 }')
 }
 # The cheaper of two calls per script, still, so one cold start cannot fail the case.
 _sc_best() {
-    local best="" a d label="$2"
-    for _ in 1 2; do
-        _sc_now
-        a=$_sc_t
-        t ADVISE broad_process_kill "$REPO" bash "{\"command\":\"bash .runs/$1\"}" "$label"
-        _sc_now
-        d=$((_sc_t - a))
-        [ -z "$best" ] || [ "$d" -lt "$best" ] && best=$d
-        label="$label (again)"
-    done
-    _sc_ms=$best
+  local best="" a d label="$2"
+  for _ in 1 2; do
+    _sc_now
+    a=$_sc_t
+    t ADVISE broad_process_kill "$REPO" bash "{\"command\":\"bash .runs/$1\"}" "$label"
+    _sc_now
+    d=$((_sc_t - a))
+    [ -z "$best" ] || [ "$d" -lt "$best" ] && best=$d
+    label="$label (again)"
+  done
+  _sc_ms=$best
 }
 _sc_best sc-kill.sh "a small script with a broad pkill, the timing baseline"
 _sc_small=$_sc_ms
@@ -279,7 +279,7 @@ _sc_big=$_sc_ms
 # A ratio of CPU time, not wall time: a loaded machine cannot inflate it. Linear reading keeps the big
 # script within a few times the small one. The quadratic join ran it 20 times slower and more.
 _assert yes "$([ "$_sc_big" -le $((_sc_small * 8 + 500)) ] && echo yes || echo no)" \
-    "the script near the size cap costs at most 8 times a small one (${_sc_big} ms cpu vs ${_sc_small} ms cpu)"
+  "the script near the size cap costs at most 8 times a small one (${_sc_big} ms cpu vs ${_sc_small} ms cpu)"
 t ADVISE script_content "$REPO" write "$(_sc_in hh-cycle.sh "$_sc_kill")" "writing a .sh with a broad pkill"
 t BLOCK script_content "$REPO" write "$(_sc_in w.sh "$_sc_stash")" "writing a .sh that runs git stash"
 t BLOCK script_content "$REPO" write "$(_sc_in w.zsh $'git reset --hard HEAD\n')" "writing a .zsh that runs git reset --hard"
@@ -355,19 +355,19 @@ printf 'staged\n' >"$decoy_repo/decoy.txt"
 git -C "$decoy_repo" add decoy.txt 2>/dev/null
 printf 'staged\nmodified after staging\n' >"$decoy_repo/decoy.txt"
 _cwd_not_repo() { # $1 command  $2 text that must NOT appear  $3 label
-    local got
-    got=$(printf '{"event":"pre_tool","tool":"bash","cwd":"%s","status":"ok","input":{"command":"%s"}}' "$clean_repo" "$1" |
-        env "${UNSET_ENV[@]}" GUARD_REPO="$decoy_repo" bash "$ENGINE" 2>&1 >/dev/null)
-    CASES=$((CASES + 1))
-    case "$got" in
-        *"$2"*)
-            echo "  FAIL cwd, not GUARD_REPO: $3 -- the rule read the guards' own clone"
-            FAIL_LOG="${FAIL_LOG}  FAIL cwd, not GUARD_REPO: $3
+  local got
+  got=$(printf '{"event":"pre_tool","tool":"bash","cwd":"%s","status":"ok","input":{"command":"%s"}}' "$clean_repo" "$1" |
+    env "${UNSET_ENV[@]}" GUARD_REPO="$decoy_repo" bash "$ENGINE" 2>&1 >/dev/null)
+  CASES=$((CASES + 1))
+  case "$got" in
+  *"$2"*)
+    echo "  FAIL cwd, not GUARD_REPO: $3 -- the rule read the guards' own clone"
+    FAIL_LOG="${FAIL_LOG}  FAIL cwd, not GUARD_REPO: $3
 "
-            FAILED=1
-            ;;
-        *) echo "  ok   [ALLOW ] cwd, not GUARD_REPO: $3" ;;
-    esac
+    FAILED=1
+    ;;
+  *) echo "  ok   [ALLOW ] cwd, not GUARD_REPO: $3" ;;
+  esac
 }
 _cwd_not_repo "git commit -F -" "takes the whole INDEX" "a clean cwd stays silent while the guards' clone has a staged file"
 _cwd_not_repo "git commit decoy.txt -m x" "BOTH staged and further modified" "a pathspec hunk in the guards' clone is not the cwd's"
@@ -389,31 +389,31 @@ git -C "$index_probe" init -q 2>/dev/null
 : >"$index_probe/staged.txt"
 git -C "$index_probe" add staged.txt 2>/dev/null
 if [ -n "$(git -C "$index_probe" diff --cached --name-only 2>/dev/null)" ]; then
-    got_index=$(printf '{"event":"pre_tool","tool":"bash","cwd":"%s","status":"ok","input":{"command":"git commit -F -"}}' "$index_probe" |
-        env "${UNSET_ENV[@]}" GUARD_REPO="$decoy_repo" bash "$ENGINE" 2>&1 >/dev/null)
-    case "$got_index" in
-        *"takes the whole INDEX"*)
-            echo "  ok   [ADVISE] git_commit_index_scope -- bare commit with a non-empty index"
-            ;;
-        *)
-            echo "  FAIL expected ADVISE got nothing -- git_commit_index_scope on a non-empty index"
-            FAILED=1
-            ;;
-    esac
-    # The negative control, and the half that makes the case worth anything: the
-    # SAME dirty index must stay silent once the commit carries a pathspec.
-    got_ok=$(printf '{"event":"pre_tool","tool":"bash","cwd":"%s","status":"ok","input":{"command":"git commit -- staged.txt -F -"}}' "$index_probe" |
-        env "${UNSET_ENV[@]}" GUARD_REPO="$decoy_repo" bash "$ENGINE" 2>&1 >/dev/null)
-    case "$got_ok" in
-        *"takes the whole INDEX"*)
-            echo "  FAIL expected ALLOW got ADVISE -- a pathspec on the commit answers the question"
-            FAILED=1
-            ;;
-        *) echo "  ok   [ALLOW ] git_commit_index_scope -- pathspec on the commit is silent" ;;
-    esac
-else
-    echo "  FAIL could not stage a file in the probe repo -- the case cannot run, which is not the same as passing"
+  got_index=$(printf '{"event":"pre_tool","tool":"bash","cwd":"%s","status":"ok","input":{"command":"git commit -F -"}}' "$index_probe" |
+    env "${UNSET_ENV[@]}" GUARD_REPO="$decoy_repo" bash "$ENGINE" 2>&1 >/dev/null)
+  case "$got_index" in
+  *"takes the whole INDEX"*)
+    echo "  ok   [ADVISE] git_commit_index_scope -- bare commit with a non-empty index"
+    ;;
+  *)
+    echo "  FAIL expected ADVISE got nothing -- git_commit_index_scope on a non-empty index"
     FAILED=1
+    ;;
+  esac
+  # The negative control, and the half that makes the case worth anything: the
+  # SAME dirty index must stay silent once the commit carries a pathspec.
+  got_ok=$(printf '{"event":"pre_tool","tool":"bash","cwd":"%s","status":"ok","input":{"command":"git commit -- staged.txt -F -"}}' "$index_probe" |
+    env "${UNSET_ENV[@]}" GUARD_REPO="$decoy_repo" bash "$ENGINE" 2>&1 >/dev/null)
+  case "$got_ok" in
+  *"takes the whole INDEX"*)
+    echo "  FAIL expected ALLOW got ADVISE -- a pathspec on the commit answers the question"
+    FAILED=1
+    ;;
+  *) echo "  ok   [ALLOW ] git_commit_index_scope -- pathspec on the commit is silent" ;;
+  esac
+else
+  echo "  FAIL could not stage a file in the probe repo -- the case cannot run, which is not the same as passing"
+  FAILED=1
 fi
 rm -rf "$index_probe"
 # This case is hand-rolled rather than a `t` line (it has to BUILD a dirty index
@@ -439,45 +439,45 @@ git -C "$hunk_probe" add shared.txt second.txt other.txt 2>/dev/null
 printf 'staged\nmodified after staging\n' >"$hunk_probe/shared.txt"
 printf 'staged\nmodified after staging\n' >"$hunk_probe/second.txt"
 if [ -n "$(git -C "$hunk_probe" diff --name-only 2>/dev/null)" ]; then
-    got_hunk=$(printf '{"event":"pre_tool","tool":"bash","cwd":"%s","status":"ok","input":{"command":"git commit shared.txt -m x"}}' "$hunk_probe" |
-        env "${UNSET_ENV[@]}" GUARD_REPO="$decoy_repo" bash "$ENGINE" 2>&1 >/dev/null)
-    case "$got_hunk" in
-        *"BOTH staged and further modified"*)
-            echo "  ok   [ADVISE] git_commit_pathspec_discards_hunk -- pathspec on a staged+modified file"
-            ;;
-        *)
-            echo "  FAIL expected ADVISE got nothing -- git_commit_pathspec_discards_hunk"
-            FAILED=1
-            ;;
-    esac
-    got_quiet=$(printf '{"event":"pre_tool","tool":"bash","cwd":"%s","status":"ok","input":{"command":"git commit other.txt -m x"}}' "$hunk_probe" |
-        env "${UNSET_ENV[@]}" GUARD_REPO="$decoy_repo" bash "$ENGINE" 2>&1 >/dev/null)
-    case "$got_quiet" in
-        *"BOTH staged and further modified"*)
-            echo "  FAIL expected ALLOW got ADVISE -- a path that is only staged is not this bug"
-            FAILED=1
-            ;;
-        *) echo "  ok   [ALLOW ] git_commit_pathspec_discards_hunk -- silent on a clean pathspec" ;;
-    esac
-    # Breaking out of the loop on the first hit would tell a two-path commit about
-    # only one discarded path; fixing that one and re-running discards the other.
-    #
-    # Scoped to THIS advisory's own block with sed, not grepped over the whole
-    # stderr: git_commit_index_scope prints the full staged list on the same
-    # channel, so a bare `grep shared.txt` is satisfied by the SIBLING rule.
-    got_multi=$(printf '{"event":"pre_tool","tool":"bash","cwd":"%s","status":"ok","input":{"command":"git commit shared.txt second.txt -m x"}}' "$hunk_probe" |
-        env "${UNSET_ENV[@]}" GUARD_REPO="$decoy_repo" bash "$ENGINE" 2>&1 >/dev/null |
-        sed -n '/BOTH staged and further modified/,/To keep the staged selection/p')
-    if grep -q 'shared\.txt' <<<"$got_multi" &&
-        grep -q 'second\.txt' <<<"$got_multi"; then
-        echo "  ok   [ADVISE] git_commit_pathspec_discards_hunk -- names EVERY discarded path"
-    else
-        echo "  FAIL expected BOTH paths named -- git_commit_pathspec_discards_hunk stopped at the first"
-        FAILED=1
-    fi
-else
-    echo "  FAIL could not create a staged+modified file -- the case cannot run"
+  got_hunk=$(printf '{"event":"pre_tool","tool":"bash","cwd":"%s","status":"ok","input":{"command":"git commit shared.txt -m x"}}' "$hunk_probe" |
+    env "${UNSET_ENV[@]}" GUARD_REPO="$decoy_repo" bash "$ENGINE" 2>&1 >/dev/null)
+  case "$got_hunk" in
+  *"BOTH staged and further modified"*)
+    echo "  ok   [ADVISE] git_commit_pathspec_discards_hunk -- pathspec on a staged+modified file"
+    ;;
+  *)
+    echo "  FAIL expected ADVISE got nothing -- git_commit_pathspec_discards_hunk"
     FAILED=1
+    ;;
+  esac
+  got_quiet=$(printf '{"event":"pre_tool","tool":"bash","cwd":"%s","status":"ok","input":{"command":"git commit other.txt -m x"}}' "$hunk_probe" |
+    env "${UNSET_ENV[@]}" GUARD_REPO="$decoy_repo" bash "$ENGINE" 2>&1 >/dev/null)
+  case "$got_quiet" in
+  *"BOTH staged and further modified"*)
+    echo "  FAIL expected ALLOW got ADVISE -- a path that is only staged is not this bug"
+    FAILED=1
+    ;;
+  *) echo "  ok   [ALLOW ] git_commit_pathspec_discards_hunk -- silent on a clean pathspec" ;;
+  esac
+  # Breaking out of the loop on the first hit would tell a two-path commit about
+  # only one discarded path; fixing that one and re-running discards the other.
+  #
+  # Scoped to THIS advisory's own block with sed, not grepped over the whole
+  # stderr: git_commit_index_scope prints the full staged list on the same
+  # channel, so a bare `grep shared.txt` is satisfied by the SIBLING rule.
+  got_multi=$(printf '{"event":"pre_tool","tool":"bash","cwd":"%s","status":"ok","input":{"command":"git commit shared.txt second.txt -m x"}}' "$hunk_probe" |
+    env "${UNSET_ENV[@]}" GUARD_REPO="$decoy_repo" bash "$ENGINE" 2>&1 >/dev/null |
+    sed -n '/BOTH staged and further modified/,/To keep the staged selection/p')
+  if grep -q 'shared\.txt' <<<"$got_multi" &&
+    grep -q 'second\.txt' <<<"$got_multi"; then
+    echo "  ok   [ADVISE] git_commit_pathspec_discards_hunk -- names EVERY discarded path"
+  else
+    echo "  FAIL expected BOTH paths named -- git_commit_pathspec_discards_hunk stopped at the first"
+    FAILED=1
+  fi
+else
+  echo "  FAIL could not create a staged+modified file -- the case cannot run"
+  FAILED=1
 fi
 rm -rf "$hunk_probe" "$decoy_repo" "$clean_repo"
 COVERED="$COVERED git_commit_pathspec_discards_hunk "
@@ -544,16 +544,16 @@ t BLOCK destructive_class "$REPO" bash '{"command":"perl -pi -e s/a/b/ f"}' "per
 t ALLOW destructive_class "$REPO" bash '{"command":"sed -n 5p f"}' "read-only sed"
 t ALLOW destructive_class "$REPO" bash '{"command":"grep -i pattern f"}' "grep -i is not sed -i"
 
-t BLOCK protected_files "$REPO" write '{"file_path":"'"$REPO"'/.env"}' ".env"                                                   # lint-path-ok
-t BLOCK protected_files "$REPO" write '{"file_path":"'"$REPO"'/.env.local"}' ".env.local"                                       # lint-path-ok
-t BLOCK protected_files "$REPO" write '{"file_path":"'"$REPO"'/certs/zz.pem"}' "*.pem"                                          # lint-path-ok
-t BLOCK protected_files "$REPO" write '{"file_path":"'"$REPO"'/zz.key"}' "*.key"                                                # lint-path-ok
-t BLOCK protected_files "$REPO" write '{"file_path":"'"$REPO"'/docs/generated/api.md"}' "a generated doc (GUARD_PROTECTED_GLOBS)" GUARD_PROTECTED_GLOBS='*/docs/generated/* */vendor/* */tests/golden/*'  # lint-path-ok
+t BLOCK protected_files "$REPO" write '{"file_path":"'"$REPO"'/.env"}' ".env"                                                                                                                            # lint-path-ok
+t BLOCK protected_files "$REPO" write '{"file_path":"'"$REPO"'/.env.local"}' ".env.local"                                                                                                                # lint-path-ok
+t BLOCK protected_files "$REPO" write '{"file_path":"'"$REPO"'/certs/zz.pem"}' "*.pem"                                                                                                                   # lint-path-ok
+t BLOCK protected_files "$REPO" write '{"file_path":"'"$REPO"'/zz.key"}' "*.key"                                                                                                                         # lint-path-ok
+t BLOCK protected_files "$REPO" write '{"file_path":"'"$REPO"'/docs/generated/api.md"}' "a generated doc (GUARD_PROTECTED_GLOBS)" GUARD_PROTECTED_GLOBS='*/docs/generated/* */vendor/* */tests/golden/*' # lint-path-ok
 t BLOCK protected_files "$REPO" edit '{"file_path":"'"$REPO"'/web/vendor/mermaid.min.js"}' "vendored code" GUARD_PROTECTED_GLOBS='*/docs/generated/* */vendor/* */tests/golden/*'
 t BLOCK protected_files "$REPO" write '{"file_path":"'"$REPO"'/crates/core/tests/golden/revisions.txt"}' "a golden file" GUARD_PROTECTED_GLOBS='*/docs/generated/* */vendor/* */tests/golden/*'
 t BLOCK protected_files "$REPO" edit '{"file_path":"'"$REPO"'/schwarzwald/kit/tokens/theme-tokens.json"}' "the synced kit copy"
 t ALLOW protected_files "$REPO" edit '{"file_path":"'"$REPO"'/schwarzwald/config/guards.env"}' "the product's own kit config"
-t BLOCK protected_files "$REPO" edit '{"file_path":"'"$REPO"'/docs/notes.md"}' "an install's own glob" GUARD_PROTECTED_GLOBS='*/docs/notes.md'  # lint-path-ok
+t BLOCK protected_files "$REPO" edit '{"file_path":"'"$REPO"'/docs/notes.md"}' "an install's own glob" GUARD_PROTECTED_GLOBS='*/docs/notes.md' # lint-path-ok
 t ALLOW protected_files "$REPO" edit '{"file_path":"'"$REPO"'/docs/generated/api.md"}' "an install that protects nothing" GUARD_PROTECTED_GLOBS=' '
 t ALLOW protected_files "$REPO" edit '{"file_path":"'"$REPO"'/web/static/app.js"}' "a static file that is not vendored" GUARD_PROTECTED_GLOBS='*/docs/generated/* */vendor/* */tests/golden/*'
 t ALLOW protected_files "$REPO" edit '{"file_path":"'"$REPO"'/docs/architecture.md"}' "a hand-written doc" GUARD_PROTECTED_GLOBS='*/docs/generated/* */vendor/* */tests/golden/*'
@@ -611,9 +611,9 @@ _hk="$REPO/.runs/hooks-fixture"
 mkdir -p "$_hk/wired/scripts/hooks" "$_hk/bare/scripts/hooks" "$_hk/plain"
 for _d in wired bare plain; do git init -q "$_hk/$_d"; done
 for _h in commit-msg pre-commit; do
-    printf '#!/bin/sh\n' >"$_hk/wired/scripts/hooks/$_h"
-    printf '#!/bin/sh\n' >"$_hk/bare/scripts/hooks/$_h"
-    chmod +x "$_hk/wired/scripts/hooks/$_h" "$_hk/bare/scripts/hooks/$_h"
+  printf '#!/bin/sh\n' >"$_hk/wired/scripts/hooks/$_h"
+  printf '#!/bin/sh\n' >"$_hk/bare/scripts/hooks/$_h"
+  chmod +x "$_hk/wired/scripts/hooks/$_h" "$_hk/bare/scripts/hooks/$_h"
 done
 (cd "$_hk/wired" && git config core.hooksPath scripts/hooks)
 t BLOCK hookless_commit "$_hk/bare" bash '{"command":"git commit x -m \"feat: x\""}' "a commit in a clone whose hooks are not installed"
@@ -690,8 +690,8 @@ t ADVISE no_silent_failure "$REPO" bash '{"command":"example add \"$(cat /tmp/r.
 # shellcheck disable=SC2016 # literal, as above
 _run_engine '{"event":"pre_tool","tool":"bash","cwd":"'"$REPO"'","status":"ok","input":{"command":"git commit -m \"$(cat f)\" | tail -1"}}' "$REPO" GUARD_SELFTEST_NO_DESTRUCTIVE=1
 _assert ONCE "$([ "$(grep -c '^guard-advise:' <<<"$_RUN_ERR")" = 1 ] && grep -q 'piped into head' <<<"$_RUN_ERR" &&
-    grep -q 'EMPTY STRING' <<<"$_RUN_ERR" && echo ONCE || echo "got: $(grep '^guard-' <<<"$_RUN_ERR" | tr '\n' ' ')")" \
-    "a piped commit with a file substitution gets one advisory with both clauses" no_silent_failure
+  grep -q 'EMPTY STRING' <<<"$_RUN_ERR" && echo ONCE || echo "got: $(grep '^guard-' <<<"$_RUN_ERR" | tr '\n' ' ')")" \
+  "a piped commit with a file substitution gets one advisory with both clauses" no_silent_failure
 
 t BLOCK rtk_proxy_reads "$REPO" bash '{"command":"git show HEAD:README.md"}' "git show ref:path"
 t BLOCK rtk_proxy_reads "$REPO" bash '{"command":"git cat-file -p HEAD:README.md"}' "git cat-file -p"
@@ -721,7 +721,6 @@ t BLOCK cwd_has_marker "$ORG" bash '{"command":"cargo build -p core"}' "cargo wh
 t ALLOW cwd_has_marker "$REPO" bash '{"command":"make fmt"}' "make in the repo"
 t ALLOW cwd_has_marker "$ORG" bash '{"command":"cd '"$REPO"' && make fmt"}' "explicit cd"
 t ALLOW cwd_has_marker "$ORG" bash '{"command":"git -C '"$REPO"' commit -m x"}' "git -C is self-locating"
-
 
 echo
 echo "read size -- an unbounded read of a big file is reported, a bounded one is not"
@@ -794,10 +793,10 @@ t BLOCK git_add_scope "$REPO" bash '{"command":"bash .runs/sbx/b_test.sh; git ad
 _q=$(printf "'a' %.0s" $(seq 1 600))
 t BLOCK destructive_class "$REPO" bash "$(jq -cn --arg c "echo $_q" '{command:$c}')" "over 1000 quote chars is refused"
 if _only "over 1000 quote chars is refused"; then
-    case "$_RUN_ERR" in
-        *'write the command to a file with the write tool and run `bash <file>`'*) _assert OK OK "the quote refusal names the write tool and bash <file>" ;;
-        *) _assert OK BAD "the quote refusal names the write tool and bash <file>" ;;
-    esac
+  case "$_RUN_ERR" in
+  *'write the command to a file with the write tool and run `bash <file>`'*) _assert OK OK "the quote refusal names the write tool and bash <file>" ;;
+  *) _assert OK BAD "the quote refusal names the write tool and bash <file>" ;;
+  esac
 fi
 
 # (6) A detached worktree under the session scratch dir may checkout/reset. Still refused: the
@@ -822,11 +821,11 @@ t BLOCK destructive_class "$REPO" bash '{"command":"git -C '"$_scr"'/wt reset --
 # The allowance is judged by guard_scratch_worktree_git itself: the other rules never refuse a
 # branch-moving checkout, so only the verdict of the function shows a hole. $1=want yes|no.
 _sw() {
-    local want="$1" cwd="$2" cmd="$3" scr="${4-$_scr}" got=no
-    _only "$5" || return 0
-    # shellcheck source=/dev/null
-    if (. "$ENGINE" && GUARD_CMD="$cmd" GUARD_CWD="$cwd" GUARD_SCRATCH_DIR="$scr" guard_scratch_worktree_git); then got=yes; fi
-    _assert "$want" "$got" "$5"
+  local want="$1" cwd="$2" cmd="$3" scr="${4-$_scr}" got=no
+  _only "$5" || return 0
+  # shellcheck source=/dev/null
+  if (. "$ENGINE" && GUARD_CMD="$cmd" GUARD_CWD="$cwd" GUARD_SCRATCH_DIR="$scr" guard_scratch_worktree_git); then got=yes; fi
+  _assert "$want" "$got" "$5"
 }
 _sw no "$_scr/wt" "git checkout -B main" "$_scr" "checkout -B refused in scratch"
 _sw no "$_scr/wt" "git checkout -b x" "$_scr" "checkout -b refused in scratch"
@@ -855,32 +854,52 @@ echo "every refusal names a remedy"
 . "$GUARDS_SRC/tests/remedy.sh"
 _off=$(remedy_offenders "$GUARDS_SRC")
 if [ -z "$_off" ]; then
-    echo "  ok   [REMEDY] every guard_block and fallback refusal carries a remedy line"
+  echo "  ok   [REMEDY] every guard_block and fallback refusal carries a remedy line"
 else
-    echo "  FAIL refusal without a remedy line:"
-    echo "$_off"
-    FAILED=1
+  echo "  FAIL refusal without a remedy line:"
+  echo "$_off"
+  FAILED=1
 fi
 CASES=$((CASES + 1))
 # Green and red on a fixture: one remedy passes, a lone message is named.
 _rt=$(mktemp -d "$_SCRATCH_PREFIX.remedy.XXXXXX")
 mkdir -p "$_rt/rules/fallback" "$_rt/adapters"
 printf 'guard_block "a" \\\n    "b"\n' >"$_rt/rules/ok.sh"
-: >"$_rt/engine.sh"; : >"$_rt/rules/fallback/fail-closed.sh"; : >"$_rt/adapters/jcode-pre.sh"
-if [ -z "$(remedy_offenders "$_rt")" ]; then echo "  ok   [REMEDY] fixture with a remedy passes"; else echo "  FAIL fixture with a remedy was flagged"; FAILED=1; fi
+: >"$_rt/engine.sh"
+: >"$_rt/rules/fallback/fail-closed.sh"
+: >"$_rt/adapters/jcode-pre.sh"
+if [ -z "$(remedy_offenders "$_rt")" ]; then echo "  ok   [REMEDY] fixture with a remedy passes"; else
+  echo "  FAIL fixture with a remedy was flagged"
+  FAILED=1
+fi
 printf 'guard_block "only a message"\n' >"$_rt/rules/bad.sh"
-if [ -n "$(remedy_offenders "$_rt")" ]; then echo "  ok   [REMEDY] fixture with a lone message is flagged"; else echo "  FAIL a block with no remedy went unseen"; FAILED=1; fi
+if [ -n "$(remedy_offenders "$_rt")" ]; then echo "  ok   [REMEDY] fixture with a lone message is flagged"; else
+  echo "  FAIL a block with no remedy went unseen"
+  FAILED=1
+fi
 rm -f "$_rt/rules/bad.sh"
 printf 'guard_block "a" \\\n    "bash vendor/schwarzwald/kit/tools/clone.sh x"\n' >"$_rt/rules/lit.sh"
-if [ -n "$(remedy_offenders "$_rt")" ]; then echo "  ok   [REMEDY] a literal kit path in a remedy is flagged"; else echo "  FAIL a literal kit path in a remedy went unseen"; FAILED=1; fi
+if [ -n "$(remedy_offenders "$_rt")" ]; then echo "  ok   [REMEDY] a literal kit path in a remedy is flagged"; else
+  echo "  FAIL a literal kit path in a remedy went unseen"
+  FAILED=1
+fi
 rm -f "$_rt/rules/lit.sh"
 printf 'guard_block "a" \\\n    "bash ${GUARD_KIT_DIR:-schwarzwald/kit}/tools/clone.sh x"\n' >"$_rt/rules/dflt.sh"
-if [ -n "$(remedy_offenders "$_rt")" ]; then echo "  ok   [REMEDY] a hardcoded default kit path is flagged"; else echo "  FAIL a default kit path went unseen"; FAILED=1; fi
+if [ -n "$(remedy_offenders "$_rt")" ]; then echo "  ok   [REMEDY] a hardcoded default kit path is flagged"; else
+  echo "  FAIL a default kit path went unseen"
+  FAILED=1
+fi
 rm -f "$_rt/rules/dflt.sh"
 printf 'guard_block "a" \\\n    "bash ${GUARD_KIT_DIR}/tools/clone.sh x"\n' >"$_rt/rules/good.sh"
-if [ -z "$(remedy_offenders "$_rt")" ]; then echo "  ok   [REMEDY] a GUARD_KIT_DIR remedy passes"; else echo "  FAIL a GUARD_KIT_DIR remedy was flagged"; FAILED=1; fi
+if [ -z "$(remedy_offenders "$_rt")" ]; then echo "  ok   [REMEDY] a GUARD_KIT_DIR remedy passes"; else
+  echo "  FAIL a GUARD_KIT_DIR remedy was flagged"
+  FAILED=1
+fi
 printf 'guard_block "only a message"\n' >"$_rt/rules/fallback/bad.sh"
-if [ -n "$(remedy_offenders "$_rt")" ]; then echo "  ok   [REMEDY] the scan covers rules/fallback/"; else echo "  FAIL a fallback block with no remedy went unseen"; FAILED=1; fi
+if [ -n "$(remedy_offenders "$_rt")" ]; then echo "  ok   [REMEDY] the scan covers rules/fallback/"; else
+  echo "  FAIL a fallback block with no remedy went unseen"
+  FAILED=1
+fi
 rm -rf "$_rt"
 CASES=$((CASES + 6))
 
@@ -889,18 +908,18 @@ echo "witness log records rule, verdict and session"
 _wl=$(mktemp "$_SCRATCH_PREFIX.witness.XXXXXX")
 _run_engine '{"event":"pre_tool","tool":"bash","cwd":"'"$REPO"'","session_id":"sess-from-input","status":"ok","input":{"command":"git stash"}}' "$REPO" GUARD_WITNESS="$_wl"
 if grep -q 'sess-from-input bash .* pre_tool block git_stash' "$_wl"; then
-    echo "  ok   [WITNESS] a block logs its rule, the verdict and the session from the hook input"
+  echo "  ok   [WITNESS] a block logs its rule, the verdict and the session from the hook input"
 else
-    echo "  FAIL witness line lacks rule, verdict or session: $(tail -2 "$_wl")"
-    FAILED=1
+  echo "  FAIL witness line lacks rule, verdict or session: $(tail -2 "$_wl")"
+  FAILED=1
 fi
 : >"$_wl"
 _run_engine '{"event":"pre_tool","tool":"bash","cwd":"'"$REPO"'","session_id":"sess-two","status":"ok","input":{"command":"git status"}}' "$REPO" GUARD_WITNESS="$_wl"
 if grep -q 'sess-two bash' "$_wl" && ! grep -q ' block ' "$_wl"; then
-    echo "  ok   [WITNESS] an allowed call logs the session and no block"
+  echo "  ok   [WITNESS] an allowed call logs the session and no block"
 else
-    echo "  FAIL an allowed call was logged as a block or lost its session"
-    FAILED=1
+  echo "  FAIL an allowed call was logged as a block or lost its session"
+  FAILED=1
 fi
 rm -f "$_wl"
 CASES=$((CASES + 2))
@@ -909,18 +928,18 @@ echo
 echo "refusals do not advise the git show route"
 _gs=$(grep -n 'git show HEAD:<path>' "$GUARDS_SRC"/engine.sh "$GUARDS_SRC"/rules/*.sh "$GUARDS_SRC"/rules/fallback/*.sh 2>/dev/null)
 if [ -z "$_gs" ]; then
-    echo "  ok   [HINT] no refusal advises git show ref:path, which rtk refuses"
+  echo "  ok   [HINT] no refusal advises git show ref:path, which rtk refuses"
 else
-    echo "  FAIL a refusal advises git show ref:path; name baseline.sh save|restore: $_gs"
-    FAILED=1
+  echo "  FAIL a refusal advises git show ref:path; name baseline.sh save|restore: $_gs"
+  FAILED=1
 fi
 _run_engine '{"event":"pre_tool","tool":"bash","cwd":"'"$REPO"'","status":"ok","input":{"command":"git stash"}}' "$REPO"
 # Only the git_stash rule's own lines count: the destructive class also blocks a stash with the same hint.
 if awk '/^guard-block: /{on=($2=="git_stash")} on' <<<"$_RUN_ERR" | grep -q 'baseline.sh save <path>'; then
-    echo "  ok   [HINT] the stash refusal names baseline.sh"
+  echo "  ok   [HINT] the stash refusal names baseline.sh"
 else
-    echo "  FAIL the stash refusal does not name baseline.sh"
-    FAILED=1
+  echo "  FAIL the stash refusal does not name baseline.sh"
+  FAILED=1
 fi
 CASES=$((CASES + 2))
 

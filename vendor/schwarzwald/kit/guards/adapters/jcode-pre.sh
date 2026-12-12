@@ -10,8 +10,8 @@
 # disabled every guard under `bash <relative path to this adapter>`.
 _self="${BASH_SOURCE[0]}"
 case "$_self" in
-    /*) ;;
-    *) _self="$PWD/$_self" ;;
+/*) ;;
+*) _self="$PWD/$_self" ;;
 esac
 _dir="${_self%/*}"
 # Canonical via the `cd` builtin: a `..` would shift the org stripped below.
@@ -22,8 +22,8 @@ CDPATH='' cd -- "$_back" 2>/dev/null || :
 # comes before /schwarzwald/kit/, less a trailing /vendor, and the org is its parent. Inline, not
 # config.sh's guard_root_of: this runs before anything is sourced. Must match the engine's org.
 case "$_dir" in
-    */schwarzwald/kit/guards/adapters) _org="${_dir%/schwarzwald/kit/guards/adapters}" ;;
-    *) _org="${_dir%/*/*/*/*}" ;;
+*/schwarzwald/kit/guards/adapters) _org="${_dir%/schwarzwald/kit/guards/adapters}" ;;
+*) _org="${_dir%/*/*/*/*}" ;;
 esac
 _org="${_org%/vendor}"
 _org="${_org%/*}"
@@ -33,10 +33,10 @@ _org="${_org%/*}"
 # inside jcode's 5 s timeout.
 _input=""
 if [ ! -t 0 ]; then
-    while IFS= read -r -d '' -n 16384 -t 3 _chunk; do
-        _input="$_input$_chunk"
-    done
-    _input="$_input${_chunk:-}"
+  while IFS= read -r -d '' -n 16384 -t 3 _chunk; do
+    _input="$_input$_chunk"
+  done
+  _input="$_input${_chunk:-}"
 fi
 [ -n "$_input" ] || _input="${JCODE_HOOK_TOOL_INPUT:-}"
 
@@ -47,33 +47,33 @@ fi
 _cwd="${JCODE_HOOK_CWD:-}"
 _pcwd="$_cwd"
 if [ -n "$_cwd" ] && CDPATH='' cd -P -- "$_cwd" 2>/dev/null; then
-    _pcwd="$PWD"
-    CDPATH='' cd -- "$_back" 2>/dev/null || :
+  _pcwd="$PWD"
+  CDPATH='' cd -- "$_back" 2>/dev/null || :
 fi
 _porg="$_org"
 CDPATH='' cd -P -- "$_org" 2>/dev/null && _porg="$PWD"
 CDPATH='' cd -- "$_back" 2>/dev/null || :
 case "$_pcwd" in
-    "" | "$_org" | "$_org"/* | "$_porg" | "$_porg"/*) ;;
-    *)
-        case "$_input" in
-            *"$_org"* | *'~'* | *HOME* | *..* | *cd* | *pushd* | *-C* | *--git-dir* | *--work-tree*) ;;
-            *) exit 0 ;;
-        esac
-        # shellcheck source=/dev/null
-        . "${_dir%/*}/rules/fallback/fail-closed.sh" || exit 0
-        # shellcheck disable=SC2034 # read by the sourced fallback
-        {
-            GUARD_TOOL="${JCODE_HOOK_TOOL_NAME:-}"
-            GUARD_CWD="$_cwd"
-            guard_fallback_json_string "$_input" command
-            GUARD_CMD="$GUARD_FALLBACK_VALUE"
-        }
-        guard_fallback_judge && exit 0
-        printf 'Blocked: %s\n' "$GUARD_FALLBACK_REASON" >&2
-        echo "         The cwd ($_cwd) is outside the org, but the command reaches into it." >&2
-        exit 2
-        ;;
+"" | "$_org" | "$_org"/* | "$_porg" | "$_porg"/*) ;;
+*)
+  case "$_input" in
+  *"$_org"* | *'~'* | *HOME* | *..* | *cd* | *pushd* | *-C* | *--git-dir* | *--work-tree*) ;;
+  *) exit 0 ;;
+  esac
+  # shellcheck source=/dev/null
+  . "${_dir%/*}/rules/fallback/fail-closed.sh" || exit 0
+  # shellcheck disable=SC2034 # read by the sourced fallback
+  {
+    GUARD_TOOL="${JCODE_HOOK_TOOL_NAME:-}"
+    GUARD_CWD="$_cwd"
+    guard_fallback_json_string "$_input" command
+    GUARD_CMD="$GUARD_FALLBACK_VALUE"
+  }
+  guard_fallback_judge && exit 0
+  printf 'Blocked: %s\n' "$GUARD_FALLBACK_REASON" >&2
+  echo "         The cwd ($_cwd) is outside the org, but the command reaches into it." >&2
+  exit 2
+  ;;
 esac
 
 # From the arm on, an unsettled exit (a failed fork exits 128, which jcode
@@ -82,32 +82,32 @@ esac
 . "${_dir%/*}/rules/fallback/fail-closed.sh" || exit 0
 # shellcheck disable=SC2034 # read by the sourced fallback
 {
-    GUARD_TOOL="${JCODE_HOOK_TOOL_NAME:-}"
-    GUARD_CWD="$_cwd"
-    guard_fallback_json_string "$_input" command
-    GUARD_CMD="$GUARD_FALLBACK_VALUE"
+  GUARD_TOOL="${JCODE_HOOK_TOOL_NAME:-}"
+  GUARD_CWD="$_cwd"
+  guard_fallback_json_string "$_input" command
+  GUARD_CMD="$GUARD_FALLBACK_VALUE"
 }
 guard_fallback_arm 2
 
 # shellcheck source=/dev/null
 . "$_dir/adapter-plumbing.sh" ||
-    guard_fallback_degraded "the adapter plumbing did not load from $_dir/adapter-plumbing.sh."
+  guard_fallback_degraded "the adapter plumbing did not load from $_dir/adapter-plumbing.sh."
 guard_adapter_init "${BASH_SOURCE[0]}"
 
 [ -f "$GUARD_ENGINE" ] ||
-    guard_fallback_degraded "the guard engine is missing at $GUARD_ENGINE."
+  guard_fallback_degraded "the guard engine is missing at $GUARD_ENGINE."
 
 command -v jq >/dev/null 2>&1 ||
-    guard_fallback_degraded "jq is not on PATH, so the tool input cannot be parsed."
+  guard_fallback_degraded "jq is not on PATH, so the tool input cannot be parsed."
 
 # The session's own scratch dir, translated for containment (rules read GUARD_* only).
 export GUARD_SCRATCH_DIR="${JCODE_SCRATCH_DIR:-}"
 
 REQUEST=$(guard_adapter_request pre_tool "${JCODE_HOOK_TOOL_NAME:-}" \
-    "$_cwd" "$_input" ok)
+  "$_cwd" "$_input" ok)
 
 case "$(guard_adapter_run "$REQUEST" jcode-pre "${JCODE_HOOK_SESSION_ID:-}" "$GUARD_ADAPTER_DEADLINE")" in
-    block) guard_fallback_settle 2 ;;
-    allow) guard_fallback_settle 0 ;;
-    *) guard_fallback_degraded "the engine produced NO VERDICT (broken, killed, or past the ${GUARD_ADAPTER_DEADLINE}s deadline)." ;;
+block) guard_fallback_settle 2 ;;
+allow) guard_fallback_settle 0 ;;
+*) guard_fallback_degraded "the engine produced NO VERDICT (broken, killed, or past the ${GUARD_ADAPTER_DEADLINE}s deadline)." ;;
 esac

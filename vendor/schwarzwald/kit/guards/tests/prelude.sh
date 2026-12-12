@@ -11,9 +11,9 @@ GUARDS_TESTS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export GUARDS_SRC GUARDS_TESTS
 
 if [ -n "${NO_COLOR:-}" ] || [ ! -t 1 ]; then
-    RED='' GREEN='' YELLOW='' NC=''
+  RED='' GREEN='' YELLOW='' NC=''
 else
-    RED=$'\033[0;31m' GREEN=$'\033[0;32m' YELLOW=$'\033[0;33m' NC=$'\033[0m'
+  RED=$'\033[0;31m' GREEN=$'\033[0;32m' YELLOW=$'\033[0;33m' NC=$'\033[0m'
 fi
 
 emit_pass() { printf '%sPASS%s [%s] %s\n' "$GREEN" "$NC" "$1" "${2:-}"; }
@@ -21,6 +21,6 @@ emit_fail() { printf '%sFAIL%s [%s] %s\n' "$RED" "$NC" "$1" "${2:-}"; }
 
 # Exit 1 when any violation was counted, 0 otherwise.
 gate_exit() {
-    [ "${1:-0}" -eq 0 ]
-    exit $?
+  [ "${1:-0}" -eq 0 ]
+  exit $?
 }

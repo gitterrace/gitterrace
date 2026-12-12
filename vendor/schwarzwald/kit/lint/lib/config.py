@@ -23,7 +23,11 @@ def _newest_python311() -> str | None:
     import os
 
     best: tuple[int, str] | None = None
-    for d in [*os.environ.get("PATH", "").split(os.pathsep), "/opt/homebrew/bin", "/usr/local/bin"]:
+    for d in [
+        *os.environ.get("PATH", "").split(os.pathsep),
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+    ]:
         try:
             names = os.listdir(d)
         except OSError:
@@ -48,26 +52,54 @@ except ImportError:  # pragma: no cover - only on a python older than 3.11
     if newer:
         os.environ[_REEXEC] = str(os.getpid())
         os.execv(newer, [newer, sys.argv[0], *sys.argv[1:]])
-    sys.exit(f"the shared lints need python 3.11 or newer for tomllib, this is {sys.version.split()[0]}"
-             " and no python3.11+ was found on PATH, in /opt/homebrew/bin or in /usr/local/bin")
+    sys.exit(
+        f"the shared lints need python 3.11 or newer for tomllib, this is {sys.version.split()[0]}"
+        " and no python3.11+ was found on PATH, in /opt/homebrew/bin or in /usr/local/bin"
+    )
 
 PART = Path(__file__).resolve().parents[2]  # the folder holding lint/, rules/, hooks/
 DENY_FILE = PART / "rules" / "deny.toml"
 CONFIG = Path("schwarzwald/config/lint.toml")
+# Where a product keeps its kit copy. The kit gate (build.py --check) holds the kit's own shell to
+# shfmt, so a product's hook and run.sh skip these paths and apply only the product's shfmt_args.
+KIT_COPIES = ["schwarzwald/kit/*", "vendor/schwarzwald/*"]
+
+
+def shfmt_args_problem(value: object) -> str | None:
+    """Why a [run] shfmt_args value is refused, or None. config.load, the hook and run.sh share it."""
+    if isinstance(value, str):
+        return None
+    return f'[run] shfmt_args must be a string of shfmt flags, like "-i 4 -ci", not {value!r}'
+
 
 DEFAULTS: dict[str, dict] = {
     "product": {"name": "product"},
     "scope": {
         "prose": ["README.md", "AGENTS.md", "docs/**.md", "bench/**.md"],
-        "code": ["*.rs", "*.py", "*.mjs", "*.js", "*.sh", "*.yml", "*.yaml", "*.toml", "scripts/hooks/*"],
+        "code": [
+            "*.rs",
+            "*.py",
+            "*.mjs",
+            "*.js",
+            "*.sh",
+            "*.yml",
+            "*.yaml",
+            "*.toml",
+            "scripts/hooks/*",
+        ],
         "make": ["Makefile"],
         "design": ["docs/design/**.md"],
         "golden": ["*/golden/*"],
         "exclude": ["schwarzwald/kit/*", "vendor/schwarzwald/kit/*", "target/*"],
         "min_files": 1,
     },
-    "a11y": {"docs": ["README.md", "docs/**.md"], "h1_required": True, "known": [],
-             "scripts": ["*.js", "*.mjs"], "shortcut_switch": "shortcutsOff"},
+    "a11y": {
+        "docs": ["README.md", "docs/**.md"],
+        "h1_required": True,
+        "known": [],
+        "scripts": ["*.js", "*.mjs"],
+        "shortcut_switch": "shortcutsOff",
+    },
     "css": {
         "globs": ["*.css"],
         "exempt": [],
@@ -75,18 +107,43 @@ DEFAULTS: dict[str, dict] = {
         "sub_grid": [0, 1, 2, 6],
         "type_scale": [11, 12, 13, 15, 16, 20, 26],
         "props": [
-            "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
-            "padding-block", "padding-inline",
-            "margin", "margin-top", "margin-right", "margin-bottom", "margin-left",
-            "margin-block", "margin-inline",
-            "gap", "row-gap", "column-gap",
-            "font", "font-size", "letter-spacing",
-            "border-radius", "top", "right", "bottom", "left", "inset",
-            "height", "min-height",
+            "padding",
+            "padding-top",
+            "padding-right",
+            "padding-bottom",
+            "padding-left",
+            "padding-block",
+            "padding-inline",
+            "margin",
+            "margin-top",
+            "margin-right",
+            "margin-bottom",
+            "margin-left",
+            "margin-block",
+            "margin-inline",
+            "gap",
+            "row-gap",
+            "column-gap",
+            "font",
+            "font-size",
+            "letter-spacing",
+            "border-radius",
+            "top",
+            "right",
+            "bottom",
+            "left",
+            "inset",
+            "height",
+            "min-height",
         ],
         "min_files": 1,
     },
-    "frame": {"html": "", "site": "vendor/schwarzwald/kit/site", "x_max": 0, "script_hashes": []},
+    "frame": {
+        "html": "",
+        "site": "vendor/schwarzwald/kit/site",
+        "x_max": 0,
+        "script_hashes": [],
+    },
     "refs": {"patterns": [], "not_id": []},
     # own-shas: a file of `allow` may name a build commit that a `record` file stores under `key`
     # (a path ending in `#NAME` reads only the generated block NAME). Nothing else is allowed.
@@ -104,27 +161,73 @@ DEFAULTS: dict[str, dict] = {
         "readers": ["Makefile", "*.md", "*.yml", "*.yaml", "*.toml", "scripts/*"],
         "exempt": [],
     },
-    "changelog": {"git_cliff": "", "file": "CHANGELOG.md", "tag_prefix": "v", "dates_since": ""},
+    "changelog": {
+        "git_cliff": "",
+        "file": "CHANGELOG.md",
+        "tag_prefix": "v",
+        "dates_since": "",
+    },
     "run": {
         "steps": [],
         "shell_exclude": [],
         "shellcheck_exclude": ["SC2250", "SC2292", "SC2310", "SC2312"],
         "markdownlint": "",
+        "shfmt_args": "-i 2",
     },
     "disk": {"floor_gib": 50},
-    "hooks": {"markdown_exclude": [], "pre_commit_checks": [], "commit_msg_checks": [], "dir": "scripts/hooks",
-              "kit": "vendor/schwarzwald/kit/hooks", "extra": [],
-              "shims": ["pre-commit", "commit-msg", "reference-transaction"]},
+    "hooks": {
+        "markdown_exclude": [],
+        "pre_commit_checks": [],
+        "commit_msg_checks": [],
+        "dir": "scripts/hooks",
+        "kit": "vendor/schwarzwald/kit/hooks",
+        "extra": [],
+        "shims": ["pre-commit", "commit-msg", "reference-transaction"],
+    },
     "cross": {"targets": []},
-    "root": {"allow": [], "scratch_free": [".agents"], "max": 0, "gitignore_exempt": []},
-    "denylist": {"max_age_hours": 168, "mode": "warn", "history_ids": "",
-                 "path": "~/.config/schwarzwald/personal-denylist"},
-    "make": {"core": [], "root_max": 150, "fragment_max": 300, "recipe_max": 5, "targets_max": 40,
-             "help_max": 120, "known": [], "baseline": ""},
+    "root": {
+        "allow": [],
+        "scratch_free": [".agents"],
+        "max": 0,
+        "gitignore_exempt": [],
+    },
+    "denylist": {
+        "max_age_hours": 168,
+        "mode": "warn",
+        "history_ids": "",
+        "path": "~/.config/schwarzwald/personal-denylist",
+    },
+    "make": {
+        "core": [],
+        "root_max": 150,
+        "fragment_max": 300,
+        "recipe_max": 5,
+        "targets_max": 40,
+        "help_max": 120,
+        "known": [],
+        "baseline": "",
+    },
     "kit": {"source": "", "shadow_allowed": []},
-    "deps": {"installer": "", "ci": "", "given": ["git", "bash", "python3"], "pins": {}},
+    "deps": {
+        "installer": "",
+        "ci": "",
+        "given": ["git", "bash", "python3"],
+        "pins": {},
+    },
     "commit": {
-        "types": ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert"],
+        "types": [
+            "feat",
+            "fix",
+            "docs",
+            "style",
+            "refactor",
+            "perf",
+            "test",
+            "build",
+            "ci",
+            "chore",
+            "revert",
+        ],
         "allow_prefix": "SCHWARZWALD_",
         "main": "main",
         # Stricter subject rules a product may add: a first letter after `type: ` that is not upper
@@ -141,9 +244,16 @@ def git(root: Path, *args: str, env_extra: dict[str, str] | None = None) -> str:
     and GIT_INDEX_FILE set, which would point `git init` in a scratch dir at the real repository."""
     import os
 
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | (env_extra or {})
-    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=True,
-                          env=env).stdout
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | (
+        env_extra or {}
+    )
+    return subprocess.run(
+        ["git", "-C", str(root), *args],
+        capture_output=True,
+        text=True,
+        check=True,
+        env=env,
+    ).stdout
 
 
 def take_repo(args: list[str]) -> tuple[Path, list[str]]:
@@ -152,7 +262,9 @@ def take_repo(args: list[str]) -> tuple[Path, list[str]]:
         i = args.index("--repo")
         root, args = Path(args[i + 1]).resolve(), args[:i] + args[i + 2 :]
     else:
-        out = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+        out = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True
+        )
         root = Path(out.stdout.strip() or ".").resolve()
     return root, args
 
@@ -160,22 +272,66 @@ def take_repo(args: list[str]) -> tuple[Path, list[str]]:
 def load(root: Path) -> dict[str, dict]:
     path = root / CONFIG
     got = tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    unknown = [f"[{t}] {k}" for t, v in got.items() for k in v if k not in DEFAULTS.get(t, {})]
+    unknown = [
+        f"[{t}] {k}" for t, v in got.items() for k in v if k not in DEFAULTS.get(t, {})
+    ]
     if unknown:
         sys.exit(f"{path}: keys no shared lint reads: {', '.join(unknown)}")
     cfg = merged(got)
+    if bad := shfmt_args_problem(cfg["run"]["shfmt_args"]):
+        sys.exit(f"{path}: {bad}")
+    derive_pins(root, cfg, path)
     pin = cfg["run"]["markdownlint"]
     if pin and not PIN.fullmatch(str(pin)):
         # npx --yes installs any npm spec (a URL, npm:other) with no prompt: only a version.
-        sys.exit(f"{path}: [run] markdownlint must be a version like 0.18.1, not {pin!r}")
+        sys.exit(
+            f"{path}: [run] markdownlint must be a version like 0.18.1, not {pin!r}"
+        )
     return cfg
 
 
 PIN = re.compile(r"\d+\.\d+\.\d+")
+# The lint.toml keys that pin a tool, by its mise.toml [tools] name. Where a repo has mise.toml it
+# is the one home of the pin: an empty key takes it, a set key that differs is drift and fails.
+MISE_PINS = {
+    ("run", "markdownlint"): "npm:markdownlint-cli2",
+    ("changelog", "git_cliff"): "git-cliff",
+}
+
+
+def derive_pins(root: Path, cfg: dict[str, dict], path: Path) -> None:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import pinned
+    finally:
+        sys.path.pop(0)
+    for (table, key), tool in MISE_PINS.items():
+        want = pinned.pin(tool, root)
+        if not want:
+            continue
+        have = str(cfg[table][key])
+        if have and have != want:
+            sys.exit(
+                f"{path}: [{table}] {key} = {have!r} but mise.toml pins {tool} = {want!r}: "
+                "drop the lint.toml key, mise.toml is the one pin"
+            )
+        cfg[table][key] = want
+
+
 # The lists that switch a lint off for a path. A branch that adds to one judges itself by rules
 # it wrote, so the message gate compares them with the base.
-WIDENING = [("scope", "exclude"), ("lines", "exclude"), ("personal", "exempt"), ("scripts", "exempt"),
-            ("a11y", "known"), ("run", "shell_exclude"), ("frame", "script_hashes"), ("run", "shellcheck_exclude"), ("make", "known"), ("root", "gitignore_exempt")]
+WIDENING = [
+    ("scope", "exclude"),
+    ("lines", "exclude"),
+    ("personal", "exempt"),
+    ("scripts", "exempt"),
+    ("a11y", "known"),
+    ("run", "shell_exclude"),
+    ("frame", "script_hashes"),
+    ("run", "shellcheck_exclude"),
+    ("make", "known"),
+    ("root", "gitignore_exempt"),
+]
 
 
 def merged(got: dict) -> dict[str, dict]:
@@ -192,7 +348,7 @@ def moved_kit_entry(entry: str, old: list[str], new: list[str]) -> bool:
     prefix = "vendor/"
     if not entry.startswith(prefix + "schwarzwald/kit/"):
         return False
-    was = entry[len(prefix):]
+    was = entry[len(prefix) :]
     return was in old and was not in new
 
 
@@ -200,17 +356,30 @@ def widened(root: Path, base: str) -> list[str]:
     """What lint.toml at HEAD switches off that it did not at BASE: a path added to an exclude
     or exempt list, a lower min_files. `<allow_prefix>ALLOW_WIDER_LINT=1` lets a reviewed change
     through."""
+
     def at(rev: str) -> dict[str, dict]:
-        r = subprocess.run(["git", "-C", str(root), "show", f"{rev}:{CONFIG}"], capture_output=True, text=True)
+        r = subprocess.run(
+            ["git", "-C", str(root), "show", f"{rev}:{CONFIG}"],
+            capture_output=True,
+            text=True,
+        )
         return merged(tomllib.loads(r.stdout) if r.returncode == 0 else {})
+
     old, new = at(base), at("HEAD")
     import os
+
     if os.environ.get(new["commit"]["allow_prefix"] + "ALLOW_WIDER_LINT") == "1":
         return []
-    out = [f"lint.toml [{t}] {k} adds {x!r}" for t, k in WIDENING for x in new[t][k]
-           if x not in old[t][k] and not moved_kit_entry(x, old[t][k], new[t][k])]
+    out = [
+        f"lint.toml [{t}] {k} adds {x!r}"
+        for t, k in WIDENING
+        for x in new[t][k]
+        if x not in old[t][k] and not moved_kit_entry(x, old[t][k], new[t][k])
+    ]
     if new["scope"]["min_files"] < old["scope"]["min_files"]:
-        out.append(f"lint.toml [scope] min_files drops from {old['scope']['min_files']} to {new['scope']['min_files']}")
+        out.append(
+            f"lint.toml [scope] min_files drops from {old['scope']['min_files']} to {new['scope']['min_files']}"
+        )
     return out
 
 
@@ -223,14 +392,22 @@ MAX_LINE = 500
 
 def user_pattern(p: str, where: str, flags: int = 0) -> re.Pattern[str]:
     if NESTED.search(p):
-        sys.exit(f"{where}: {p!r} nests a quantifier in a quantified group, which can hang the lint")
+        sys.exit(
+            f"{where}: {p!r} nests a quantifier in a quantified group, which can hang the lint"
+        )
     return re.compile(p, flags)
 
 
 def deny(product: str) -> dict[str, list[re.Pattern[str]]]:
     """deny.toml compiled, `{product}` filled in. `not_id` is the English the id patterns skip."""
     raw = tomllib.loads(DENY_FILE.read_text(encoding="utf-8"))
-    out = {t: [re.compile(p.replace("{product}", re.escape(product))) for p in v["patterns"]] for t, v in raw.items()}
+    out = {
+        t: [
+            re.compile(p.replace("{product}", re.escape(product)))
+            for p in v["patterns"]
+        ]
+        for t, v in raw.items()
+    }
     out["not_id"] = [re.compile(v["not_id"]) for v in raw.values() if "not_id" in v]
     return out
 
@@ -247,12 +424,16 @@ def refresh_argv(path: Path) -> list[str] | None:
     if not f.is_file() or f.is_symlink():
         return None
     argv = tomllib.loads(f.read_text(encoding="utf-8")).get("argv")
-    if not (isinstance(argv, list) and argv and all(isinstance(a, str) and a for a in argv)):
+    if not (
+        isinstance(argv, list) and argv and all(isinstance(a, str) and a for a in argv)
+    ):
         sys.exit(f"{f}: argv must be a non-empty list of strings")
     return argv
 
 
-def denylist_problems(root: Path, cfg: dict[str, dict], now: float | None = None) -> tuple[list[str], bool]:
+def denylist_problems(
+    root: Path, cfg: dict[str, dict], now: float | None = None
+) -> tuple[list[str], bool]:
     """A missing or stale personal denylist as lines to print, and whether the mode refuses.
 
     The list is local and seeded once; the board grows and the guard goes blind without a sound.
@@ -266,11 +447,16 @@ def denylist_problems(root: Path, cfg: dict[str, dict], now: float | None = None
 
     s = cfg["denylist"]
     if s["mode"] not in ("warn", "refuse", "refresh"):
-        sys.exit(f"lint.toml [denylist] mode must be warn, refuse or refresh, not {s['mode']!r}")
+        sys.exit(
+            f"lint.toml [denylist] mode must be warn, refuse or refresh, not {s['mode']!r}"
+        )
     path = denylist_path(root, cfg)
     argv = refresh_argv(path)
-    how = (f" Refresh it: {' '.join(argv)}" if argv
-           else f" Put the refresh command in {refresh_file(path)} as argv = [...].")
+    how = (
+        f" Refresh it: {' '.join(argv)}"
+        if argv
+        else f" Put the refresh command in {refresh_file(path)} as argv = [...]."
+    )
 
     def problem(at: float | None) -> str | None:
         if not path.exists():
@@ -286,15 +472,26 @@ def denylist_problems(root: Path, cfg: dict[str, dict], now: float | None = None
     if s["mode"] != "refresh":
         return [found], s["mode"] == "refuse"
     if not argv:
-        return [found, f"[denylist] mode is refresh but {refresh_file(path)} names no command."], True
+        return [
+            found,
+            f"[denylist] mode is refresh but {refresh_file(path)} names no command.",
+        ], True
     try:
-        r = subprocess.run(argv, cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL)
+        r = subprocess.run(
+            argv,
+            cwd=root,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
         code = r.returncode
     except OSError as e:
         code = f"not runnable: {e.strerror}"
     if code != 0:
-        return [found, f"The refresh failed (exit {code}); run {refresh_file(path)} by hand to see why."], True
+        return [
+            found,
+            f"The refresh failed (exit {code}); run {refresh_file(path)} by hand to see why.",
+        ], True
     after = problem(None)
     if after is not None:
         return [after, "The refresh ran but did not renew the list."], True
@@ -309,11 +506,15 @@ def denylist_path(root: Path, cfg: dict[str, dict] | None = None) -> Path:
     raw = (cfg or load(root))["denylist"]["path"]
     path = Path(raw).expanduser()
     if not path.is_absolute():
-        sys.exit(f"lint.toml [denylist] path must be absolute or start with ~, not {raw!r}")
+        sys.exit(
+            f"lint.toml [denylist] path must be absolute or start with ~, not {raw!r}"
+        )
     here = root.resolve()
     if path.resolve() == here or here in path.resolve().parents:
-        sys.exit(f"refused: the denylist path {path} lies inside the repository {here}. "
-                 "Set [denylist] path to a location outside every repository.")
+        sys.exit(
+            f"refused: the denylist path {path} lies inside the repository {here}. "
+            "Set [denylist] path to a location outside every repository."
+        )
     return path
 
 
@@ -321,7 +522,10 @@ def denylist(root: Path) -> tuple[list[re.Pattern[str]], set[str]]:
     """The private denylist: regexes, and the bare six-hex lines as a set of ids."""
     path = denylist_path(root)
     if not path.exists():
-        print("note: the personal denylist is absent, generic patterns only", file=sys.stderr)
+        print(
+            "note: the personal denylist is absent, generic patterns only",
+            file=sys.stderr,
+        )
         return [], set()
     pats, ids = [], set()
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -336,7 +540,10 @@ def denylist(root: Path) -> tuple[list[re.Pattern[str]], set[str]]:
 
 
 def matches(path: str, globs: list[str]) -> bool:
-    return any(fnmatch.fnmatch(path, g) or fnmatch.fnmatch(path, g.replace("**", "*")) for g in globs)
+    return any(
+        fnmatch.fnmatch(path, g) or fnmatch.fnmatch(path, g.replace("**", "*"))
+        for g in globs
+    )
 
 
 def tracked(root: Path, exclude: list[str], untracked: bool = True) -> list[str]:
@@ -344,18 +551,23 @@ def tracked(root: Path, exclude: list[str], untracked: bool = True) -> list[str]
     extra = ["--others", "--exclude-standard"] if untracked else []
     out = subprocess.run(
         ["git", "-C", str(root), "ls-files", "-z", "--cached", *extra],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     if out.returncode != 0:
-        sys.exit(f"{root}: not a git checkout ({out.stderr.strip() or 'git ls-files failed'}); "
-                 "the shared lints read the files git tracks, so --repo must name one")
+        sys.exit(
+            f"{root}: not a git checkout ({out.stderr.strip() or 'git ls-files failed'}); "
+            "the shared lints read the files git tracks, so --repo must name one"
+        )
     return [f for f in out.stdout.split("\0") if f and not matches(f, exclude)]
 
 
 def messages(root: Path, base: str) -> list[str]:
     out = subprocess.run(
         ["git", "-C", str(root), "log", "-z", "--format=%B", f"{base}..HEAD"],
-        capture_output=True, text=True, check=True,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
     return [m for m in out.split("\0") if m.strip()]
 
@@ -363,8 +575,11 @@ def messages(root: Path, base: str) -> list[str]:
 def shallow(root: Path) -> str | None:
     """A refusal when the clone is shallow: a history lint there inspects one commit and passes.
     CI checks out with fetch-depth 0 and fetch-tags (the product's CI workflow)."""
-    r = subprocess.run(["git", "-C", str(root), "rev-parse", "--is-shallow-repository"],
-                       capture_output=True, text=True)
+    r = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--is-shallow-repository"],
+        capture_output=True,
+        text=True,
+    )
     if r.returncode != 0 or r.stdout.strip() != "false":
         return "the clone is shallow (or not a repository): fetch the full history and tags first"
     return None

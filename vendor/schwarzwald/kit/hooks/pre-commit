@@ -7,8 +7,8 @@
 # land tool's stamp LAND_TOOL=1. A lane, a full clone or a linked worktree, is never refused.
 #
 # Then, for every checkout: a warning when a staged path also has unstaged edits (never a block),
-# the staged markdown through the pinned markdownlint-cli2, the staged shell through `shfmt -d -i 2`
-# (the indent lint/run.sh uses; [run] shell_exclude globs skip) and the product's own checks. All of them
+# the staged markdown through the pinned markdownlint-cli2, the staged shell through `shfmt -d` with
+# [run] shfmt_args (default -i 2, as lint/run.sh; the kit copy is skipped; [run] shell_exclude globs skip) and the product's own checks. All of them
 # read schwarzwald/config/lint.toml: [run] markdownlint (the pin, "" skips), [hooks] markdown_exclude
 # (globs, `*` crosses folders) and [hooks] pre_commit_checks (commands run through bash from the
 # repo root, the first failure fails the hook). The checks are trusted product code, as [run] steps.
@@ -48,23 +48,36 @@ warn_partial_stage() {
 
 # hook_config <lines>: the lint.toml values this hook reads, as `pin=..`, `exclude=..`, `check=..` lines.
 hook_config() {
-  [[ -f ${top}/schwarzwald/config/lint.toml ]] || return 0
   local here py lib
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   lib="${here}/../lint/lib/pick-python.sh"
-  [[ -f ${lib} ]] || return 0
+  [[ -f ${lib} ]] || {
+    echo "pre-commit: cannot load lint/lib/pick-python.sh beside it" >&2
+    return 1
+  }
   # shellcheck source=../lint/lib/pick-python.sh
   . "${lib}"
-  pick_py || { echo "pre-commit: needs python 3.11 or newer for lint.toml" >&2; return 1; }
+  pick_py || {
+    echo "pre-commit: needs python 3.11 or newer (it reads lint.toml and its defaults on every commit)" >&2
+    return 1
+  }
   py=${PY}
   "${py}" -c '
-import sys, tomllib
-d = tomllib.load(open(sys.argv[1], "rb"))
-print("pin=" + str(d.get("run", {}).get("markdownlint", "")))
+import os, sys, tomllib
+from pathlib import Path
+sys.path.insert(0, sys.argv[2])
+import config
+d = tomllib.load(open(sys.argv[1], "rb")) if os.path.exists(sys.argv[1]) else {}
+a = d.get("run", {}).get("shfmt_args", config.DEFAULTS["run"]["shfmt_args"])
+if bad := config.shfmt_args_problem(a): sys.exit("pre-commit: refused. " + sys.argv[1] + ": " + bad)
+print("shfmt=" + a)
+for e in config.KIT_COPIES: print("shexclude=" + e)
+# The pin through config.load: mise.toml wins where the repo has one, a differing key fails.
+print("pin=" + str(config.load(Path(sys.argv[1]).resolve().parents[2])["run"]["markdownlint"]))
 for e in d.get("hooks", {}).get("markdown_exclude", []): print("exclude=" + e)
 for c in d.get("hooks", {}).get("pre_commit_checks", []): print("check=" + c.replace("\n", " "))
 for e in d.get("run", {}).get("shell_exclude", []): print("shexclude=" + e)
-' "${top}/schwarzwald/config/lint.toml"
+' "${top}/schwarzwald/config/lint.toml" "${here}/../lint/lib"
 }
 
 markdown_staged() {
@@ -79,7 +92,10 @@ markdown_staged() {
     [[ ${skip} == 1 ]] || md+=("${f}")
   done < <(git --no-pager diff --cached --name-only --diff-filter=ACMR -- '*.md')
   [[ ${#md[@]} -gt 0 ]] || return 0
-  if [[ -z ${pin} ]]; then echo "pre-commit: markdown lint skipped, [run] markdownlint pins no version" >&2; return 0; fi
+  if [[ -z ${pin} ]]; then
+    echo "pre-commit: markdown lint skipped, [run] markdownlint pins no version" >&2
+    return 0
+  fi
   if ! command -v npx >/dev/null 2>&1; then
     echo "pre-commit: refused. npx (for markdownlint-cli2) is not installed, so staged markdown cannot be checked. Install it: mise install node (pinned in mise.toml), then commit through mise exec --." >&2
     return 1
@@ -91,16 +107,20 @@ markdown_staged() {
   return 1
 }
 
-# shell_staged <excludes>: the staged *.sh as the index holds them (not the working copy) through
+# shell_staged <args> <excludes>: the staged *.sh as the index holds them (not the working copy) through
 # shfmt. A missing shfmt refuses the commit, like npx above, never a silent pass.
 shell_staged() {
-  local ex=$1 f g skip out bad=0
-  if ! command -v shfmt >/dev/null 2>&1; then
-    if [[ -n $(git --no-pager diff --cached --name-only --diff-filter=ACMR -- '*.sh') ]]; then
-      echo "pre-commit: refused. shfmt is not installed, so staged shell cannot be checked. Install it: mise install shfmt (pinned in mise.toml), then commit through mise exec --." >&2
-      return 1
-    fi
-    return 0
+  local args ex=$2 f g skip out bad=0
+  read -r -a args <<<"$1"
+  local shfmt
+  [[ -n $(git --no-pager diff --cached --name-only --diff-filter=ACMR -- '*.sh') ]] || return 0
+  # The mise.toml pin, never PATH's shfmt (lint/lib/pinned.sh): another version formats differently.
+  # shellcheck source=../lint/lib/pinned.sh
+  . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../lint/lib/pinned.sh"
+  if ! shfmt=$(pinned_tool shfmt "${top}" 2>&1); then
+    # pinned.sh's reason is the real one (not pinned, not installed, another version) with its fix.
+    echo "pre-commit: refused. Staged shell cannot be checked: ${shfmt}" >&2
+    return 1
   fi
   while IFS= read -r f; do
     skip=0
@@ -109,12 +129,12 @@ shell_staged() {
       [[ -n ${g} ]] && case ${f} in ${g}) skip=1 ;; esac
     done <<<"${ex}"
     [[ ${skip} == 1 ]] && continue
-    out=$(git --no-pager show ":${f}" | shfmt -d -i 2 --filename "${f}" 2>&1) && continue
+    out=$(git --no-pager show ":${f}" | "${shfmt}" -d ${args[@]+"${args[@]}"} --filename "${f}" 2>&1) && continue
     printf '%s\n' "${out}" | head -20 >&2
     bad=1
   done < <(git --no-pager diff --cached --name-only --diff-filter=ACMR -- '*.sh')
   [[ ${bad} == 0 ]] && return 0
-  echo "pre-commit: refused. Staged shell is not shfmt -i 2 clean. Run shfmt -w -i 2 on it and stage again." >&2
+  echo "pre-commit: refused. Staged shell is not shfmt $1 clean ([run] shfmt_args in lint.toml). Run shfmt -w $1 on it and stage again." >&2
   return 1
 }
 
@@ -124,9 +144,12 @@ landing_check || exit 1
 warn_partial_stage
 cfg=$(hook_config) || exit 1
 markdown_staged "$(sed -n 's/^pin=//p' <<<"${cfg}")" "$(sed -n 's/^exclude=//p' <<<"${cfg}")" || exit 1
-shell_staged "$(sed -n 's/^shexclude=//p' <<<"${cfg}")" || exit 1
+shell_staged "$(sed -n 's/^shfmt=//p' <<<"${cfg}")" "$(sed -n 's/^shexclude=//p' <<<"${cfg}")" || exit 1
 while IFS= read -r c; do
   [[ -n ${c} ]] || continue
-  (cd "${top}" && bash -c "${c}") || { echo "pre-commit: refused. Product check failed: ${c}" >&2; exit 1; }
+  (cd "${top}" && bash -c "${c}") || {
+    echo "pre-commit: refused. Product check failed: ${c}" >&2
+    exit 1
+  }
 done < <(sed -n 's/^check=//p' <<<"${cfg}")
 exit 0

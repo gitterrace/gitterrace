@@ -8,7 +8,7 @@
 # .gitleaks.toml, .markdownlint-cli2.jsonc, ruff.toml), and only run when that config or the
 # files they lint exist. Product values come from schwarzwald/config/lint.toml [run]:
 # steps (extra "name|tool|install hint|command" checks), shell_exclude, shellcheck_exclude,
-# markdownlint (the pinned markdownlint-cli2). The part is found from this
+# markdownlint (the pinned markdownlint-cli2), shfmt_args. The part is found from this
 # file's own location, so the copy in a product runs the copy beside it.
 set -euo pipefail
 
@@ -36,23 +36,23 @@ pick_py || {
   exit 1
 }
 py=${PY}
+# shellcheck source=lib/pinned.sh
+. "${part}/lint/lib/pinned.sh"
 
 # [run] settings as lines "key<TAB>value" (lists joined by the unit separator), through tomllib.
 cfg=$(
-  "${py}" - <<'P'
+  "${py}" - "${part}/lint/lib" <<'P'
 import sys
 from pathlib import Path
 try:
     import tomllib
 except ImportError:
     sys.exit("run.sh: python 3.11 or newer is needed for tomllib")
-run = {}
-p = Path("schwarzwald/config/lint.toml")
-if p.exists():
-    run = tomllib.loads(p.read_text(encoding="utf-8")).get("run", {})
-d = {"steps": [], "shell_exclude": [], "shellcheck_exclude": ["SC2250", "SC2292", "SC2310", "SC2312"],
-     "markdownlint": ""}
-d.update(run)
+sys.path.insert(0, sys.argv[1])
+import config
+# config.load: the defaults, the shfmt_args check and the pins mise.toml holds (drift fails).
+d = dict(config.load(Path("."))["run"])
+d["kit_copies"] = config.KIT_COPIES
 for k, v in d.items():
     print(k + "\t" + ("\x1f".join(map(str, v)) if isinstance(v, list) else str(v)))
 P
@@ -60,9 +60,10 @@ P
 get() { printf '%s\n' "${cfg}" | awk -F'\t' -v k="$1" '$1 == k { print $2 }'; }
 IFS=$'\x1f' read -r -a steps <<<"$(get steps)"
 IFS=$'\x1f' read -r -a shell_exclude <<<"$(get shell_exclude)"
+IFS=$'\x1f' read -r -a kit_copies <<<"$(get kit_copies)"
+read -r -a shfmt_args <<<"$(get shfmt_args)"
 sc_exclude=$(get shellcheck_exclude)
 sc_exclude=${sc_exclude//$'\x1f'/,}
-indent=2
 mdl=$(get markdownlint)
 # npx --yes installs any npm spec (a URL, npm:other) with no prompt: only a version runs.
 if [[ -n ${mdl} && ! ${mdl} =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -75,10 +76,24 @@ fails=0
 run() {
   local name=$1 tool=$2 install=$3 out
   shift 3
-  if ! command -v "${tool}" >/dev/null 2>&1; then
-    echo "FAIL ${name}: ${tool} is not installed (${install})"
-    fails=$((fails + 1))
-    return
+  if [[ " ${PINNED_TOOLS} " != *" ${tool} "* ]]; then
+    if ! command -v "${tool}" >/dev/null 2>&1; then
+      echo "FAIL ${name}: ${tool} is not installed (${install})"
+      fails=$((fails + 1))
+      return
+    fi
+  else
+    # The repo's mise.toml pin, never PATH's version (lint/lib/pinned.sh). Its binary replaces
+    # the tool's name wherever the command names it.
+    local bin a cmd=()
+    if ! bin=$(pinned_tool "${tool}" "${PWD}" 2>&1); then
+      echo "FAIL ${name}: ${bin} (${install})"
+      fails=$((fails + 1))
+      return
+    fi
+    for a in "$@"; do if [[ ${a} == "${tool}" ]]; then cmd+=("${bin}"); else cmd+=("${a}"); fi; done
+    set -- "${cmd[@]}"
+    tool_bin=${bin} # for a function step (vale_run) that calls the tool itself
   fi
   if out=$("$@" 2>&1); then
     echo "PASS ${name}"
@@ -97,10 +112,18 @@ sh_files() {
   for e in ${shell_exclude[@]+"${shell_exclude[@]}"}; do [[ -n ${e} ]] && spec+=(":!:${e}"); done
   git ls-files -z -- '*.sh' ${spec[@]+"${spec[@]}"} | xargs -0 "$@"
 }
+# The same minus the kit copy: the kit's own gate formats its shell, at the kit's indent.
+sh_files_own() {
+  local e
+  local saved=(${shell_exclude[@]+"${shell_exclude[@]}"})
+  for e in ${kit_copies[@]+"${kit_copies[@]}"}; do shell_exclude+=("${e}"); done
+  sh_files "$@"
+  shell_exclude=(${saved[@]+"${saved[@]}"})
+}
 # Vale needs its packages in styles/ (git-ignored), fetched once.
 vale_run() {
-  [[ -d styles ]] && [[ -z $(find styles -mindepth 1 -maxdepth 1 -type d ! -name config 2>/dev/null | head -1) ]] && { vale sync >/dev/null || return 1; }
-  git ls-files -z -- '*.md' | xargs -0 vale --minAlertLevel=error
+  [[ -d styles ]] && [[ -z $(find styles -mindepth 1 -maxdepth 1 -type d ! -name config 2>/dev/null | head -1) ]] && { "${tool_bin}" sync >/dev/null || return 1; }
+  git ls-files -z -- '*.md' | xargs -0 "${tool_bin}" --minAlertLevel=error
 }
 
 # A check that cannot run says so. A missing config is a FAIL where every product needs the
@@ -129,7 +152,7 @@ if [[ -n ${mdl} && -n ${has_md} ]]; then
 elif [[ -n ${has_md} ]]; then skip markdownlint "markdown is tracked but [run] markdownlint pins no version"; fi
 if [[ -n $(git ls-files -- '*.sh' | head -1) ]]; then
   run shellcheck shellcheck "mise install shellcheck" sh_files shellcheck -o all -e "${sc_exclude}"
-  run shfmt shfmt "mise install shfmt" sh_files shfmt -d -i "${indent}"
+  run shfmt shfmt "mise install shfmt" sh_files_own shfmt -d ${shfmt_args[@]+"${shfmt_args[@]}"}
 fi
 if [[ -n $(git ls-files -- '*.py' | head -1) ]]; then
   if [[ -f ruff.toml || -f .ruff.toml || -f pyproject.toml ]]; then

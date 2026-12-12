@@ -24,7 +24,7 @@
 # file. With no such commit the tagged commit itself is used, and HEAD for an untagged version,
 # with a note on stderr. A TAG that does not exist is exit 1, a bad flag or no argument exit 2.
 set -euo pipefail
-export GIT_PAGER=cat PAGER=cat  # a pager on a terminal blocks a tool nobody is watching
+export GIT_PAGER=cat PAGER=cat # a pager on a terminal blocks a tool nobody is watching
 
 repo=""
 only=""

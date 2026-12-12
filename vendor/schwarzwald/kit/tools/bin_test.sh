@@ -12,14 +12,14 @@ main=$PWD
 fail=0
 ok() { echo "ok   $1"; }
 no() {
-    echo "FAIL $1"
-    fail=1
+  echo "FAIL $1"
+  fail=1
 }
 has() { compgen -G "$1" >/dev/null; }
 check() { # check <label> <cmd...>
-    local l=$1
-    shift
-    if "$@"; then ok "$l"; else no "$l"; fi
+  local l=$1
+  shift
+  if "$@"; then ok "$l"; else no "$l"; fi
 }
 
 # A landed clone and a target dir in it.
@@ -52,9 +52,9 @@ check "BIN_KEEP_HOURS=0 purges everything" test ! -e "$fresh"
 
 # Refusals: each leaves its path in place and exits 1.
 refused() { # refused <label> <path>
-    local rc=0
-    bash "$B" "$2" >/dev/null 2>&1 || rc=$?
-    if [ "$rc" = 1 ] && [ -e "$2" ]; then ok "$1"; else no "$1 (rc $rc)"; fi
+  local rc=0
+  bash "$B" "$2" >/dev/null 2>&1 || rc=$?
+  if [ "$rc" = 1 ] && [ -e "$2" ]; then ok "$1"; else no "$1 (rc $rc)"; fi
 }
 refused "the repo root is refused" "$main"
 refused "a path in .git is refused" "$main/.git/config"
