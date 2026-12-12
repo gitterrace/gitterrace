@@ -27,3 +27,9 @@ node_modules/
 # Drawn from the run JSON by `make bench-report`; --check renders them in memory.
 /tests/bench/results/**/*.svg
 /tests/bench/results/**/README.md
+
+# Scratch and run state the kit's guards and clone tool name
+.scratch-*
+.wt/
+.wt-scratch/
+.runs/
