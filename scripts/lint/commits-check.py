@@ -17,6 +17,7 @@ and runs the commit-message step of land-check over the range. It does not repla
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -40,6 +41,9 @@ def lint_step(name: str) -> list[str]:
 
 # The binary a gate needs when its command is `bash -c ...`, for the skip note.
 TOOLS = {"pyright": "npx", "tsc": "npm", "vale-rs": "vale", "vale-md": "vale"}
+# Gates that never skip: a lane without the tool fails, so a format error cannot land quietly.
+REQUIRED = {"ruff-check": "ruff", "ruff-format": "ruff"}
+RUFF_HINT = "install ruff (brew install ruff, or pipx install ruff) or put it in .tools/bin"
 # (gate, command, the suffixes or path prefixes that select it; empty selects on any change)
 GATES: list[Gate] = [
     ("lines", [PY, "vendor/schwarzwald/kit/lint/file-length.py", "--repo", "."], ()),
@@ -173,6 +177,36 @@ CARGO_ONLY_LINTS = (
     # The lint run itself (versions, then the shared run.sh), not a per-file gate.
     "scripts/lint/tools-check.py",
 )
+
+
+def find_tool(name: str, which=shutil.which) -> str | None:
+    """The repo's .tools/bin first, as lint prefers it, then PATH."""
+    local = ROOT / ".tools" / "bin" / name
+    if local.is_file() and os.access(local, os.X_OK):
+        return str(local)
+    return which(name)
+
+
+def split_gates(
+    gates: list[tuple[str, list[str]]], which=shutil.which
+) -> tuple[list[tuple[str, list[str]]], list[str], list[str]]:
+    """Gates to run (required tools resolved), skipped names, and gates missing a required tool."""
+    keep: list[tuple[str, list[str]]] = []
+    skipped: list[str] = []
+    missing: list[str] = []
+    for g in gates:
+        n, cmd = g
+        if n in REQUIRED:
+            path = find_tool(REQUIRED[n], which)
+            if path is None:
+                missing.append(n)
+            else:
+                keep.append((n, [path, *cmd[1:]]))
+        elif which(TOOLS.get(n, cmd[0])):
+            keep.append(g)
+        else:
+            skipped.append(n)
+    return keep, skipped, missing
 
 
 def run(cmd: list[str]) -> tuple[int, str]:
@@ -465,6 +499,13 @@ def self_test() -> int:
     ok = ok and "tsc" not in [n for n, _ in selected(["a.py"])]
     # red before: a script-only fix skipped the changelog its subject had moved
     ok = ok and "changelog" in [n for n, _ in selected(["scripts/bench/x.py"])]
+    # red before: a lane without ruff skipped the ruff gates and a format error landed
+    keep, _, miss = split_gates(selected(["a.py"]), which=lambda _n: None)
+    ok = ok and miss == ["ruff-check", "ruff-format"] and "ruff-format" not in [g[0] for g in keep]
+    _, _, miss = split_gates(selected(["a.py"]), which=lambda n: "/x/" + n)
+    ok = ok and not miss
+    _, _, miss = split_gates(selected(["a.md"]), which=lambda _n: None)
+    ok = ok and not miss
     print("commits-check self-test", "ok" if ok else "FAILED")
     return 0 if ok else 1
 
@@ -483,14 +524,15 @@ def main() -> int:
     print("files:\n  " + "\n  ".join(files))
     print("diffstat:\n" + run(["git", "diff", "--stat", a.range or "HEAD"])[1])
     gates = selected(files)
-    skipped = [n for n, c in gates if not shutil.which(TOOLS.get(n, c[0]))]
-    gates = [g for g in gates if g[0] not in skipped]
+    gates, skipped, missing = split_gates(gates)
     for n in skipped:
         print(f"SKIP {n}: {TOOLS.get(n, dict((g[0], g[1][0]) for g in GATES)[n])} is not on PATH")
+    for n in missing:
+        print(f"FAIL {n}: ruff not found. {RUFF_HINT}")
     print("gates: " + ", ".join(n for n, _ in gates))
     with ThreadPoolExecutor() as pool:
         results = list(pool.map(lambda g: (g[0], *run(g[1])), gates))
-    fails = 0
+    fails = len(missing)
     for name, code, out in results:
         if code:
             fails += 1
