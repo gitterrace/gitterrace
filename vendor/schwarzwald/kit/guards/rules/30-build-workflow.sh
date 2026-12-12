@@ -63,7 +63,7 @@ guard_rule_cargo_lock_contention() {
   [ "${GUARD_BACKGROUND:-false}" = "true" ] && return 0
   guard_cmd_has "(make[[:space:]]+(${GUARD_BUILD_TARGETS_RE:-check|test|build})([[:space:]]|\$)|cargo[[:space:]]+(test|build)|cargo[[:space:]]+nextest[[:space:]]+run)" || return 0
 
-  local base l n
+  local base l n lsof f
   # The checkout the agent builds in, never the guards' own clone.
   local repo
   repo=$(guard_cwd_repo)
@@ -75,7 +75,12 @@ guard_rule_cargo_lock_contention() {
     if [ -n "${GUARD_SELFTEST_NO_LSOF:-}" ]; then
       n=0
     else
-      n=$(lsof "$l" 2>/dev/null | tail -n +2 | wc -l | tr -d ' ')
+      lsof=$(command -v lsof 2>/dev/null) || lsof=
+      for f in /usr/sbin/lsof /usr/bin/lsof; do
+        [ -n "$lsof" ] && break
+        [ -x "$f" ] && lsof=$f
+      done
+      n=$(${lsof:-false} "$l" 2>/dev/null | tail -n +2 | wc -l | tr -d ' ')
     fi
     if [ "${n:-0}" -ge 2 ]; then
       guard_block \

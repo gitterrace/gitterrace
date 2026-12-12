@@ -68,7 +68,12 @@ impl From<io::Error> for Error {
 /// # Errors
 ///
 /// See [`run_to`].
-pub fn run(root: &Path, outs: Vec<Out>, mode: Mode, words: &Strings<'_>) -> Result<ExitCode, Error> {
+pub fn run(
+    root: &Path,
+    outs: Vec<Out>,
+    mode: Mode,
+    words: &Strings<'_>,
+) -> Result<ExitCode, Error> {
     run_with(root, outs, mode, words, None)
 }
 
@@ -172,7 +177,10 @@ mod tests {
         let (code, text) = go(dir.path(), outs, Mode::Write);
         assert!(ok(code));
         assert_eq!(text, "  wrote a.md\n  wrote b.md\ngenerate: done\n");
-        assert_eq!(std::fs::read_to_string(dir.path().join("a.md")).unwrap(), "A\n");
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("a.md")).unwrap(),
+            "A\n"
+        );
     }
 
     #[test]
@@ -201,7 +209,10 @@ mod tests {
         let (code, text) = go(dir.path(), outs, Mode::Check);
         assert!(!ok(code));
         assert_eq!(text, "generated docs: stale, run `make docs`: a.md, b.md\n");
-        assert_eq!(std::fs::read_to_string(dir.path().join("a.md")).unwrap(), "old\n");
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("a.md")).unwrap(),
+            "old\n"
+        );
         assert!(!dir.path().join("b.md").exists());
     }
 
@@ -217,7 +228,14 @@ mod tests {
         let run = |text: &str| {
             std::fs::write(dir.path().join("a.md"), text).unwrap();
             let mut buf = Vec::new();
-            let code = run_to_with(&mut buf, dir.path(), outs(), Mode::Check, &GOLDEN, Some(&upper));
+            let code = run_to_with(
+                &mut buf,
+                dir.path(),
+                outs(),
+                Mode::Check,
+                &GOLDEN,
+                Some(&upper),
+            );
             (code.unwrap(), String::from_utf8(buf).unwrap())
         };
         let (code, text) = run("abc\n");
@@ -237,7 +255,10 @@ mod tests {
             body.to_owned()
         };
         let dir = tempfile::tempdir().unwrap();
-        let outs = vec![Out::dir("docs", vec![("x.md".to_owned(), "x\n".to_owned())])];
+        let outs = vec![Out::dir(
+            "docs",
+            vec![("x.md".to_owned(), "x\n".to_owned())],
+        )];
         let mut buf = Vec::new();
         run_to_with(&mut buf, dir.path(), outs, Mode::Write, &GOLDEN, Some(&spy)).unwrap();
         assert_eq!(*seen.borrow(), ["docs/x.md"]);

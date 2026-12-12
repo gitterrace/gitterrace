@@ -82,8 +82,12 @@ fn sync_dir(dir: &Path) -> io::Result<()> {
 
 /// `dir/name`, once `dir` is a real folder and `name`, when present, a regular file.
 fn regular_entry(dir: &Path, name: &str) -> io::Result<PathBuf> {
-    let refused =
-        |p: &Path| io::Error::other(format!("refusing {}: not a regular file or folder", p.display()));
+    let refused = |p: &Path| {
+        io::Error::other(format!(
+            "refusing {}: not a regular file or folder",
+            p.display()
+        ))
+    };
     if !fs::symlink_metadata(dir)?.is_dir() {
         return Err(refused(dir));
     }
@@ -125,7 +129,10 @@ mod windows {
     use windows_sys::Win32::Storage::FileSystem::{REPLACEFILE_IGNORE_MERGE_ERRORS, ReplaceFileW};
 
     fn wide(path: &Path) -> Vec<u16> {
-        path.as_os_str().encode_wide().chain(std::iter::once(0)).collect()
+        path.as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect()
     }
 
     pub(super) fn replace(from: &Path, to: &Path) -> io::Result<()> {

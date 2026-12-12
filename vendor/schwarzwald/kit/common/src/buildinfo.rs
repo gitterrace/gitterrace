@@ -74,7 +74,10 @@ mod tests {
 
     #[test]
     fn off_tag_appends_hash_then_dirty() {
-        assert_eq!(format_version("1.2.0", false, Some("abc"), false), "v1.2.0-abc");
+        assert_eq!(
+            format_version("1.2.0", false, Some("abc"), false),
+            "v1.2.0-abc"
+        );
         assert_eq!(
             format_version("1.2.0", false, Some("abc"), true),
             "v1.2.0-abc-dirty"

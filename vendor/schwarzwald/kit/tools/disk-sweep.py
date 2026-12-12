@@ -17,7 +17,10 @@ repo (nested ones too) with commits no remote has (on any branch, tag, stash or 
 HEAD) is skipped, or with --bundle DIR first bundled into DIR and then removed. A run with
 uncommitted changes is always kept. A symlinked target, lane or run is never followed. Each
 dir is checked again right before it is removed. The listing is the default; --apply
-removes. Either way the last line is the bytes it would reclaim or did reclaim.
+removes. A target dir is deleted; a scratch run (logs, notes) is moved to ~/.Trash as
+<name>-<yyyymmdd-hhmmss>, and on another filesystem copied there first and removed only once the
+copy is whole. Either way the last line is the bytes it would reclaim or did reclaim, the Trash
+share named as moved, not freed.
 
 Bytes. A dir's size is its allocated blocks (st_blocks), labelled "up to": an APFS clone
 (`cp -c`) shares blocks with its source and a local snapshot (Time Machine, a backup agent) pins
@@ -35,8 +38,10 @@ Exit: 0 done, 1 something could not be removed, 2 bad arguments.
 
 from __future__ import annotations
 
+import errno
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -115,7 +120,9 @@ QUERY_SECONDS = float(os.environ.get("DISK_SWEEP_QUERY_SECONDS", "30"))
 
 def query(cmd: list[str]) -> str:
     """A process listing (ps, lsof) with a deadline. A listing that fails or hangs stops the sweep:
-    without it no process is known to be quiet, so nothing may go (fail closed)."""
+    without it no process is known to be quiet, so nothing may go (fail closed). lsof exiting 1
+    with output is a partial listing: the processes it could not read are other users' (-w, no
+    root), invisible by design, as the sweep only removes the calling user's own build output."""
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=QUERY_SECONDS)
     except subprocess.TimeoutExpired:
@@ -128,6 +135,21 @@ def query(cmd: list[str]) -> str:
     return r.stdout
 
 
+# Where lsof lives when PATH leaves out the sbin dirs (macOS keeps it in /usr/sbin).
+LSOF_FALLBACK = tuple(p for p in os.environ.get("DISK_SWEEP_LSOF_FALLBACK", "/usr/sbin/lsof:/usr/bin/lsof").split(":") if p)
+
+
+def lsof() -> str:
+    """The lsof binary: PATH first, then the usual system dirs; '' when there is none."""
+    return shutil.which("lsof") or next((p for p in LSOF_FALLBACK if os.access(p, os.X_OK)), "")
+
+
+def has_proc() -> bool:
+    """A /proc to read working dirs from. DISK_SWEEP_NO_PROC=1 takes the no-/proc (macOS) path on
+    any host, so a Linux test run covers it too."""
+    return not os.environ.get("DISK_SWEEP_NO_PROC") and Path("/proc/self/cwd").exists()
+
+
 def processes() -> list[tuple[str, str]]:
     """(command line, working dir) of every process this user can see: the command line from ps,
     the working dir from /proc or, where there is none (macOS), from lsof."""
@@ -137,28 +159,32 @@ def processes() -> list[tuple[str, str]]:
         pid, _, cmd = line.strip().partition(" ")
         cmds[pid] = cmd
     cwds: dict[str, str] = {}
-    if Path("/proc/self/cwd").exists():
+    if has_proc():
         for pid in cmds:
             try:
                 cwds[pid] = os.readlink(f"/proc/{pid}/cwd")
             except OSError:
                 pass
-    elif shutil.which("lsof"):
-        out = query(["lsof", "-n", "-P", "-w", "-a", "-d", "cwd", "-Fpn"])
+    elif lsof():
+        out = query([lsof(), "-n", "-P", "-w", "-a", "-d", "cwd", "-Fpn"])
         pid = ""
         for ln in out.splitlines():
             if ln.startswith("p"):
                 pid = ln[1:]
             elif ln.startswith("n") and pid:
                 cwds[pid] = ln[1:]
+    else:  # no working dir is known, so a process sitting in a target is invisible: fail closed
+        raise SystemExit("disk-sweep: cannot read working dirs (no /proc, no lsof), nothing swept")
     return [(cmd, cwds.get(pid, "")) for pid, cmd in cmds.items()]
 
 
 def open_paths(dirs: list[Path]) -> list[str]:
     """Every path under dirs a process has open (lsof +D-free: one lsof, filtered here)."""
-    if not shutil.which("lsof") or not dirs:
+    if not dirs:
         return []
-    out = query(["lsof", "-n", "-P", "-w", "-Fn"])
+    if not lsof():  # an open file under a target would go unseen: fail closed
+        raise SystemExit("disk-sweep: cannot read open files (no lsof), nothing swept")
+    out = query([lsof(), "-n", "-P", "-w", "-Fn"])
     return [ln[1:] for ln in out.splitlines() if ln.startswith("n/") and any(under(ln[1:], d) for d in dirs)]
 
 
@@ -314,6 +340,76 @@ def default_scratch() -> Path:
     return Path(base).resolve() / "schwarzwald-scratch"
 
 
+class TrashError(OSError):
+    pass
+
+
+def trash_dir() -> Path:
+    """~/.Trash, only when it is a real dir the user owns: never created, never followed."""
+    trash = Path.home() / ".Trash"
+    try:
+        st = os.lstat(trash)
+    except FileNotFoundError:
+        raise TrashError(f"{trash} is missing (never created here): nothing moved") from None
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+        raise TrashError(f"{trash} is a symlink or not a dir (never followed): nothing moved")
+    if st.st_uid != int(os.environ.get("DISK_SWEEP_TRASH_UID") or os.getuid()):  # seam: test as another owner
+        raise TrashError(f"{trash} is not owned by this user: nothing moved")
+    return trash
+
+
+def to_trash(d: Path) -> tuple[Path, bool]:
+    """Move d into ~/.Trash as <name>-<yyyymmdd-hhmmss>[-N], never over an existing entry, and
+    say whether it crossed filesystems. Across filesystems d is first renamed to a sibling
+    quarantine name (atomic, so a writer loses its path and recreates a fresh one), copied into
+    the claimed name, and the quarantine removed only once the copy is whole. A failed copy
+    leaves the quarantine renamed back (or in place, named) and the partial copy named."""
+    trash = trash_dir()
+    stem = f"{d.name}-{time.strftime('%Y%m%d-%H%M%S')}"
+    n = 1
+    while True:
+        dest = trash / (stem if n == 1 else f"{stem}-{n}")
+        try:
+            dest.mkdir()  # claims the name atomically, held through any copy
+            break
+        except FileExistsError:
+            n += 1
+    try:
+        if os.environ.get("DISK_SWEEP_FORCE_XDEV"):  # test seam: act as if on another filesystem
+            raise OSError(errno.EXDEV, "forced cross-device")
+        os.replace(d, dest)  # dest is an empty dir, so a dir replaces it atomically
+        return dest, False
+    except OSError as e:
+        if e.errno != errno.EXDEV:
+            dest.rmdir()
+            raise
+    quarantine = d.with_name(f".{d.name}.trashing-{os.getpid()}")
+    os.rename(d, quarantine)  # same filesystem: atomic
+    if os.environ.get("DISK_SWEEP_LATE_WRITE"):  # test seam: a writer recreating its path now
+        d.mkdir()
+        (d / "late.log").write_text("late\n")
+    copy = shutil.copy2
+    if os.environ.get("DISK_SWEEP_FAIL_COPY"):  # test seam: the copy fails after its first file
+        copied = []
+
+        def copy(src, dst, **kw):
+            if copied:
+                raise OSError(errno.EIO, "forced copy failure", src)
+            copied.append(src)
+            return shutil.copy2(src, dst, **kw)
+    try:
+        shutil.copytree(quarantine, dest, symlinks=True, dirs_exist_ok=True, copy_function=copy)
+    except OSError as e:
+        where = quarantine
+        if not d.exists():
+            os.rename(quarantine, d)
+            where = d
+        raise TrashError(f"copy into the Trash failed ({e}); the run stays at {where}, "
+                         f"a partial copy is left at {dest}") from None
+    shutil.rmtree(quarantine)  # only the renamed run, after its full copy is in the Trash
+    return dest, True
+
+
 def main(argv: list[str]) -> int:
     if argv[:1] == ["--lane-target"] and len(argv) == 3:
         # One shared target per product, a subdir per lane: the sweep prunes stale lane subdirs.
@@ -386,7 +482,7 @@ def main(argv: list[str]) -> int:
                 print(f"keep  unlanded {run} (commits only in {held[0]}, --bundle DIR saves them first)")
             else:
                 picked.append(("scratch", run))
-    total, done = 0, 0
+    total, done, trashed, crossed = 0, 0, 0, 0
     failed = 0
     before = free_bytes([d for _, d in picked])
     for kind, d in picked:
@@ -403,12 +499,21 @@ def main(argv: list[str]) -> int:
                 failed += 1
                 continue
             try:
-                shutil.rmtree(d)
+                if kind == "scratch":  # logs and notes: to the Trash, never deleted outright
+                    dest, xdev = to_trash(d)
+                else:
+                    shutil.rmtree(d)
             except OSError as e:
                 print(f"FAIL  remove  {d}: {e}", file=sys.stderr)
                 failed += 1
                 continue
-            print(f"gone  {kind:7} up to {human(n):>10}  {d}")
+            if kind == "scratch":
+                trashed += n
+                crossed += n if xdev else 0
+                where = "Trash on another filesystem" if xdev else "Trash"
+                print(f"trash {kind:7} up to {human(n):>10}  {d} -> {dest} (moved to {where})")
+            else:
+                print(f"gone  {kind:7} up to {human(n):>10}  {d}")
         else:
             print(f"stale {kind:7} up to {human(n):>10}  {d}")
         total += n
@@ -424,8 +529,9 @@ def main(argv: list[str]) -> int:
     after = free_bytes([d.parent for _, d in picked])
     gained = max(0, sum(after.get(k, v) - v for k, v in before.items()))
     print(f"reclaimed: {gained} bytes ({human(gained)}) of free space, measured, in {done} dirs "
-          f"(listed size up to {human(total)})")
-    if total and gained < total // 2:
+          f"(listed size up to {human(total)}; of that up to {human(trashed)} moved to Trash, not freed"
+          f"{f', {human(crossed)} of it moved to Trash on another filesystem' if crossed else ''})")
+    if total - trashed and gained < (total - trashed) // 2:
         print(f"note: free space grew by {human(gained)}, less than the {human(total)} listed. Blocks shared with an "
               f"APFS clone stay with the source, and a local snapshot or a backup agent keeps deleted blocks "
               f"until it lets go{'' if snap else '; free space can also lag a delete for a while'}", file=sys.stderr)

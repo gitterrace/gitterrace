@@ -16,11 +16,16 @@ site`). A page fails on:
      by its sha256, or a page without them. `<html data-theme>` names one of the themes.
   5. A Content-Security-Policy meta that differs from site/csp.txt narrowed to the page: without
      frame-ancestors, script-src keeping only the hashes of the inline scripts the page carries
-     (page_policy; a generator calls page_meta). The host header stays the whole csp.txt.
-  6. The head's stylesheets: separate links in frame order (fonts, tokens, frame.css, landing.css
+     (page_policy; a generator calls page_meta).
+  6. A `_headers` beside the pages without a Content-Security-Policy, or with one that is not
+     header_policy: csp.txt
+     (frame-ancestors kept) with script-src narrowed to the union of the hashes the pages carry,
+     so the header admits no script that no page has. A host prints it with
+     `site-frame.py --header-policy HTML_DIR [--site SITE_DIR] [--hash SHA]...`.
+  7. The head's stylesheets: separate links in frame order (fonts, tokens, frame.css, landing.css
      on a landing only, x.css) or one bundled stylesheet that holds frame.css (and landing.css on
      a landing) in that order.
-  7. The brand's optional logo: one img.logo[alt=""] or svg.logo[aria-hidden] before the name,
+  8. The brand's optional logo: one img.logo[alt=""] or svg.logo[aria-hidden] before the name,
      which must stay as text.
 A landing page's main is the product's own: only the header, footer, policy, inline styles
 and the script hash are read there, and its x- classes are not counted. A landing may also carry
@@ -33,6 +38,7 @@ naming a custom property the token files (site/tokens/*.css) do not define.
 An empty `[frame] html` means the product has no frame site yet: the lint says so and passes.
 
   site-frame.py [--repo DIR]
+  site-frame.py --header-policy HTML_DIR [--site SITE_DIR] [--hash SHA]...   print the header policy
 """
 
 from __future__ import annotations
@@ -157,10 +163,14 @@ def page_policy(policy: str, carried: set[str]) -> str:
     """The meta policy of one page: `policy` without frame-ancestors (a meta ignores it), its
     script-src keeping only the hashes of the inline scripts the page carries, in csp.txt order. A
     page admits no script it does not hold (landing.js only on the landing, viewer.js only beside
-    a .shots row). The host's header keeps the whole csp.txt, which covers every page."""
+    a .shots row). The host's header is header_policy, the union over its pages."""
+    return narrowed(policy, carried, header=False)
+
+
+def narrowed(policy: str, carried: set[str], header: bool) -> str:
     out = []
     for d in policy.split("; "):
-        if d.startswith("frame-ancestors"):
+        if d.startswith("frame-ancestors") and not header:
             continue
         if d.startswith("script-src "):
             kept = [w for w in d.split(" ")[1:] if not (m := SHA_SOURCE.fullmatch(w)) or m.group(1) in carried]
@@ -184,6 +194,33 @@ def carried_hashes(html: str) -> set[str]:
 def page_meta(html: str, policy: str) -> str:
     """The meta policy a generator writes into `html` (built with any policy in its meta)."""
     return page_policy(policy, carried_hashes(html))
+
+
+def header_policy(policy: str, pages) -> str:
+    """The host header's policy for a site: `policy` (frame-ancestors kept, it works only in a
+    header) with script-src keeping the hashes some page in `pages` (their HTML) carries. A site
+    with no .shots row admits no viewer.js, one without the landing admits no landing.js."""
+    carried: set[str] = set()
+    for html in pages:
+        carried |= carried_hashes(html)
+    return narrowed(policy, carried, header=True)
+
+
+def headers_problems(headers: str, policy: str, pages) -> list[str]:
+    """Each Content-Security-Policy line of a `_headers` file must be header_policy."""
+    want = header_policy(policy, pages)
+    out, seen = [], False
+    for line in headers.splitlines():
+        k, _, v = line.strip().partition(":")
+        if k.strip().lower() != "content-security-policy":
+            continue
+        seen = True
+        if v.strip() != want:
+            out.append("_headers: Content-Security-Policy is not the union of the page policies "
+                       f"(site-frame.py --header-policy): want {want}")
+    if not seen:
+        out.append(f"_headers: no Content-Security-Policy: add one, {want}")
+    return out
 
 
 def hash_problems(extra: list[str]) -> list[str]:
@@ -611,7 +648,44 @@ def menu_problems(d: Node, pop: str, what: str) -> list[str]:
     return []
 
 
+HEADER_USAGE = "usage: site-frame.py --header-policy HTML_DIR [--site SITE_DIR] [--hash SHA]..."
+
+
+def header_main(argv: list[str]) -> int:
+    """--header-policy HTML_DIR [--site SITE_DIR] [--hash SHA]...: print the header policy."""
+    def usage(why: str):
+        sys.exit(f"site-frame.py: {why}\n{HEADER_USAGE}")
+
+    if not argv or argv[0].startswith("--"):
+        usage("no HTML_DIR")
+    html, site, extra = Path(argv[0]), Path(__file__).resolve().parents[1] / "site", []
+    if not html.is_dir():
+        usage(f"{html} is not a directory")
+    rest = argv[1:]
+    while rest:
+        if rest[0] not in ("--site", "--hash"):
+            usage(f"unknown option {rest[0]}")
+        if len(rest) < 2:
+            usage(f"{rest[0]} needs a value")
+        if rest[0] == "--site":
+            site = Path(rest[1])
+        else:
+            extra.append(rest[1])
+        rest = rest[2:]
+    if bad := hash_problems(extra):
+        sys.exit("\n".join(bad))
+    pages = [p.read_text(encoding="utf-8", errors="replace") for p in sorted(html.rglob("*.html"))]
+    if not pages:
+        usage(f"{html} holds no page")
+    if not (site / "csp.txt").is_file():
+        usage(f"{site} holds no csp.txt")
+    print(header_policy(with_hashes(expected(site)[1], extra), pages))
+    return 0
+
+
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["--header-policy"]:
+        return header_main(argv[1:])
     root, _ = config.take_repo(argv)
     c = config.load(root)["frame"]
     if not c["html"]:
@@ -634,6 +708,10 @@ def main(argv: list[str]) -> int:
         xs += x
         # [frame] html may sit outside the repo (a site built in a sibling checkout).
         bad += [f"{c['html'].rstrip('/')}/{p.relative_to(html).as_posix()}: {q}" for q in probs]
+    if (html / "_headers").is_file():
+        texts = [p.read_text(encoding="utf-8", errors="replace") for p in pages]
+        bad += [f"{c['html'].rstrip('/')}/{q}" for q in
+                headers_problems((html / "_headers").read_text(encoding="utf-8"), with_hashes(policy, extra), texts)]
     bad += [f"[frame] script_hashes: {h} is carried by no landing page: drop it, the policy admits it for nothing"
             for h in extra if h not in used]
     if xs > int(c["x_max"]):

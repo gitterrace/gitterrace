@@ -26,7 +26,11 @@ pub enum Out {
     },
     /// The text between `<!-- BEGIN GENERATED: <id> -->` and `<!-- END GENERATED: <id> -->` in a
     /// hand-written file.
-    Block { path: String, id: String, body: String },
+    Block {
+        path: String,
+        id: String,
+        body: String,
+    },
 }
 
 impl Out {
@@ -171,7 +175,10 @@ pub fn apply_with(
                     stale.push(path);
                 }
             }
-            Out::Dir { path, files: entries } => {
+            Out::Dir {
+                path,
+                files: entries,
+            } => {
                 let dir = root.join(&path);
                 let want: BTreeMap<String, String> = entries
                     .into_iter()
@@ -245,7 +252,14 @@ pub fn splice(path: &str, text: &str, id: &str, body: &str) -> Result<String> {
 fn read(path: &Path) -> Result<Option<String>> {
     match std::fs::read_to_string(path) {
         Ok(s) => Ok(Some(s)),
-        Err(e) if matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::InvalidData) => Ok(None),
+        Err(e)
+            if matches!(
+                e.kind(),
+                io::ErrorKind::NotFound | io::ErrorKind::InvalidData
+            ) =>
+        {
+            Ok(None)
+        }
         Err(e) => Err(io_err("reading", path)(e)),
     }
 }
@@ -377,7 +391,10 @@ mod tests {
             if path.is_dir() {
                 out.extend(walk(&path));
             } else {
-                out.push((path.display().to_string(), std::fs::read(&path).expect("read")));
+                out.push((
+                    path.display().to_string(),
+                    std::fs::read(&path).expect("read"),
+                ));
             }
         }
         out.sort();
@@ -433,7 +450,10 @@ mod tests {
         let tmp = tempfile::tempdir().expect("tempdir");
         std::fs::write(tmp.path().join("x.txt"), "old").expect("write");
         let outs = vec![Out::file("x.txt", "new")];
-        assert_eq!(apply(tmp.path(), outs, Mode::Check).expect("check"), ["x.txt"]);
+        assert_eq!(
+            apply(tmp.path(), outs, Mode::Check).expect("check"),
+            ["x.txt"]
+        );
         assert_eq!(
             std::fs::read_to_string(tmp.path().join("x.txt")).expect("read"),
             "old"
@@ -448,7 +468,10 @@ mod tests {
             apply(tmp.path(), outs, Mode::Check).expect("check"),
             ["docs/x.md"]
         );
-        assert!(!tmp.path().join("docs").exists(), "check created a directory");
+        assert!(
+            !tmp.path().join("docs").exists(),
+            "check created a directory"
+        );
     }
 
     #[test]
@@ -456,8 +479,14 @@ mod tests {
         let tmp = tempfile::tempdir().expect("tempdir");
         std::fs::write(tmp.path().join("f.bin"), [1u8, 2]).expect("write");
         let outs = vec![Out::bytes("f.bin", vec![9u8])];
-        assert_eq!(apply(tmp.path(), outs, Mode::Check).expect("check"), ["f.bin"]);
-        assert_eq!(std::fs::read(tmp.path().join("f.bin")).expect("read"), [1, 2]);
+        assert_eq!(
+            apply(tmp.path(), outs, Mode::Check).expect("check"),
+            ["f.bin"]
+        );
+        assert_eq!(
+            std::fs::read(tmp.path().join("f.bin")).expect("read"),
+            [1, 2]
+        );
     }
 
     #[test]
@@ -498,7 +527,11 @@ mod tests {
     #[test]
     fn a_block_in_a_missing_file_is_an_error() {
         let tmp = tempfile::tempdir().expect("tempdir");
-        let err = apply(tmp.path(), vec![Out::block("nope.md", "a", "x")], Mode::Check);
+        let err = apply(
+            tmp.path(),
+            vec![Out::block("nope.md", "a", "x")],
+            Mode::Check,
+        );
         assert!(err.is_err());
     }
 
@@ -520,7 +553,10 @@ mod tests {
         let tmp = tempfile::tempdir().expect("tempdir");
         std::fs::write(tmp.path().join("x.txt"), [0xff, 0xfe]).expect("write");
         let outs = || vec![Out::file("x.txt", "ok")];
-        assert_eq!(apply(tmp.path(), outs(), Mode::Write).expect("write"), ["x.txt"]);
+        assert_eq!(
+            apply(tmp.path(), outs(), Mode::Write).expect("write"),
+            ["x.txt"]
+        );
         assert_eq!(apply(tmp.path(), outs(), Mode::Check).expect("check"), NONE);
     }
 
@@ -556,7 +592,10 @@ mod tests {
             apply_with(tmp.path(), outs(), Mode::Check, Some(&shout)).expect("check"),
             NONE
         );
-        assert_eq!(apply(tmp.path(), outs(), Mode::Check).expect("check").len(), 3);
+        assert_eq!(
+            apply(tmp.path(), outs(), Mode::Check).expect("check").len(),
+            3
+        );
     }
 
     /// A normalizer may capture state, such as a wrap width.
@@ -565,7 +604,13 @@ mod tests {
         let tmp = tempfile::tempdir().expect("tempdir");
         let suffix = String::from("!");
         let add = |_: &str, body: &str| format!("{body}{suffix}");
-        apply_with(tmp.path(), vec![Out::file("a.md", "x")], Mode::Write, Some(&add)).expect("write");
+        apply_with(
+            tmp.path(),
+            vec![Out::file("a.md", "x")],
+            Mode::Write,
+            Some(&add),
+        )
+        .expect("write");
         assert_eq!(
             std::fs::read_to_string(tmp.path().join("a.md")).expect("read"),
             "x!"

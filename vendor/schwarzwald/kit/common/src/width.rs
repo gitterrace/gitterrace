@@ -70,14 +70,20 @@ mod tests {
     #[test]
     fn a_byte_prefix_drops_a_whole_cluster() {
         let family = "👨‍👩‍👧‍👦";
-        assert_eq!(prefix_within_bytes(&format!("a{family}"), family.len()), "a");
+        assert_eq!(
+            prefix_within_bytes(&format!("a{family}"), family.len()),
+            "a"
+        );
         assert_eq!(prefix_within_bytes("e\u{301}x", 2), "");
         assert_eq!(prefix_within_bytes("日本語", 7), "日本");
         for text in ["a\u{301}\u{200d}b", "👨‍👩‍👧‍👦🇯🇵👍🏽", "שלום x", "日本語e\u{301}"]
         {
             for max in 0..40 {
                 let out = prefix_within_bytes(text, max);
-                assert!(out.len() <= max && text.starts_with(out), "{text:?} at {max}");
+                assert!(
+                    out.len() <= max && text.starts_with(out),
+                    "{text:?} at {max}"
+                );
             }
         }
     }

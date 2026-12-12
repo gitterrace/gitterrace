@@ -95,7 +95,11 @@ mod tests {
             for day in [-1, 0, AUG31] {
                 let start = day_start(day, off);
                 assert_eq!(local_day(start, off), day, "start of {day} at {off}");
-                assert_eq!(local_day(start - 1, off), day - 1, "second before {day} at {off}");
+                assert_eq!(
+                    local_day(start - 1, off),
+                    day - 1,
+                    "second before {day} at {off}"
+                );
             }
         }
     }
@@ -107,7 +111,8 @@ mod tests {
 
         use crate::localtime::chrono_days::{day_of, start_of};
         for &(t, off, day) in EDGES.iter().filter(|e| e.0.unsigned_abs() < 1 << 40) {
-            let expected = NaiveDate::from_num_days_from_ce_opt(i32::try_from(day).expect("day") + 719_163);
+            let expected =
+                NaiveDate::from_num_days_from_ce_opt(i32::try_from(day).expect("day") + 719_163);
             let offset = FixedOffset::east_opt(off).expect("offset");
             let instant = DateTime::from_timestamp(t, 0).expect("instant");
             assert_eq!(Some(day_of(instant, offset)), expected, "{t} at {off}");
