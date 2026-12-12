@@ -8,7 +8,7 @@
 // - every clickable's key is in the table, so a new button or link nobody tested fails here
 // - every table entry of the family is seen on some page, so a stale entry fails too
 // scripts/lint/browser-all-check.py holds the table to ALL and to the libs that press.
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import TABLE from './clicks-table-lib.mjs';
 import { tmpdir } from 'node:os';
@@ -52,6 +52,25 @@ function keysInPage(sel) {
   return [...out];
 }
 
+/**
+ * The pages of each family, one block per family so lanes append without touching each other.
+ * `open` is whether the page has an Open all to press so the loaded diffs are seen too.
+ */
+const FAMILIES = {
+  diff: {
+    open: true,
+    pages: ({ head, first }) => [`/commit/${head}`,
+      `/compare?base=${first}&head=${head}&mode=merge-base`,
+      '/worktree', '/worktree?scope=staged', '/worktree?scope=unstaged'],
+  },
+  browse: {
+    open: false,
+    pages: ({ head }) => ['/log/HEAD', '/log/HEAD?q=edit', `/tree/${head}`, `/tree/${head}/dir`,
+      `/blob/${head}/small.txt`, `/blob/${head}/doc.md`, `/blame/${head}/small.txt`,
+      '/history/small.txt'],
+  },
+};
+
 const rows = (n) => Array.from({ length: 1200 }, (_, i) => `row ${i + n}\n`).join('');
 
 function makeRepo() {
@@ -59,6 +78,9 @@ function makeRepo() {
   sh(dir, 'git', 'init', '-q', '-b', 'main');
   writeFileSync(join(dir, 'small.txt'), 'one\ntwo\n');
   writeFileSync(join(dir, 'big.txt'), rows(0));
+  mkdirSync(join(dir, 'dir'));
+  writeFileSync(join(dir, 'dir', 'inner.txt'), 'inner\n');
+  writeFileSync(join(dir, 'doc.md'), '# Doc\n\n[small](small.txt)\n\n```\ncode\n```\n');
   commitAll(dir, 'init');
   writeFileSync(join(dir, 'small.txt'), 'one\ntwo\nthree\n');
   writeFileSync(join(dir, 'big.txt'), rows(1));
@@ -74,24 +96,24 @@ export function checks(env) {
   const { r, browsers, bin, cfg, context } = env;
   const say = (ok, good, bad) => (ok ? r.ok(good) : r.fail(bad));
 
-  async function clickInventory() {
-    const table = TABLE.filter((e) => e.family === 'diff');
+  async function inventory(family) {
+    const { pages: pagesOf, open } = FAMILIES[family];
+    const table = TABLE.filter((e) => e.family === family);
     const known = new Set(table.map((e) => e.key));
     const dir = makeRepo();
     const srv = await serve(bin, dir, cfg);
     try {
       const head = sh(dir, 'git', 'rev-parse', 'HEAD');
       const first = sh(dir, 'git', 'rev-parse', 'HEAD~1');
-      const pages = [`/commit/${head}`, `/compare?base=${first}&head=${head}&mode=merge-base`,
-        '/worktree', '/worktree?scope=staged', '/worktree?scope=unstaged'];
+      const pages = pagesOf({ head, first });
       await eachBrowser(browsers, context, async (ctx, name) => {
-        const where = `click-inventory ${name}`;
+        const where = `click-inventory ${family} ${name}`;
         const p = await ctx.newPage({ viewport: { width: 1440, height: 900 } });
         const seen = new Set();
         for (const url of pages) {
           await p.goto(`${srv.base}${url}`, { waitUntil: 'load' });
           for (const k of await p.evaluate(keysInPage, CLICKABLE)) seen.add(k);
-          if (await p.$('[data-open-all]:not([disabled])')) {
+          if (open && await p.$('[data-open-all]:not([disabled])')) {
             await p.click('[data-open-all]');
             await p.waitForFunction(() => !document.querySelector('[data-load-diff]'), null,
               { timeout: 10000 });
@@ -114,6 +136,10 @@ export function checks(env) {
       srv.stop();
       rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
+  }
+
+  async function clickInventory() {
+    for (const family of Object.keys(FAMILIES)) await inventory(family);
   }
   return { clickInventory };
 }
