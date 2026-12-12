@@ -139,7 +139,7 @@ steps = [
   "schwarzwald-copy|python3|install python 3.11|python3 vendor/schwarzwald/kit/check.py",
   "kit-source|python3|install python3|python3 scripts/lint/kit-source-check.py",
   "kit-source-test|python3|install python3|python3 scripts/lint/kit-source-check.py --self-test",
-  "commit-msg-shim|bash|install bash|bash scripts/lint/commit-msg-shim-check.sh",
+  "commit-msg-shim|bash|install bash|HOOK=scripts/hooks/commit-msg bash vendor/schwarzwald/kit/hooks/commit-msg_test.sh",
   "vale-rs|vale|brew install vale|git ls-files -z -- '*.rs' ':!:vendor/**' | xargs -0 vale --minAlertLevel=error",
   "pyright|npx|install node, then npx fetches pyright|npx --yes pyright@1.1.407",
   "tsc|npm|install node, then npm fetches typescript|t=target/js-types/node_modules; { [ -x $t/.bin/tsc ] && [ -d $t/@types/node ]; } || npm install --silent --no-save --no-package-lock --prefix target/js-types typescript@5.9.3 @types/node@24.10.1 >/dev/null; $t/.bin/tsc -p jsconfig.json",
