@@ -77,6 +77,7 @@ All notable changes are listed here. The format follows
 - site: drop the 72 px find input stopgap under 360 px
 - site: narrow each page's policy meta to the scripts it carries
 - site: write the host header policy from the pages the site has
+- make: scope harness-links to this repo and its clones
 
 <!-- END GENERATED: unreleased -->
 

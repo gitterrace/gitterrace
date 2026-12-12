@@ -113,13 +113,26 @@ deny:
 	cargo deny --locked check
 
 # harness-links: The shared skills and agents are linked and harness.env names every key.
+# Scoped to this checkout and this clone (a .wt clone checks its main checkout's links): another
+# repository's stale clone does not turn this lint red, `make hygiene` is the machine-wide check.
 # Skipped, with a line saying so, on a clone without the shared kit checkout.
 harness-links:
 	@set -e; h="$${HARNESS_KIT:-$(CURDIR)/../../tendir/schwarzwald}/internal/harness/tools"; \
 	if [ ! -d "$$h" ]; then \
 		echo "harness-links: skipped, no shared kit checkout (set HARNESS_KIT)"; exit 0; \
 	fi; \
+	top=$$(git rev-parse --show-toplevel); repo=$$top; \
+	case "$$(basename "$$(dirname "$$top")")" in .wt) repo=$$(dirname "$$(dirname "$$top")");; esac; \
 	python3 "$$h/harness-env-check.py" schwarzwald/config/harness.env; \
+	python3 "$$h/harness-link.py" --check --repo "$$repo" --clone "$$top" || \
+		{ echo "links missing: run python3 $$h/harness-link.py" >&2; exit 1; }
+
+## hygiene: The machine-wide harness check, every checkout and every .wt clone (no gate calls it)
+hygiene:
+	@set -e; h="$${HARNESS_KIT:-$(CURDIR)/../../tendir/schwarzwald}/internal/harness/tools"; \
+	if [ ! -d "$$h" ]; then \
+		echo "hygiene: no shared kit checkout (set HARNESS_KIT)" >&2; exit 1; \
+	fi; \
 	python3 "$$h/harness-link.py" --check || \
 		{ echo "links missing: run python3 $$h/harness-link.py" >&2; exit 1; }
 
