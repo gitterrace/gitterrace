@@ -66,7 +66,7 @@ fn update_refuses_a_cache_a_newer_build_took_while_it_waited() -> io::Result<()>
     let more = Paths::new("a", 4);
     let outcome = std::thread::scope(|s| {
         let writer = s.spawn(|| idx.update(&more, "HEAD", &|_| {}));
-        std::thread::sleep(std::time::Duration::from_millis(400));
+        gitterrace_testkit::wait::pause_blocking(std::time::Duration::from_millis(400));
         let flipped = std::fs::write(idx.dir().join(VERSION_FILE), newer());
         drop(held);
         flipped.and_then(|()| writer.join().map_err(|_| io::Error::other("panicked"))?)
@@ -89,7 +89,7 @@ fn every_locked_write_refuses_a_cache_a_newer_build_took_while_it_waited() -> io
         let held = WriteLock::take(idx.dir())?;
         let outcome = std::thread::scope(|s| {
             let writer = s.spawn(|| write(&idx));
-            std::thread::sleep(std::time::Duration::from_millis(400));
+            gitterrace_testkit::wait::pause_blocking(std::time::Duration::from_millis(400));
             let flipped = std::fs::write(idx.dir().join(VERSION_FILE), newer());
             drop(held);
             flipped.and_then(|()| writer.join().map_err(|_| io::Error::other("panicked"))?)

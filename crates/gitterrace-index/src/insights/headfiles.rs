@@ -9,7 +9,7 @@ pub(crate) const CACHE_FILE: &str = "lines.json";
 /// Most blobs the file keeps. A blob id and its count take under 64 bytes of JSON, so this stays
 /// far below the read bound (`cache::MAX_READ`): a file past that bound would read as empty and
 /// every count be read from git again, forever. Not configurable: a bound on a derived file.
-pub(crate) const MAX_ENTRIES: usize = 500_000;
+pub(crate) const MAX_BLOBS: usize = 500_000;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 pub struct HeadFile {
@@ -23,7 +23,7 @@ pub struct HeadFile {
 pub struct LineCache {
     pub(crate) map: HashMap<String, u32>,
     pub(crate) dirty: bool,
-    /// Blobs this run looked up: what a save keeps once the map is over [`MAX_ENTRIES`].
+    /// Blobs this run looked up: what a save keeps once the map is over [`MAX_BLOBS`].
     pub(crate) seen: HashSet<String>,
 }
 
@@ -41,11 +41,11 @@ impl LineCache {
         if !self.dirty {
             return Ok(());
         }
-        if self.map.len() > MAX_ENTRIES {
+        if self.map.len() > MAX_BLOBS {
             // Blobs this run did not ask for go first; each is only a re-read away.
             let seen = std::mem::take(&mut self.seen);
             self.map.retain(|k, _| seen.contains(k));
-            if self.map.len() > MAX_ENTRIES {
+            if self.map.len() > MAX_BLOBS {
                 self.map.clear();
             }
         }
@@ -120,7 +120,7 @@ mod tests {
     fn a_save_over_the_bound_keeps_the_blobs_in_use() -> std::io::Result<()> {
         let dir = tempfile::tempdir()?;
         let mut c = LineCache::default();
-        for i in 0..=super::MAX_ENTRIES {
+        for i in 0..=super::MAX_BLOBS {
             c.map.insert(format!("{i:040x}"), 7);
         }
         c.seen.insert(format!("{:040x}", 3));
@@ -133,6 +133,6 @@ mod tests {
     /// The bound leaves room under the read bound for a line that is 70 bytes wide.
     #[test]
     fn a_full_file_stays_under_the_read_bound() {
-        assert!(super::MAX_ENTRIES as u64 * 70 <= crate::cache::MAX_READ);
+        assert!(super::MAX_BLOBS as u64 * 70 <= crate::cache::MAX_READ);
     }
 }
