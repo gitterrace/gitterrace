@@ -1,19 +1,28 @@
 [extend]
 useDefault = true
 
-[allowlist]
+# The kit copy's manifest holds a sha256 per file, which the generic key rule reads as a key. Only
+# that rule is skipped there: any other rule (an AWS key, a token) still scans the file. The old
+# copies sit at shared/ and theme/ in history.
+[[allowlists]]
+description = "kit manifest digests read as generic keys; every other rule still scans the file"
+targetRules = ["generic-api-key"]
+paths = ['''^(vendor/schwarzwald/kit|schwarzwald/kit|shared/schwarzwald|theme/schwarzwald)/manifest\.json$''']
+
+[[allowlists]]
 description = "known false positives, each as narrow as it can be"
+targetRules = ["generic-api-key"]
 paths = [
-  # The schwarzwald snapshot manifest: a sha256 per file, public digests, no secret. The scan
-  # reads history, so the copy's earlier shared/ and theme/ paths stay listed.
-  '''(vendor/schwarzwald/kit|shared/schwarzwald|theme/schwarzwald)/manifest\.json$''',
   # Vendored minified Mermaid: short minified names (`atlasCount`) match the generic-api-key
   # rule. Third-party code, pinned by version and digest, holds no secret of ours.
   '''crates/gitterrace-web/static/vendor/mermaid\.min\.js$''',
 ]
+
+[[allowlists]]
+description = "bench results key gitterrace_sha holds a commit sha"
+targetRules = ["gitter-access-token"]
 regexTarget = "line"
 regexes = [
-  # The bench results key `gitterrace_sha` holds a commit sha; the gitter-access-token rule
-  # matches the substring "gitter".
+  # The gitter-access-token rule matches the substring "gitter".
   '''gitterrace_sha''',
 ]
