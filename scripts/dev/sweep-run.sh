@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Move the work clones in .wt/ whose work is already on main to .wt/.trash/, keep every other one.
+# Move the work clones in .wt/ whose work is already on main to the Trash, keep every other one.
 #
 #   scripts/dev/sweep-run.sh [--dry-run] [--limit N] [--ratchet] [<clone>]
 #   scripts/dev/sweep-run.sh --self-test
@@ -14,9 +14,12 @@
 #   idle      no process has its cwd inside the clone (lsof, else /proc; neither keeps the clone)
 #   settled   its HEAD commit and its newest file (outside .git) are 30 minutes old or more: a
 #             clone landed while someone still writes to it is kept
-# A removal is a move to .wt/.trash/<name>-<epoch>, never an rm: a misjudged clone can be taken
-# back. Each real sweep purges trash entries older than 24 hours. .wt/.trash is not a clone and
-# is not counted by --limit.
+# A removal is a move, never an rm, and nothing is ever purged. First the clone is bundled
+# (git bundle create --all into ~/Backups/gitterrace-backups/<name>-<yyyymmdd-hhmm>/) and the
+# bundle verified: a clone whose bundle fails is kept. Then it moves to
+# ~/.Trash/gitterrace-wt-<yyyymmdd>/<name>-<epoch> (on Linux
+# ${XDG_DATA_HOME:-~/.local/share}/Trash/files/gitterrace-wt-<yyyymmdd>/). Emptying the Trash is
+# the owner's call.
 # --ratchet is --dry-run with the limit read from landed_clones in schwarzwald/config/ratchet.toml.
 # --dry-run only reports. --limit N (with --dry-run) exits 1 when more than N clones could be
 # removed: the `make lint` ratchet on piled-up landed clones.
@@ -27,8 +30,16 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 
 # SWEEP_ROOT names the main checkout when this copy runs from a clone (land-run.sh sets it).
 root=${SWEEP_ROOT:-$(cd "$(dirname "$0")/../.." && pwd)}
-MIN_AGE=30         # minutes a clone must sit untouched before it may be moved
-TRASH_MAX_MIN=1440 # minutes a trashed clone is kept before the next sweep purges it
+MIN_AGE=30 # minutes a clone must sit untouched before it may be moved
+
+# trash_root: the Trash directory of this OS.
+trash_root() {
+  if [ "$(uname -s)" = Darwin ]; then
+    printf '%s/.Trash\n' "$HOME"
+  else
+    printf '%s/Trash/files\n' "${XDG_DATA_HOME:-$HOME/.local/share}"
+  fi
+}
 
 # kept_reason <clone> <main-ref>: print why the clone must stay, nothing when it may go.
 kept_reason() {
@@ -124,13 +135,18 @@ sweep_one() {
     return 1
   fi
   if [ "$dry" = 1 ]; then echo "would remove $name"; else
-    local trash dest
-    trash=$(dirname "$c")/.trash
-    dest=$trash/$name-$(date +%s)
-    mkdir -p "$trash"
+    local bdir dest
+    bdir=$HOME/Backups/gitterrace-backups/$name-$(date +%Y%m%d-%H%M)
+    mkdir -p "$bdir"
+    git -C "$c" bundle create -q "$bdir/$name.bundle" --all 2>/dev/null &&
+      git -C "$c" bundle verify -q "$bdir/$name.bundle" >/dev/null 2>&1 || {
+        echo "kept $name: cannot bundle it"
+        return 1
+      }
+    dest=$(trash_root)/gitterrace-wt-$(date +%Y%m%d)/$name-$(date +%s)
+    mkdir -p "$(dirname "$dest")"
     mv -- "$c" "$dest"
-    touch "$dest" # the purge age counts from the move, not from the clone's own mtime
-    echo "removed $name (moved to .wt/.trash/${dest##*/})"
+    echo "removed $name (bundle in $bdir, moved to $dest)"
   fi
 }
 
@@ -138,9 +154,6 @@ sweep_one() {
 sweep() {
   local dry=$1 limit=$2 arg=${3:-} dir c n=0
   dir=$(cd "$root/.wt" 2>/dev/null && pwd -P) || return 0
-  if [ "$dry" = 0 ] && [ -d "$dir/.trash" ]; then
-    find "$dir/.trash" -mindepth 1 -maxdepth 1 -mmin "+$TRASH_MAX_MIN" -exec rm -rf {} +
-  fi
   if [ -n "$arg" ]; then
     case $arg in */*) c=$(cd "$arg" && pwd -P) ;; *) c=$dir/$arg ;; esac
     [ "$(dirname "$c")" = "$dir" ] || {
@@ -186,6 +199,9 @@ self_test() {
   pager_guard st_fail "$0"
   t=$(cd "$(mktemp -d)" && pwd -P)
   trap 'rm -rf "$t"' EXIT
+  export HOME=$t/home # bundles and the Trash land here, never in the real home
+  unset XDG_DATA_HOME
+  mkdir -p "$HOME"
   main=$t/main
   # GD, when set, dates a commit: the clones that must be old enough to go are committed in 2020
   g() {
@@ -269,22 +285,42 @@ self_test() {
   [ -d "$main/.wt/unlanded" ] || st_fail "an explicit unlanded clone was removed"
   bash "$sw" cherry >/dev/null
   [ ! -d "$main/.wt/cherry" ] || st_fail "the cherry-landed clone was kept"
-  # trash, not rm: the clone is moved, and the trash is not a clone to the limit ratchet
-  set -- "$main"/.wt/.trash/cherry-*
-  [ -f "$1/c.txt" ] || st_fail "the removed clone is not in .wt/.trash"
-  bash "$sw" --dry-run --limit 5 2>&1 | grep -q trash && st_fail "the dry run looked at .trash"
-  local trashed=$1
+  # trash, not rm: the clone is moved into the Trash and bundled first
+  local tr trashed
+  tr=$(trash_root)
+  set -- "$tr"/gitterrace-wt-*/cherry-*
+  [ -f "$1/c.txt" ] || st_fail "the removed clone is not in the Trash"
+  trashed=$1
+  set -- "$HOME"/Backups/gitterrace-backups/cherry-*/cherry.bundle
+  [ -f "$1" ] || st_fail "the removed clone has no bundle"
+  git bundle verify -q "$1" >/dev/null 2>&1 || st_fail "the bundle does not verify"
+  [ ! -e "$main/.wt/.trash" ] || st_fail "the sweep made a .wt/.trash"
   bash "$sw" busy >/dev/null
-  [ -d "$trashed" ] || st_fail "a fresh trash entry was purged"
+  [ -d "$trashed" ] || st_fail "a trash entry went missing"
   bash "$sw" >/dev/null
   [ ! -d "$main/.wt/squash" ] || st_fail "the squash-landed clone was kept"
   for c in dirty untracked unlanded busy fresh young writing; do
     [ -d "$main/.wt/$c" ] || st_fail "a real run removed red case $c"
   done
-  touch -t 202001010000 "$trashed"
-  bash "$sw" >/dev/null
-  [ ! -d "$trashed" ] || st_fail "an old trash entry was not purged"
-  compgen -G "$main/.wt/.trash/squash-*" >/dev/null || st_fail "the fresh trash entry was purged"
+  # never deletes anything: no rm -rf or -delete on a clone path anywhere in this script. The
+  # patterns are split so this check does not match itself; the self-test's own temp cleanup
+  # (the trap on "$t") is the one allowed rm.
+  local pat="rm -r""f|-dele""te|rm -f""r"
+  if grep -nE "$pat" "$0" | grep -vE '^[0-9]+: *#' | grep -vF '"$t"'; then
+    st_fail "the script deletes: it must only move"
+  fi
+  # bundles before moving: a clone whose bundle cannot be made stays.
+  git clone -q --no-local "$main" "$main/.wt/nobundle"
+  printf 'n\n' >"$main/.wt/nobundle/n.txt"
+  GD=$old g "$main/.wt/nobundle" add n.txt && GD=$old g "$main/.wt/nobundle" commit -q -m nb
+  g "$main" fetch -q "$main/.wt/nobundle" HEAD && g "$main" cherry-pick FETCH_HEAD >/dev/null
+  age "$main/.wt/nobundle"
+  mv "$HOME/Backups/gitterrace-backups" "$t/bundles"
+  printf 'x' >"$HOME/Backups/gitterrace-backups" # a file where the backup dir must go
+  out=$(bash "$sw" nobundle 2>&1) || true
+  grep -q '^kept nobundle: cannot bundle' <<<"$out" || st_fail "no bundle, but moved"
+  [ -d "$main/.wt/nobundle" ] || st_fail "a clone without a bundle was moved"
+  mv "$HOME/Backups/gitterrace-backups" "$t/blocker"
   # once the process is gone the busy clone is removable: the lsof condition was the only reason
   kill "$busy" 2>/dev/null || true
   wait "$busy" 2>/dev/null || true

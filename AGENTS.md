@@ -76,9 +76,10 @@ HTTP. Nothing outside `gitterrace-git` imports `gix`.
   Timed benches (`make bench`) are optional and informational: run them when the machine is
   free, never hold a release for one.
 - Landing: `bash scripts/dev/land-run.sh <repo> <clone> <sha>` wraps `land.sh` and then
-  sweeps the clone with `scripts/dev/sweep-run.sh`, which moves a `.wt/` clone to `.wt/.trash/`
-  (purged after 24 h) only when it is clean, landed, idle and 30 minutes old. `make lint`
-  fails on a pile of landed clones.
+  sweeps the clone with `scripts/dev/sweep-run.sh`, which bundles a `.wt/` clone into
+  `~/Backups/gitterrace-backups/` and moves it to the OS Trash (never purged) only when it
+  is clean, landed, idle and 30 minutes old. `make lint` fails on a pile of landed
+  clones.
 - Commits: as in [CONTRIBUTING](CONTRIBUTING.md#commits). Commit by pathspec,
   never `git add -A`.
 - One change, one commit, squashed in its own clone, made with
