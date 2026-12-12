@@ -109,9 +109,6 @@ pub(crate) fn sections(loaded: &gitterrace_config::Loaded) -> Vec<Section> {
     out
 }
 
-/// What the actions tab shows for a file not written yet: the one line the loader requires.
-const ACTIONS_START: &str = "version = 1\n";
-
 fn first_error(r: &crate::settings::CheckReply) -> Option<String> {
     r.errors.first().map(|e| {
         if e.line > 0 {
@@ -197,12 +194,7 @@ pub(crate) async fn page(
     let r = tokio::task::spawn_blocking(move || {
         let stamp = gitterrace_config::Stamp::of(&path).ok().flatten();
         let text = crate::settings::current(&path);
-        // An actions.toml not written yet is the empty form, not a broken file: it starts from
-        // the one line the loader requires, so a save from either view writes a file that loads.
-        let text = match f {
-            SettingsFile::Actions if text.trim().is_empty() => ACTIONS_START.to_owned(),
-            _ => text,
-        };
+        let text = crate::settings::start_text(f, text);
         let check = crate::settings::validate(f, &text, &text, &env);
         let (sections, overrides) = match (f, gitterrace_config::parse(&text)) {
             (SettingsFile::Config, Ok(l)) => (sections(&l), overrides(&l.config)),

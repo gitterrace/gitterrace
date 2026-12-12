@@ -216,12 +216,25 @@ async fn body(s: &Settings, req: Request) -> Result<Edit, Box<Response>> {
     crate::guard::json_body(req, limit, || plain(StatusCode::BAD_REQUEST, "malformed\n")).await
 }
 
+/// What the actions tab shows for a file not written yet: the one line the loader requires.
+const ACTIONS_START: &str = "version = 1\n";
+
+/// The text a form edit starts from. An actions.toml not written yet is the empty form, not a
+/// broken file: it starts from the one line the loader requires, so a save from either view
+/// writes a file that loads.
+pub(crate) fn start_text(f: SettingsFile, text: String) -> String {
+    match f {
+        SettingsFile::Actions if text.trim().is_empty() => ACTIONS_START.to_owned(),
+        _ => text,
+    }
+}
+
 /// The text an edit produces: the plain text as sent, or the form changes over the file on disk.
 fn resulting_text(path: &std::path::Path, e: &Edit) -> Result<String, Located> {
     if let Some(t) = &e.text {
         return Ok(t.clone());
     }
-    let current = current(path);
+    let current = start_text(e.f, current(path));
     let mut changes = Vec::new();
     for c in &e.changes {
         let value = match (&c.input, e.f) {
@@ -272,7 +285,7 @@ fn check_actions(text: &str) -> Result<(), Located> {
         line: 0,
         col: 0,
         key: None,
-        msg: e.to_string(),
+        msg: format!("actions.toml: {e}"),
     })
 }
 

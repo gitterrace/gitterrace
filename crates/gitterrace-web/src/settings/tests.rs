@@ -362,6 +362,81 @@ fn with_actions(root: &Path, dir: &Path, text: &str) -> axum::Router {
     crate::build_server(vec![repo(root)], None, Some(&file), &env, None, None).expect("router").0
 }
 
+/// A server whose actions.toml is not written yet: the state of a fresh install.
+fn without_actions_file(root: &Path, dir: &Path) -> axum::Router {
+    let file = dir.join("actions.toml");
+    let mut env = Env::new(gitterrace_config::Config::default());
+    env.settings_dir = Some(dir.to_path_buf());
+    crate::build_server(vec![repo(root)], None, Some(&file), &env, None, None).expect("router").0
+}
+
+/// What the form sends for one new row of `list`: an input for each required key, typed as a
+/// person would, so the test follows the schema and not a hand-kept list.
+fn new_row_changes(list: &str) -> Vec<serde_json::Value> {
+    use gitterrace_actions::schema::{ACTION_KEYS, SEND_KEYS};
+    let keys = if list == "send" { &SEND_KEYS[..] } else { &ACTION_KEYS[..] };
+    keys.iter()
+        .filter(|k| k.required)
+        .map(|k| {
+            let input = match k.name {
+                "id" => "starter".to_owned(),
+                "label" => "Starter".to_owned(),
+                "url" => "https://example.com/new?title={title}".to_owned(),
+                "kinds" => "file".to_owned(),
+                other => panic!("the test has no input for the required key {other}"),
+            };
+            serde_json::json!({ "id": format!("{list}.0.{}", k.name), "input": input })
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_form_save_on_a_missing_actions_file_writes_the_version_line() {
+    for list in ["send", "action"] {
+        let (root, dir) = (tempfile::tempdir().expect("t"), tempfile::tempdir().expect("t"));
+        let app = without_actions_file(root.path(), dir.path());
+        let token = token_of(&app);
+        let file = dir.path().join("actions.toml");
+        assert!(!file.exists());
+        let mut req = Req::new("PUT", "/_settings/file", Some(&token));
+        req.body = serde_json::json!({
+            "f": "actions", "changes": new_row_changes(list), "stamp": "none"
+        })
+        .to_string();
+        let (status, reply) = send(&app, req).await;
+        if list == "action" {
+            // The form cannot edit `command` (Plain only), so a new action stops at the loader's
+            // own rule. What this holds is that the file is named and `version` is not the
+            // reason: the start text is already there.
+            assert_eq!(status, 422, "{reply}");
+            assert!(reply.contains("actions.toml: action starter: command or script"), "{reply}");
+            assert!(!file.exists(), "a refused save writes nothing");
+            continue;
+        }
+        assert_eq!(status, 200, "{list}: a form save from no file is refused: {reply}");
+        let saved = std::fs::read_to_string(&file).expect("the file is written");
+        assert!(saved.starts_with("version = 1\n"), "{list}: no version line: {saved}");
+        let home = gitterrace_config::home_var().map_or_else(PathBuf::new, PathBuf::from);
+        gitterrace_actions::Config::parse(&saved, &home).unwrap_or_else(|e| {
+            panic!("{list}: the loader refuses what the form wrote: {e}\n{saved}")
+        });
+    }
+}
+
+#[tokio::test]
+async fn an_actions_error_names_the_file() {
+    let (root, dir) = (tempfile::tempdir().expect("t"), tempfile::tempdir().expect("t"));
+    let app = without_actions_file(root.path(), dir.path());
+    let token = token_of(&app);
+    let mut req = Req::new("POST", "/_settings/check", Some(&token));
+    req.body = serde_json::json!({ "f": "actions", "text": "[[send]]\nid = \"a\"\n" }).to_string();
+    let (status, reply) = send(&app, req).await;
+    assert_eq!(status, 200, "{reply}");
+    let v: serde_json::Value = serde_json::from_str(&reply).expect("json");
+    let msg = v["errors"][0]["msg"].as_str().expect("an error");
+    assert!(msg.starts_with("actions.toml: "), "the error does not say which file: {msg}");
+}
+
 #[tokio::test]
 async fn an_actions_form_edit_keeps_comments_and_is_checked() {
     let file_text = format!(
