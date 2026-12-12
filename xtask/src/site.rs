@@ -246,7 +246,6 @@ fn versioned(body: &str, sums: &std::collections::BTreeMap<String, String>) -> S
 const NOT_FOUND: &str = include_str!("../templates/not_found.html");
 
 /// The sha256 CSP source of an inline script body.
-#[cfg(test)]
 fn csp_hash(body: &str) -> String {
     use base64::Engine as _;
     use sha2::Digest as _;

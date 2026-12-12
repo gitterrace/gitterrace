@@ -6,7 +6,7 @@
 
 use askama::Template;
 
-use crate::site::bar;
+use crate::site::{bar, csp_hash};
 
 /// The kit's head script, inlined byte for byte: the policy names its hash.
 pub(crate) const THEME_JS: &str = include_str!("../../../vendor/schwarzwald/kit/site/theme.js");
@@ -143,11 +143,36 @@ pub(crate) fn footer(site: &Site, edit: Option<(&str, bool)>) -> String {
     out
 }
 
-/// The policy as a meta carries it: the kit's without `frame-ancestors`, which a meta ignores.
-pub(crate) fn meta_policy() -> String {
+/// The policy as one page's meta carries it: the kit's without `frame-ancestors`, which a meta
+/// ignores, and its `script-src` keeping only the hashes of the inline scripts `html` runs, in
+/// `csp.txt` order (landing.js only on the landing). The host's header keeps the whole policy.
+pub(crate) fn meta_policy(html: &str) -> String {
+    let carried: Vec<String> = html
+        .split("<script")
+        .skip(1)
+        .filter_map(|chunk| {
+            let (tag, rest) = chunk.split_once('>')?;
+            // A data block (JSON-LD) never runs, and a script with a src is no inline one.
+            let inline = !tag.contains("src=") && !tag.contains("application/ld+json");
+            inline.then(|| csp_hash(rest.split("</script>").next().unwrap_or("")))
+        })
+        .collect();
     CSP.trim()
         .split("; ")
         .filter(|d| !d.starts_with("frame-ancestors"))
+        .map(|d| {
+            d.strip_prefix("script-src ").map_or_else(
+                || d.to_owned(),
+                |srcs| {
+                    let kept: Vec<&str> = srcs
+                        .split(' ')
+                        .filter(|w| !w.starts_with("'sha256-") || carried.iter().any(|c| c == w))
+                        .collect();
+                    let list = if kept.is_empty() { "'none'".to_owned() } else { kept.join(" ") };
+                    format!("script-src {list}")
+                },
+            )
+        })
         .collect::<Vec<_>>()
         .join("; ")
 }
@@ -173,9 +198,18 @@ pub(crate) fn page(site: &Site, body: &Body) -> String {
     } else {
         format!("{} - {}", body.title, site.name)
     };
-    let csp = meta_policy();
-    let mut out = Page {
-        title: &title,
+    let mut out = render(site, body, &title, "");
+    let csp = meta_policy(&out);
+    out = render(site, body, &title, &csp);
+    out.push('\n');
+    // The page is a committed source file, held to the line width like the rest.
+    crate::site::fit::fit(&out)
+}
+
+/// The page with `csp` as its meta policy.
+fn render(site: &Site, body: &Body, title: &str, csp: &str) -> String {
+    Page {
+        title,
         desc: body.desc,
         home: site.home,
         path: body.path,
@@ -184,7 +218,7 @@ pub(crate) fn page(site: &Site, body: &Body) -> String {
         md: body.md,
         head: body.head,
         theme: THEME,
-        csp: &csp,
+        csp,
         theme_js: THEME_JS,
         face: FACE,
         kind: kind(body),
@@ -204,10 +238,7 @@ pub(crate) fn page(site: &Site, body: &Body) -> String {
         outline_js: OUTLINE_JS,
     }
     .render()
-    .unwrap_or_default();
-    out.push('\n');
-    // The page is a committed source file, held to the line width like the rest.
-    crate::site::fit::fit(&out)
+    .unwrap_or_default()
 }
 
 /// `html` with its tags packed into lines at most 100 wide. A line breaks only between a `>`
@@ -286,14 +317,33 @@ mod tests {
     fn the_page_carries_the_kit_policy_and_scripts_and_its_kind() {
         let body = Body { title: "t", path: "x/", inner: "<h1>x</h1>", ..Body::default() };
         let p = page(&site(), &body);
-        assert!(p.contains(&format!("content=\"{}\">", meta_policy())), "{p}");
-        assert!(!meta_policy().contains("frame-ancestors") && CSP.contains("frame-ancestors"));
+        assert!(p.contains(&format!("content=\"{}\">", meta_policy(&p))), "{p}");
+        assert!(!meta_policy(&p).contains("frame-ancestors") && CSP.contains("frame-ancestors"));
         assert_eq!(p.matches(&format!("<script>{THEME_JS}</script>")).count(), 1, "{p}");
         let end = format!("<script>{OUTLINE_JS}</script>\n</body>\n</html>\n");
         assert!(p.ends_with(&end), "{p}");
         assert!(p.contains("<body data-kind=\"plain\">") && p.contains("data-theme=\"kandel\""));
         let home = page(&site(), &Body { inner: "<h1>x</h1>", ..Body::default() });
         assert!(home.contains("<body data-kind=\"landing\">"), "{home}");
+    }
+
+    #[test]
+    fn a_page_lists_only_the_hashes_of_the_scripts_it_carries() {
+        let landing = crate::site::csp_hash(LANDING_JS);
+        assert!(CSP.contains(&landing), "the kit policy names landing.js");
+        let plain = page(&site(), &Body { path: "x/", inner: "<h1>x</h1>", ..Body::default() });
+        let meta = |p: &str| {
+            let at = p.find("Content-Security-Policy\" content=\"").unwrap_or(0);
+            p[at..].split('"').nth(2).unwrap_or("").to_owned()
+        };
+        let policy = meta(&plain);
+        assert!(!policy.contains(&landing), "{policy}");
+        assert!(policy.contains(&crate::site::csp_hash(THEME_JS)), "{policy}");
+        assert!(policy.contains(&crate::site::csp_hash(OUTLINE_JS)), "{policy}");
+        assert!(!policy.contains("frame-ancestors"), "{policy}");
+        let inner = format!("<h1>x</h1><script>{LANDING_JS}</script>");
+        let home = page(&site(), &Body { inner: &inner, ..Body::default() });
+        assert!(meta(&home).contains(&landing), "{home}");
     }
 
     #[test]
