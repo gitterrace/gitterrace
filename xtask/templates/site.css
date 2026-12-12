@@ -168,3 +168,4 @@ padding:0 var(--space-3);border-top:var(--border)}
 /* Important, because the rules above name their own transitions and would win otherwise. */
 @media (prefers-reduced-motion:reduce){.x-stage *{transition:none!important}
 .x-reel{scroll-behavior:auto}}
+@media (max-width:359px){.find input{width:72px}}

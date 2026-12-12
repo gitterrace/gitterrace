@@ -56,6 +56,7 @@ All notable changes are listed here. The format follows
 - web: put the sign-in bar after the skip link and map the owner routes
 - web: let go of the #fN anchor once a live refresh holds the reader's place
 - release: make release-identity compare against the runner's build
+- site: keep the kit bar inside 320 px and read the viewport in the rail check
 
 <!-- END GENERATED: unreleased -->
 

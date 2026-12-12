@@ -517,7 +517,7 @@ async function narrowMenus(p, docs, railed) {
       + ` (missing ${miss}, extra ${more})`);
   }
   if (folded) await host.evaluate((d) => { d.open = false; });
-  else await p.mouse.move(0, innerHeight - 1);
+  else await p.mouse.move(0, p.viewportSize().height - 1);
   const rail = await p.$$eval('nav.outline.rail a', (as) => as.map((a) => a.getAttribute('href')));
   // Beside the rail the "On this page" menu has no reason to show.
   if (railed) {
