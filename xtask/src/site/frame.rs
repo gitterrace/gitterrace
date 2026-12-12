@@ -15,7 +15,7 @@ pub(crate) const OUTLINE_JS: &str = include_str!("../../../vendor/schwarzwald/ki
 /// The kit's landing script (the carousel's views), inlined byte for byte inside the landing's
 /// `main`: the policy names its hash.
 pub(crate) const LANDING_JS: &str = include_str!("../../../vendor/schwarzwald/kit/site/landing.js");
-/// The kit's Content-Security-Policy, the host's header as written.
+/// The kit's Content-Security-Policy, the catalogue the page and header policies narrow.
 pub(crate) const CSP: &str = include_str!("../../../vendor/schwarzwald/kit/site/csp.txt");
 /// The site's default theme, on `<html data-theme>` until the visitor picks another.
 pub(crate) const THEME: &str = "kandel";
@@ -143,23 +143,25 @@ pub(crate) fn footer(site: &Site, edit: Option<(&str, bool)>) -> String {
     out
 }
 
-/// The policy as one page's meta carries it: the kit's without `frame-ancestors`, which a meta
-/// ignores, and its `script-src` keeping only the hashes of the inline scripts `html` runs, in
-/// `csp.txt` order (landing.js only on the landing). The host's header keeps the whole policy.
-pub(crate) fn meta_policy(html: &str) -> String {
-    let carried: Vec<String> = html
-        .split("<script")
+/// The hashes of the inline scripts `html` runs. A data block (JSON-LD) never runs, and a script
+/// with a src is no inline one.
+fn carried(html: &str) -> Vec<String> {
+    html.split("<script")
         .skip(1)
         .filter_map(|chunk| {
             let (tag, rest) = chunk.split_once('>')?;
-            // A data block (JSON-LD) never runs, and a script with a src is no inline one.
             let inline = !tag.contains("src=") && !tag.contains("application/ld+json");
             inline.then(|| csp_hash(rest.split("</script>").next().unwrap_or("")))
         })
-        .collect();
+        .collect()
+}
+
+/// The kit's policy with `script-src` keeping only the `carried` hashes, in `csp.txt` order,
+/// and `frame-ancestors` only in a `header` (a meta ignores it).
+fn narrowed(carried: &[String], header: bool) -> String {
     CSP.trim()
         .split("; ")
-        .filter(|d| !d.starts_with("frame-ancestors"))
+        .filter(|d| header || !d.starts_with("frame-ancestors"))
         .map(|d| {
             d.strip_prefix("script-src ").map_or_else(
                 || d.to_owned(),
@@ -175,6 +177,21 @@ pub(crate) fn meta_policy(html: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join("; ")
+}
+
+/// The policy as one page's meta carries it: the kit's without `frame-ancestors`, its
+/// `script-src` keeping only the hashes of the inline scripts `html` runs (landing.js only on
+/// the landing, viewer.js only beside shots).
+pub(crate) fn meta_policy(html: &str) -> String {
+    narrowed(&carried(html), false)
+}
+
+/// The host header's policy: the kit's (`frame-ancestors` kept) with `script-src` keeping the
+/// hashes some page carries, the union of the page policies, as the kit's
+/// `site-frame.py --header-policy` prints it. No header admits a script no page has.
+pub(crate) fn header_policy<'a>(pages: impl IntoIterator<Item = &'a str>) -> String {
+    let all: Vec<String> = pages.into_iter().flat_map(carried).collect();
+    narrowed(&all, true)
 }
 
 /// The frame's page kind of `body`: the home page is the landing, a page with the outline rail a
