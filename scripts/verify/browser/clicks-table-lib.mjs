@@ -165,7 +165,7 @@ export default [
   "selector": "input[type=search]"
  },
  {"family": "diff", "key": "input[type=text]", "reason": "not pressed by any case yet"},
- {"family": "diff", "key": "select.segsel", "reason": "not pressed by any case yet"},
+ {"family": "diff", "key": "select.segsel", "case": "click-more", "selector": "select.segsel"},
  {
   "family": "diff",
   "key": "summary",
@@ -323,7 +323,7 @@ export default [
  {"family": "browse", "key": "input[type=radio]", "reason": "not pressed by any case yet"},
  {"family": "browse", "key": "input[type=search]", "case": "keyboard-walk", "selector": "#q"},
  {"family": "browse", "key": "input[type=text]", "case": "log-filter", "selector": "#logq"},
- {"family": "browse", "key": "select.segsel", "reason": "not pressed by any case yet"},
+ {"family": "browse", "key": "select.segsel", "case": "click-more", "selector": "select.segsel"},
  {
   "family": "browse",
   "key": "summary.helpbtn",
@@ -455,31 +455,50 @@ export default [
  {
   "family": "stats",
   "key": "a /stats/contributors?metric",
-  "reason": "not pressed by any case yet"
+  "case": "click-more",
+  "selector": ".segctl a[href*="
  },
- {"family": "stats", "key": "a /stats/languages?scale", "reason": "not pressed by any case yet"},
- {"family": "stats", "key": "a /stats/languages?x", "reason": "not pressed by any case yet"},
+ {
+  "family": "stats",
+  "key": "a /stats/languages?scale",
+  "case": "click-more",
+  "selector": ".segctl a[href*="
+ },
+ {
+  "family": "stats",
+  "key": "a /stats/languages?x",
+  "case": "click-more",
+  "selector": ".segctl a[href*="
+ },
  {
   "family": "stats",
   "key": "a /stats/ownership [data-back]",
-  "reason": "not pressed by any case yet"
+  "case": "click-more",
+  "selector": "a[data-back]"
  },
  {
   "family": "stats",
   "key": "a /stats/hotspots?cross_dir&focus#section [data-focus-link]",
-  "reason": "not pressed by any case yet"
+  "case": "click-more",
+  "selector": "a[data-focus-link]"
  },
  {
   "family": "stats",
   "key": "a /stats/hotspots?focus#section [data-focus-link]",
-  "reason": "not pressed by any case yet"
+  "case": "click-more",
+  "selector": "a[data-focus-link]"
  },
  {"family": "stats", "key": "button.ghost", "reason": "not pressed by any case yet"},
  {"family": "stats", "key": "button", "reason": "not pressed by any case yet"},
  {"family": "stats", "key": "input[type=search]", "reason": "not pressed by any case yet"},
- {"family": "stats", "key": "select.segsel", "reason": "not pressed by any case yet"},
+ {"family": "stats", "key": "select.segsel", "case": "click-more", "selector": "select.segsel"},
  {"family": "stats", "key": "summary", "reason": "not pressed by any case yet"},
- {"family": "stats", "key": "summary.outlinebtn", "reason": "not pressed by any case yet"},
+ {
+  "family": "stats",
+  "key": "summary.outlinebtn",
+  "case": "click-more",
+  "selector": "summary.outlinebtn"
+ },
  {"family": "stats", "key": "tr [data-act][data-path]", "reason": "not pressed by any case yet"},
  {"family": "stats", "key": "button.actbtn", "case": "settings", "selector": ".actbtn.top"},
  {

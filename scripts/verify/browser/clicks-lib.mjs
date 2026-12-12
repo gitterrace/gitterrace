@@ -86,7 +86,7 @@ const FAMILIES = {
 };
 
 /** A repository with two people, languages, an old directory and files that change together. */
-function makeStatsRepo() {
+export function makeStatsRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'gt-clicks-'));
   sh(dir, 'git', 'init', '-q', '-b', 'main');
   const put = (f, body) => {
@@ -117,7 +117,7 @@ function makeStatsRepo() {
 
 const rows = (n) => Array.from({ length: 1200 }, (_, i) => `row ${i + n}\n`).join('');
 
-function makeRepo() {
+export function makeRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'gt-clicks-'));
   sh(dir, 'git', 'init', '-q', '-b', 'main');
   writeFileSync(join(dir, 'small.txt'), 'one\ntwo\n');
