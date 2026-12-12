@@ -107,7 +107,7 @@ pub(crate) fn cache_file(dir: &Path, name: &str) -> io::Result<PathBuf> {
 pub(crate) const MAX_STAMP: u64 = 16 << 10;
 /// Longest whole-read cache file (`lines.json`): far above any real head tree's line counts.
 /// Not configurable: a size bound on a file the repository may have planted.
-const MAX_READ: u64 = 64 << 20;
+pub(crate) const MAX_READ: u64 = 64 << 20;
 
 /// Reads a cache file of at most 64 MiB; a missing file reads as `None`.
 pub(crate) fn read(dir: &Path, name: &str) -> io::Result<Option<Vec<u8>>> {
