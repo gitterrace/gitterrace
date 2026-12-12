@@ -265,6 +265,7 @@ takes one pass: both are in the results above.
 ```sh
 make bench          # control, git, rust: network and about 20 GB of disk
 make bench LARGE=1  # adds linux
+make bench-ci TAG=v0.2.5  # a release: the binary its run built, tag checked out
 make bench-report   # rewrite the results block from the newest run
 make gc BENCH=1     # prune clones unused for 7 days, the newest stays (DRY=1 only reports)
 ```

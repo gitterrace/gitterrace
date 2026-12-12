@@ -249,6 +249,7 @@ bench-guard:
 	python3 scripts/verify/release-identity-check.py --self-test $(CARGO_OUT)/debug/git-terrace
 	python3 scripts/bench/speed-check.py --self-test
 	python3 scripts/release/bench-match-check.py --self-test
+	python3 scripts/bench/bench-ci-run.py --self-test
 
 ##@ Counted work
 .PHONY: work-check work-baseline work-guard
@@ -342,13 +343,19 @@ act-check:
 	bash scripts/verify/act-check.sh $(or $(REV),main)
 
 ##@ Bench
-.PHONY: bench bench-report
+.PHONY: bench bench-ci bench-report
 
 ## bench: Benchmark the pinned corpus (needs the network). LARGE=1 adds linux (about 30 GB)
 bench: build
 	python3 scripts/bench/bench-idle-check.py
 	$(if $(LARGE),BENCH_LARGE=1 )python3 scripts/bench/bench-run.py --bin $(RELEASE_BIN) \
 		$(if $(LARGE),--large,$(BENCH_REPOS))
+	python3 scripts/bench/bench-report.py
+
+## bench-ci: Bench the binary the tag's release run built (TAG=vX.Y.Z, macOS, tag checked out)
+bench-ci:
+	python3 scripts/bench/bench-idle-check.py
+	python3 scripts/bench/bench-ci-run.py $(or $(TAG),$(error TAG=vX.Y.Z is required)) $(BENCH_REPOS)
 	python3 scripts/bench/bench-report.py
 
 ## bench-report: Write the newest results into docs/benchmarks.md
