@@ -445,10 +445,21 @@ impl Index {
         Ok(todo(&order, &self.held()?).len())
     }
 
-    /// Deletes the whole cache (an unreadable one is never repaired in place), so the next update
+    /// Deletes the cache when it is unreadable (never repaired in place), so the next update
     /// rebuilds it. A newer build's cache is never touched.
+    ///
+    /// A caller asks after a failed read, but another writer (a merge or an update, in this
+    /// process or another) may have replaced the set that read was made against, and the new
+    /// set is whole. So the set is checked again under the writer lock, every block included,
+    /// and only one that still fails goes: wiping a whole set would throw away a build that
+    /// takes minutes to hours on a large history.
     pub fn rebuild(&self) -> io::Result<()> {
         let _lock = self.locked_for_write()?;
+        let whole =
+            matches!(seg::read::Store::open(&self.dir), Ok(Some(s)) if s.check_all().is_ok());
+        if whole {
+            return Ok(());
+        }
         store::wipe(&self.dir)
     }
 
@@ -535,5 +546,7 @@ pub fn plausible_time(time: i64, latest: i64) -> i64 {
     time.clamp(0, latest.max(0))
 }
 
+#[cfg(test)]
+mod safety_tests;
 #[cfg(test)]
 mod tests;

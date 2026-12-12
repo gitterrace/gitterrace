@@ -62,8 +62,12 @@ redb is the alternative if segment merging (section 4) proves fiddly.
 ## 2. On-disk format
 
 One directory `.git/gitterrace/`, files listed in `CACHE_FILES`. Every file
-except `MANIFEST`, `VERSION` and `lock` is immutable: written under a temp name,
-fsynced, never opened for writing again.
+of the segment set (segments, string deltas, order, tip and message columns) is
+immutable: written under a temp name, fsynced, never opened for writing again.
+The rest is replaced whole by an atomic rename (`MANIFEST`, `VERSION`, `owner`,
+`tip`, `lines.json`, `chain.state`, `viewed`, and the user files when they
+rewrite) or appended to under the writer lock (`checkpoints`, `findings`).
+`lock` is only ever opened.
 
 - `VERSION`: `v` and `FORMAT_VERSION` in `store.rs`, the version of the whole
   cache. A bare number without the `v` is reset like any lower one. Only a `v`
@@ -454,6 +458,11 @@ binaries would otherwise rebuild over each other). The older binary shows the
 indexing page with one sentence in a notice (`pending` in
 `gitterrace-web/src/routes.rs`) (which format it found, which it reads,
 how to proceed) and no statistics.
+
+A reader that fails because another process merged or rebuilt the set under it
+asks for a rebuild too. The rebuild takes the writer lock and reads every block
+of the set first: a set that reads whole stays, so a stale failure never
+throws away a good build.
 
 A CRC failure at page time rebuilds the whole index (tens of minutes on linux
 for one flipped bit, accepted). The index logs the file, the section and the
