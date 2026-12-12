@@ -131,12 +131,7 @@ export default [
   "case": "diff-open-all",
   "selector": "[data-open-all]"
  },
- {
-  "family": "diff",
-  "key": "button.actbtn",
-  "case": "settings",
-  "selector": ".actbtn.top"
- },
+ {"family": "diff", "key": "button.actbtn", "case": "settings", "selector": ".actbtn.top"},
  {
   "family": "diff",
   "key": "input[type=checkbox].dt-hide-box",
@@ -149,73 +144,28 @@ export default [
   "case": "viewed-migrate-saved",
   "selector": "input.viewed"
  },
- {
-  "family": "diff",
-  "key": "button",
-  "reason": "not pressed by any case yet"
- },
+ {"family": "diff", "key": "button", "reason": "not pressed by any case yet"},
  {
   "family": "diff",
   "key": "button [data-base]",
   "case": "basket-send-all",
   "selector": "#basketbtn"
  },
- {
-  "family": "diff",
-  "key": "button.branch",
-  "case": "menus-one-way",
-  "selector": "#refbtn"
- },
- {
-  "family": "diff",
-  "key": "button.dt-next",
-  "case": "click-controls",
-  "selector": ".dt-next"
- },
- {
-  "family": "diff",
-  "key": "button.dt-prev",
-  "case": "click-controls",
-  "selector": ".dt-prev"
- },
- {
-  "family": "diff",
-  "key": "button.ghost",
-  "reason": "not pressed by any case yet"
- },
- {
-  "family": "diff",
-  "key": "button.reponame",
-  "case": "repo-switch",
-  "selector": "#repobtn"
- },
- {
-  "family": "diff",
-  "key": "button.theme",
-  "case": "header-theme",
-  "selector": "#theme"
- },
- {
-  "family": "diff",
-  "key": "input[type=checkbox]",
-  "reason": "not pressed by any case yet"
- },
+ {"family": "diff", "key": "button.branch", "case": "menus-one-way", "selector": "#refbtn"},
+ {"family": "diff", "key": "button.dt-next", "case": "click-controls", "selector": ".dt-next"},
+ {"family": "diff", "key": "button.dt-prev", "case": "click-controls", "selector": ".dt-prev"},
+ {"family": "diff", "key": "button.ghost", "reason": "not pressed by any case yet"},
+ {"family": "diff", "key": "button.reponame", "case": "repo-switch", "selector": "#repobtn"},
+ {"family": "diff", "key": "button.theme", "case": "header-theme", "selector": "#theme"},
+ {"family": "diff", "key": "input[type=checkbox]", "reason": "not pressed by any case yet"},
  {
   "family": "diff",
   "key": "input[type=search]",
   "case": "diff-find",
   "selector": "input[type=search]"
  },
- {
-  "family": "diff",
-  "key": "input[type=text]",
-  "reason": "not pressed by any case yet"
- },
- {
-  "family": "diff",
-  "key": "select.segsel",
-  "reason": "not pressed by any case yet"
- },
+ {"family": "diff", "key": "input[type=text]", "reason": "not pressed by any case yet"},
+ {"family": "diff", "key": "select.segsel", "reason": "not pressed by any case yet"},
  {
   "family": "diff",
   "key": "summary",
@@ -264,12 +214,7 @@ export default [
  },
  {
   "family": "browse",
-  "key": "a /history/doc.md",
-  "reason": "plain navigation, every link is followed by the crawler test"
- },
- {
-  "family": "browse",
-  "key": "a /history/small.txt",
+  "key": "a /history/*",
   "reason": "plain navigation, every link is followed by the crawler test"
  },
  {
@@ -362,77 +307,188 @@ export default [
   "key": "a external",
   "reason": "leaves the app, there is nothing of ours to press"
  },
- {
-  "family": "browse",
-  "key": "button",
-  "reason": "not pressed by any case yet"
- },
+ {"family": "browse", "key": "button", "reason": "not pressed by any case yet"},
  {
   "family": "browse",
   "key": "button [data-base]",
   "case": "basket-send-all",
   "selector": "#basketbtn"
  },
- {
-  "family": "browse",
-  "key": "button.actbtn",
-  "case": "settings",
-  "selector": ".actbtn.top"
- },
- {
-  "family": "browse",
-  "key": "button.branch",
-  "case": "menus-one-way",
-  "selector": "#refbtn"
- },
- {
-  "family": "browse",
-  "key": "button.copy",
-  "reason": "not pressed by any case yet"
- },
- {
-  "family": "browse",
-  "key": "button.ghost",
-  "reason": "not pressed by any case yet"
- },
- {
-  "family": "browse",
-  "key": "button.reponame",
-  "case": "repo-switch",
-  "selector": "#repobtn"
- },
- {
-  "family": "browse",
-  "key": "button.theme",
-  "case": "header-theme",
-  "selector": "#theme"
- },
- {
-  "family": "browse",
-  "key": "input[type=radio]",
-  "reason": "not pressed by any case yet"
- },
- {
-  "family": "browse",
-  "key": "input[type=search]",
-  "case": "keyboard-walk",
-  "selector": "#q"
- },
- {
-  "family": "browse",
-  "key": "input[type=text]",
-  "case": "log-filter",
-  "selector": "#logq"
- },
- {
-  "family": "browse",
-  "key": "select.segsel",
-  "reason": "not pressed by any case yet"
- },
+ {"family": "browse", "key": "button.actbtn", "case": "settings", "selector": ".actbtn.top"},
+ {"family": "browse", "key": "button.branch", "case": "menus-one-way", "selector": "#refbtn"},
+ {"family": "browse", "key": "button.copy", "reason": "not pressed by any case yet"},
+ {"family": "browse", "key": "button.ghost", "reason": "not pressed by any case yet"},
+ {"family": "browse", "key": "button.reponame", "case": "repo-switch", "selector": "#repobtn"},
+ {"family": "browse", "key": "button.theme", "case": "header-theme", "selector": "#theme"},
+ {"family": "browse", "key": "input[type=radio]", "reason": "not pressed by any case yet"},
+ {"family": "browse", "key": "input[type=search]", "case": "keyboard-walk", "selector": "#q"},
+ {"family": "browse", "key": "input[type=text]", "case": "log-filter", "selector": "#logq"},
+ {"family": "browse", "key": "select.segsel", "reason": "not pressed by any case yet"},
  {
   "family": "browse",
   "key": "summary.helpbtn",
   "case": "log-filter-help",
   "selector": ".filter-help > .helpbtn"
- }
+ },
+ {
+  "family": "stats",
+  "key": "a /",
+  "reason": "plain navigation, the crawler test follows it; filter links share it, see period-click"
+ },
+ {
+  "family": "stats",
+  "key": "a /blob/*",
+  "reason": "plain navigation, the crawler test follows it; filter links share it, see period-click"
+ },
+ {
+  "family": "stats",
+  "key": "a /commit/<id>",
+  "reason": "plain navigation, the crawler test follows it; filter links share it, see period-click"
+ },
+ {
+  "family": "stats",
+  "key": "a /history/*",
+  "reason": "plain navigation, the crawler test follows it; filter links share it, see period-click"
+ },
+ {
+  "family": "stats",
+  "key": "a /log/HEAD",
+  "reason": "plain navigation, the crawler test follows it; filter links share it, see period-click"
+ },
+ {
+  "family": "stats",
+  "key": "a /log/main",
+  "reason": "plain navigation, the crawler test follows it; filter links share it, see period-click"
+ },
+ {
+  "family": "stats",
+  "key": "a /refs",
+  "reason": "plain navigation, the crawler test follows it; filter links share it, see period-click"
+ },
+ {
+  "family": "stats",
+  "key": "a /stats",
+  "reason": "plain navigation, the crawler test follows it; filter links share it, see period-click"
+ },
+ {
+  "family": "stats",
+  "key": "a /stats/contributors",
+  "reason": "plain navigation, the crawler test follows it; filter links share it, see period-click"
+ },
+ {
+  "family": "stats",
+  "key": "a /stats/hotspots",
+  "reason": "plain navigation, the crawler test follows it; filter links share it, see period-click"
+ },
+ {
+  "family": "stats",
+  "key": "a /stats/languages",
+  "reason": "plain navigation, the crawler test follows it; filter links share it, see period-click"
+ },
+ {
+  "family": "stats",
+  "key": "a /stats/ownership",
+  "reason": "plain navigation, the crawler test follows it; filter links share it, see period-click"
+ },
+ {
+  "family": "stats",
+  "key": "a /stats/ownership/Ann",
+  "reason": "plain navigation, the crawler test follows it; filter links share it, see period-click"
+ },
+ {
+  "family": "stats",
+  "key": "a /tree/*",
+  "reason": "plain navigation, the crawler test follows it; filter links share it, see period-click"
+ },
+ {
+  "family": "stats",
+  "key": "a /worktree",
+  "reason": "plain navigation, the crawler test follows it; filter links share it, see period-click"
+ },
+ {
+  "family": "stats",
+  "key": "a /stats#section",
+  "reason": "in-page jump to a section or a path in the rail, no request is made"
+ },
+ {
+  "family": "stats",
+  "key": "a /stats/hotspots#section",
+  "reason": "in-page jump to a section or a path in the rail, no request is made"
+ },
+ {
+  "family": "stats",
+  "key": "a /stats/hotspots?cross_dir#section",
+  "case": "coupling-toggle",
+  "selector": ".segctl[aria-label=\"Pairs\"] a"
+ },
+ {
+  "family": "stats",
+  "key": "a /stats/ownership/Ann [data-person]",
+  "case": "ownership-person-drill",
+  "selector": "a[data-person]"
+ },
+ {
+  "family": "stats",
+  "key": "a /stats/ownership/Bob [data-person]",
+  "case": "ownership-person-drill",
+  "selector": "a[data-person]"
+ },
+ {
+  "family": "stats",
+  "key": "a /stats/ownership?drill#section [data-drill]",
+  "case": "ownership-person-drill",
+  "selector": "a[data-drill]"
+ },
+ {
+  "family": "stats",
+  "key": "a /stats/ownership/Ann?drill#section [data-drill]",
+  "case": "ownership-person-drill",
+  "selector": "a[data-drill]"
+ },
+ {
+  "family": "stats",
+  "key": "a /stats/ownership#section [data-risk-up]",
+  "case": "ownership-person-drill",
+  "selector": "[data-risk-up]"
+ },
+ {"family": "stats", "key": "a", "reason": "not pressed by any case yet"},
+ {
+  "family": "stats",
+  "key": "a /stats/contributors?metric",
+  "reason": "not pressed by any case yet"
+ },
+ {"family": "stats", "key": "a /stats/languages?scale", "reason": "not pressed by any case yet"},
+ {"family": "stats", "key": "a /stats/languages?x", "reason": "not pressed by any case yet"},
+ {
+  "family": "stats",
+  "key": "a /stats/ownership [data-back]",
+  "reason": "not pressed by any case yet"
+ },
+ {
+  "family": "stats",
+  "key": "a /stats/hotspots?cross_dir&focus#section [data-focus-link]",
+  "reason": "not pressed by any case yet"
+ },
+ {
+  "family": "stats",
+  "key": "a /stats/hotspots?focus#section [data-focus-link]",
+  "reason": "not pressed by any case yet"
+ },
+ {"family": "stats", "key": "button.ghost", "reason": "not pressed by any case yet"},
+ {"family": "stats", "key": "button", "reason": "not pressed by any case yet"},
+ {"family": "stats", "key": "input[type=search]", "reason": "not pressed by any case yet"},
+ {"family": "stats", "key": "select.segsel", "reason": "not pressed by any case yet"},
+ {"family": "stats", "key": "summary", "reason": "not pressed by any case yet"},
+ {"family": "stats", "key": "summary.outlinebtn", "reason": "not pressed by any case yet"},
+ {"family": "stats", "key": "tr [data-act][data-path]", "reason": "not pressed by any case yet"},
+ {"family": "stats", "key": "button.actbtn", "case": "settings", "selector": ".actbtn.top"},
+ {
+  "family": "stats",
+  "key": "button [data-base]",
+  "case": "basket-send-all",
+  "selector": "#basketbtn"
+ },
+ {"family": "stats", "key": "button.branch", "case": "menus-one-way", "selector": "#refbtn"},
+ {"family": "stats", "key": "button.reponame", "case": "repo-switch", "selector": "#repobtn"},
+ {"family": "stats", "key": "button.theme", "case": "header-theme", "selector": "#theme"}
 ];
