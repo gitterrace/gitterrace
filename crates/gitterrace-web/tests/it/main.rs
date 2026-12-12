@@ -24,6 +24,7 @@ mod hint_rule_links;
 mod hostile_markup;
 mod languages_agree;
 mod languages_empty_period;
+mod lazy_after_deferred;
 mod leads_match_the_numbers;
 mod log_graph;
 mod markup_owners;
