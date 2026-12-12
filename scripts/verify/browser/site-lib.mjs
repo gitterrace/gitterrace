@@ -199,10 +199,17 @@ async function landingTabs() {
       const p = await ctx.newPage();
       await p.goto(url + '/', { waitUntil: 'load' });
       const hrefs = await p.$$eval('.x-marks a', (l) => l.map((a) => a.getAttribute('href')));
-      if (hrefs.length < 2) { r.fail(`${where}: ${hrefs.length} view links, the case is stale`); await ctx.close(); return; }
-      await p.evaluate(() => document.querySelector('.x-marks').scrollIntoView({ block: 'center' }));
-      await scrollSettled(p);
+      if (hrefs.length < 2) {
+        r.fail(`${where}: ${hrefs.length} view links, the case is stale`);
+        await ctx.close();
+        return;
+      }
       for (const h of hrefs) {
+        // Each click starts from the row centred, so a jump to the slide shows as a move.
+        await p.evaluate(() => {
+          document.querySelector('.x-marks').scrollIntoView({ block: 'center' });
+        });
+        await scrollSettled(p);
         const y = await p.evaluate(() => scrollY);
         await p.click(`.x-marks a[href="${h}"]`);
         await scrollSettled(p);
@@ -446,5 +453,8 @@ async function exportSwitch() {
   removeAll(join(other, '..'));
 }
 
-  return { markSeam, aboutPlace, siteTheme, landingNoSideways, landingTabs, exportFromDisk, exportSwitch, installTabs };
+  return {
+    markSeam, aboutPlace, siteTheme, landingNoSideways, landingTabs,
+    exportFromDisk, exportSwitch, installTabs,
+  };
 }
