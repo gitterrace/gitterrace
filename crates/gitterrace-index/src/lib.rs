@@ -366,7 +366,11 @@ impl Index {
     /// not run between another writer's scan and append, in this process or another.
     fn locked_for_write(&self) -> io::Result<store::WriteLock> {
         self.writable()?;
-        store::WriteLock::take(&self.dir)
+        let lock = store::WriteLock::take(&self.dir)?;
+        // The wait can be long (another writer's whole build), and a newer build may have taken
+        // the cache over meanwhile: the check before the wait says nothing about it now.
+        store::check_writable(&self.dir)?;
+        Ok(lock)
     }
 
     pub fn dir(&self) -> &std::path::Path {

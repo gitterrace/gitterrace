@@ -50,6 +50,8 @@ impl Index {
         store::check_shallow(&self.dir, &shallow)?;
         // Everything below reads the set another writer may be extending: lock first.
         let _lock = store::WriteLock::take(&self.dir)?;
+        // The wait may have been another writer's whole build, a newer build's among them.
+        store::check_writable(&self.dir)?;
         // Gone before the set can change, written back once it holds exactly `tip`: a crash in
         // between leaves no marker, so the next open checks the set the slow way.
         cache::remove(&self.dir, TIP_FILE)?;

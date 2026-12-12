@@ -1,11 +1,13 @@
 //! Guards for what the store promises its users when writers meet: a whole set is never
-//! thrown away by a stale failure.
+//! thrown away by a stale failure, and no write lands in a cache a newer build took over
+//! while the writer waited.
 
 use std::io;
 use std::path::Path;
 
-use crate::Index;
+use crate::store::{VERSION_FILE, WriteLock};
 use crate::tests::Paths;
+use crate::{FORMAT_VERSION, Index};
 
 fn built() -> io::Result<(tempfile::TempDir, Index, Paths)> {
     let dir = tempfile::tempdir()?;
@@ -13,6 +15,11 @@ fn built() -> io::Result<(tempfile::TempDir, Index, Paths)> {
     let src = Paths::new("a", 3);
     idx.update(&src, "HEAD", &|_| {})?;
     Ok((dir, idx, src))
+}
+
+fn newer() -> String {
+    let n: u64 = FORMAT_VERSION.parse().unwrap_or(0);
+    format!("v{}\n", n + 1)
 }
 
 fn first_segment(dir: &Path) -> io::Result<std::path::PathBuf> {
@@ -47,5 +54,48 @@ fn rebuild_wipes_a_set_with_a_flipped_block() -> io::Result<()> {
     idx.rebuild()?;
     assert_eq!(idx.generation(), 0, "a damaged set survived");
     assert_eq!(idx.pending(&src, "HEAD")?, 3);
+    Ok(())
+}
+
+/// Red when an update that waited for the lock appends to a cache a newer build rewrote in the
+/// meantime. The check before the wait passed, so only one after it can stop the write.
+#[test]
+fn update_refuses_a_cache_a_newer_build_took_while_it_waited() -> io::Result<()> {
+    let (_d, idx, _src) = built()?;
+    let held = WriteLock::take(idx.dir())?;
+    let more = Paths::new("a", 4);
+    let outcome = std::thread::scope(|s| {
+        let writer = s.spawn(|| idx.update(&more, "HEAD", &|_| {}));
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        let flipped = std::fs::write(idx.dir().join(VERSION_FILE), newer());
+        drop(held);
+        flipped.and_then(|()| writer.join().map_err(|_| io::Error::other("panicked"))?)
+    });
+    assert!(outcome.is_err(), "an older build wrote into a newer build's cache");
+    Ok(())
+}
+
+/// The same for every other write that takes the lock through `locked_for_write`: the user
+/// files, the sessions and `rebuild`.
+#[test]
+fn every_locked_write_refuses_a_cache_a_newer_build_took_while_it_waited() -> io::Result<()> {
+    type Write = fn(&Index) -> io::Result<()>;
+    let cases: [(&str, Write); 2] = [
+        ("viewed_set", |i| i.viewed_set(&[("a".into(), "h".into())], true, 1)),
+        ("rebuild", Index::rebuild),
+    ];
+    for (name, write) in cases {
+        let (_d, idx, _src) = built()?;
+        let held = WriteLock::take(idx.dir())?;
+        let outcome = std::thread::scope(|s| {
+            let writer = s.spawn(|| write(&idx));
+            std::thread::sleep(std::time::Duration::from_millis(400));
+            let flipped = std::fs::write(idx.dir().join(VERSION_FILE), newer());
+            drop(held);
+            flipped.and_then(|()| writer.join().map_err(|_| io::Error::other("panicked"))?)
+        });
+        assert!(outcome.is_err(), "{name} wrote into a newer build's cache");
+        assert!(!idx.dir().join("viewed").exists(), "{name} left a user file behind");
+    }
     Ok(())
 }
