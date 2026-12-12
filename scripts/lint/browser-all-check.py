@@ -15,6 +15,7 @@ checks are listed in HELPERS below, each with a reason.
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -134,9 +135,46 @@ def launch_problems(files: dict[str, str]) -> list[str]:
     ]
 
 
+CLICKS = DIR / "clicks-table-lib.mjs"
+
+
+def click_table(text: str) -> list[dict]:
+    """The JSON after `export default` in the table module."""
+    return json.loads(text.split("export default ", 1)[1].rstrip().rstrip(";"))
+
+
+def click_problems(table: list[dict], runner: str, libs: dict[str, str]) -> list[str]:
+    """Each click-inventory entry is pressed by a case or has a reason, and says which.
+
+    An entry is {family, key, case, selector} or {family, key, reason}. The case must be in ALL
+    and its selector must be written in a lib other than the inventory's own, so the entry points
+    at code that presses it. A key is listed once.
+    """
+    found = re.search(r"const ALL = \[(.*?)\];", runner, re.S)
+    cases = set(re.findall(r"'([^']+)'", found.group(1))) if found else set()
+    own = ("clicks-lib.mjs", "clicks-table-lib.mjs")
+    pressing = "\n".join(t for n, t in libs.items() if n not in own)
+    bad, seen = [], set()
+    for e in table:
+        key = e.get("key", "?")
+        if (e.get("family"), key) in seen:
+            bad.append(f"clicks-table-lib.mjs: {key} is listed twice")
+        seen.add((e.get("family"), key))
+        if bool(e.get("case")) == bool(e.get("reason")):
+            bad.append(f"clicks-table-lib.mjs: {key} needs exactly one of case and reason")
+        elif e.get("case") and e["case"] not in cases:
+            bad.append(f"clicks-table-lib.mjs: {key} names case {e['case']}, which is not in ALL")
+        elif e.get("case") and (not e.get("selector") or e["selector"] not in pressing):
+            bad.append(f"clicks-table-lib.mjs: {key} names a selector no browser lib writes")
+    return bad
+
+
 def check_tree() -> int:
     libs = {p.name: p.read_text(encoding="utf-8") for p in sorted(DIR.glob("*-lib.mjs"))}
     bad = problems(RUNNER.read_text(encoding="utf-8"), libs)
+    bad += click_problems(
+        click_table(CLICKS.read_text(encoding="utf-8")), RUNNER.read_text(encoding="utf-8"), libs
+    )
     bad += tier_problems(RUNNER.read_text(encoding="utf-8"))
     bad += port_problems(libs)
     scripts = [*DIR.glob("*.mjs"), *(ROOT / "scripts/lib").glob("*.mjs")]
@@ -176,6 +214,14 @@ def self_test() -> int:
     ok = ok and len(tier_problems(tf.replace("'beta': 'behavior'", ""))) == 1
     ok = ok and len(tier_problems(tf.replace("};", ", 'ghost': 'pixel' };"))) == 1
     ok = ok and len(tier_problems(tf.replace("'pixel'", "'visual'"))) == 1
+    tbl = [{"family": "f", "key": "k", "case": "beta", "selector": "[data-x]"}]
+    pl = {"p-lib.mjs": "p.click('[data-x]')"}
+    ok = ok and not click_problems(tbl, RUNNER_FIXTURE, pl)
+    ok = ok and len(click_problems(tbl, RUNNER_FIXTURE, {"p-lib.mjs": ""})) == 1
+    ok = ok and len(click_problems([{**tbl[0], "case": "ghost"}], RUNNER_FIXTURE, pl)) == 1
+    ok = ok and len(click_problems([{"family": "f", "key": "k"}], RUNNER_FIXTURE, pl)) == 1
+    ok = ok and not click_problems([{"family": "f", "key": "k", "reason": "r"}], RUNNER_FIXTURE, pl)
+    ok = ok and len(click_problems(tbl + tbl, RUNNER_FIXTURE, pl)) == 1
     print("browser-all-check self-test", "ok" if ok else "FAILED")
     return 0 if ok else 1
 
