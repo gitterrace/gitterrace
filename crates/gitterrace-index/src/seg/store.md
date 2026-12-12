@@ -261,8 +261,15 @@ it, decrement its children. Commit ordinals are positions in that list. Topo
 rank is the position in the order file, so the canonical key is (rank, time,
 oid) and two commits of different segments compare by rank alone.
 
-Totals (aggregates plus columns plus postings): git about 12 MB, rust about 120
-MB, linux about 550 MB. The same history as JSON records: 44 MB, 496 MB, 2.5 GB.
+Totals, the whole cache directory after a cold build to ready: git 44 MiB, rust
+289 MiB, linux 1456 MiB. Of that the segment (aggregates plus columns plus
+postings plus commit records) is git 26 MiB, rust 233 MiB, linux 1081 MiB. The
+rest is the message files (`msg-*`), strings, order, tip and the line caches.
+Measured 2026-12-11 on a loaded machine (size does not depend on timing): start
+`git-terrace serve <repo>` on a bare clone from the bench corpus with
+`<repo>/gitterrace` removed, wait until `/api/progress` is ready, then sum the
+file sizes of `<repo>/gitterrace` (`bl.dir_mb` in `scripts/bench/bench-lib.py`,
+the `cache_mb` of `make bench`).
 
 Determinism: ordinals and ids follow the canonical order of section 4, sections
 are written in id order, all maps are sorted before writing, no hash iteration
