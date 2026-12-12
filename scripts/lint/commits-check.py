@@ -74,6 +74,7 @@ GATES: list[Gate] = [
     ),
     ("docs-install", [PY, "scripts/lint/docs-install-check.py"], (".md",)),
     ("workflow-actions", [PY, "scripts/lint/workflow-actions-check.py"], (".github/",)),
+    ("apt-sources", [PY, "scripts/lint/apt-sources-check.py"], (".github/", "scripts/lint/apt")),
     ("help-inert", [PY, "scripts/lint/help-inert-check.py"], ("scripts/",)),
     ("ruff-check", ["ruff", "check", "."], (".py",)),
     ("ruff-format", ["ruff", "format", "--check", "."], (".py",)),

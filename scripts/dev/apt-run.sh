@@ -7,6 +7,8 @@
 #                                       deploy/apt/<name>.txt, or for `browser` the ones
 #                                       Playwright's install-deps would install (its own
 #                                       --dry-run, so there is no copy to drift)
+#   apt-run.sh foreign <dir>            sets aside the apt sources in <dir> that name no Ubuntu
+#                                       archive (what `install` does before each index refresh)
 #   apt-run.sh install <cache> <file>   from <cache> alone when every .deb is there, else from
 #                                       the runner's mirror, then once from archive.ubuntu.com
 #
@@ -16,6 +18,11 @@
 # (exact, nearest or miss, from the cache restore) and the count of .debs fetched go to the
 # summary, so each job shows which it got.
 #
+# The lists the runner image ships for third parties (packages.microsoft.com and the like) hold
+# nothing these installs need, yet one 403 or an unsigned release there fails the whole index
+# refresh. Before it they are set aside (renamed, logged); an Ubuntu source that fails still
+# fails the attempt, and so the run.
+#
 # Each attempt's time goes to the job summary, so a slow mirror shows on the run page. One
 # network attempt gets TEST_APT_TRY_SECONDS (default 210, under half of the gate's 8 minute
 # step), so the retry fits in the caller's timeout-minutes.
@@ -24,6 +31,19 @@ set -euo pipefail
 per_try=${TEST_APT_TRY_SECONDS:-210}
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}
 log() { echo "apt: $*" | tee -a "$summary"; }
+
+# Renames each source file in $1 that names no Ubuntu archive, so apt skips it.
+set_aside_foreign() {
+  local dir=$1 f
+  for f in "$dir"/*.sources "$dir"/*.list; do
+    [ -f "$f" ] || continue
+    local ubuntu='ubuntu\.com|ubuntu-ports|mirror\+file'
+    if ! grep -Eqi "^(URIs:|deb(-src)?[[:space:]]).*($ubuntu)" "$f"; then
+      ${TEST_APT_SUDO-sudo} mv "$f" "$f.disabled"
+      log "set aside $(basename "$f"): it names no Ubuntu archive"
+    fi
+  done
+}
 
 case "${1:-}" in
 list)
@@ -55,9 +75,13 @@ list)
   echo "apt: list $name has $(wc -l <"$out" | tr -d ' ') packages"
   exit 0
   ;;
+foreign)
+  set_aside_foreign "${2:?usage: apt-run.sh foreign <dir>}"
+  exit 0
+  ;;
 install) ;;
 *)
-  echo "usage: apt-run.sh list <name> <file> | install <cache> <file>" >&2
+  echo "usage: apt-run.sh list <name> <file> | foreign <dir> | install <cache> <file>" >&2
   exit 2
   ;;
 esac
@@ -99,6 +123,7 @@ try() {
     sudo sed -i -E "s#mirror\+file:/etc/apt/apt-mirrors\.txt#$mirror#g" \
       /etc/apt/sources.list.d/*.sources /etc/apt/sources.list 2>/dev/null || true
   fi
+  set_aside_foreign /etc/apt/sources.list.d
   # One bound for the whole attempt, index refresh and downloads together.
   if timeout "$per_try" bash -c 'sudo apt-get update -q && sudo apt-get install "$@"' _ \
     "${opts[@]}" "${pkgs[@]}"; then
