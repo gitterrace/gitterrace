@@ -1,3 +1,5 @@
 [root]
 # README.md: the front door. docs, schwarzwald: content and kit.
 allow = ["README.md", "docs", "schwarzwald"]
+# The budget: tracked top-level entries, only ever lowered.
+max = 3

@@ -65,7 +65,7 @@ lands "a prefix holding a command substitution refuses an old date" no git updat
 broken=$SANDBOX/broken-git
 mkdir -p "$broken"
 real_git=$(command -v git)
-printf '#!/bin/sh\n[ "$1" = log ] && exit 128\nexec %q "$@"\n' "$real_git" >"$broken/git"
+printf '#!/bin/sh\n[ "$1" = --no-pager ] && [ "$2" = log ] && exit 128\nexec %q "$@"\n' "$real_git" >"$broken/git"
 chmod +x "$broken/git"
 printf '[commit]\nallow_prefix = "PRODUCT_"\n' >schwarzwald/config/lint.toml
 tip=$(git rev-parse HEAD)

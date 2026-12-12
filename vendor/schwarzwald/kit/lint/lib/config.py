@@ -112,9 +112,11 @@ DEFAULTS: dict[str, dict] = {
         "markdownlint": "",
     },
     "disk": {"floor_gib": 50},
-    "hooks": {"markdown_exclude": [], "pre_commit_checks": []},
+    "hooks": {"markdown_exclude": [], "pre_commit_checks": [], "commit_msg_checks": [], "dir": "scripts/hooks",
+              "kit": "vendor/schwarzwald/kit/hooks", "extra": [],
+              "shims": ["pre-commit", "commit-msg", "reference-transaction"]},
     "cross": {"targets": []},
-    "root": {"allow": [], "scratch_free": [".agents"]},
+    "root": {"allow": [], "scratch_free": [".agents"], "max": 0, "gitignore_exempt": []},
     "denylist": {"max_age_hours": 168, "mode": "warn", "history_ids": "",
                  "path": "~/.config/schwarzwald/personal-denylist"},
     "make": {"core": [], "root_max": 150, "fragment_max": 300, "recipe_max": 5, "targets_max": 40,
@@ -125,6 +127,11 @@ DEFAULTS: dict[str, dict] = {
         "types": ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert"],
         "allow_prefix": "SCHWARZWALD_",
         "main": "main",
+        # Stricter subject rules a product may add: a first letter after `type: ` that is not upper
+        # case, no trailing period, and a column limit (0 = no limit).
+        "subject_lowercase": False,
+        "subject_no_period": False,
+        "subject_max": 0,
     },
 }
 
@@ -168,7 +175,7 @@ PIN = re.compile(r"\d+\.\d+\.\d+")
 # The lists that switch a lint off for a path. A branch that adds to one judges itself by rules
 # it wrote, so the message gate compares them with the base.
 WIDENING = [("scope", "exclude"), ("lines", "exclude"), ("personal", "exempt"), ("scripts", "exempt"),
-            ("a11y", "known"), ("run", "shell_exclude"), ("frame", "script_hashes"), ("run", "shellcheck_exclude"), ("make", "known")]
+            ("a11y", "known"), ("run", "shell_exclude"), ("frame", "script_hashes"), ("run", "shellcheck_exclude"), ("make", "known"), ("root", "gitignore_exempt")]
 
 
 def merged(got: dict) -> dict[str, dict]:
@@ -387,3 +394,20 @@ def self_check(rule: str, ok: object, why: str) -> bool:
     if not ok:
         print(f"FAIL [{rule}] self-test: {why}", file=sys.stderr)
     return bool(ok)
+
+
+def run(argv: list[str], self_test, scan) -> int:
+    """The shared main: find the root, load the config, run the self-test (exit 2 when it fails),
+    then `scan(root, cfg, rest)` where rest is argv without `--repo DIR`."""
+    root, rest = take_repo(argv)
+    cfg = load(root)
+    return scan(root, cfg, rest) if self_test() else 2
+
+
+def texts(root: Path, rels: list[str], errors: str = "strict"):
+    """Yield (rel, text) for each file that reads; an unreadable or non-UTF-8 one is skipped."""
+    for rel in rels:
+        try:
+            yield rel, (root / rel).read_text(encoding="utf-8", errors=errors)
+        except (OSError, UnicodeDecodeError):
+            continue

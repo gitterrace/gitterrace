@@ -55,7 +55,7 @@ rec=$(awk -v n="${idxname}" '$1 == n { r = $2 } END { print r }' "${recfile}" 2>
 [[ ${rec} =~ ^[0-9a-f]{40,64}$ && ${rec} == "$(git rev-parse -q --verify HEAD 2>/dev/null)" ]] && exit 0
 
 # Two git reads, about 40 ms each on a loaded machine: the staged diff and one first-parent log.
-staged=$(git diff --cached --no-renames --raw --no-abbrev HEAD 2>/dev/null) || exit 0
+staged=$(git --no-pager diff --cached --no-renames --raw --no-abbrev HEAD 2>/dev/null) || exit 0
 [[ -z ${staged} ]] && exit 0
 
 # The awk prints the base, then a "<base blob> <head blob> <index blob> <path>" line for each path
@@ -68,7 +68,7 @@ staged=$(git diff --cached --no-renames --raw --no-abbrev HEAD 2>/dev/null) || e
 out=$(
   {
     printf '%s\n' "${staged}" | awk '{ split($0, t, "\t"); print "S", $4, t[2] }'
-    git log --first-parent -n "${depth}" --no-renames --format='C %H' --raw --no-abbrev HEAD |
+    git --no-pager log --first-parent -n "${depth}" --no-renames --format='C %H' --raw --no-abbrev HEAD |
       awk '/^C / { print; next } /^:/ { split($0, t, "\t"); print "R", $3, $4, t[2] }'
   } | awk '
     function ne(a, b) { return a != b ? 1 : 0 }

@@ -17,13 +17,16 @@
 # clone then gets that remote's refs too, so its origin/* sees what was pushed. A failed or
 # timed-out fetch refuses rather than starting from a stale tip.
 #
+# A tracked .clone-links lists gitignored local files to symlink from the checkout (see below).
+#
 # Refused: a label that is not lowercase kebab, a path that already exists, a repo that is
 # itself a lane clone (clone the main checkout), and a disk below the floor. The last line
 # printed is the clone's path.
 set -euo pipefail
+export GIT_PAGER=cat PAGER=cat  # a pager on a terminal blocks a tool nobody is watching
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-usage() { sed -n '2,20s/^# \{0,1\}//p' "$0" >&2; exit 1; }
+usage() { sed -n '2,22s/^# \{0,1\}//p' "$0" >&2; exit 1; }
 label="${1:-}"
 [ -n "$label" ] && [ "${label#-}" = "$label" ] || usage
 shift
@@ -103,6 +106,47 @@ fi
 # The marker a workspace checker reads: where the clone came from and which hooks it got.
 git -C "$dest" config lane.source "$repo"
 git -C "$dest" config lane.hooks "${hooks:-none}"
+# Private local files: the clone's tracked .clone-links lists gitignored files (one repo-relative path
+# per line, # comments) that are symlinked from the source checkout, never copied, so a secret exists once.
+# Only a path git check-ignore confirms ignored and that exists in the source is linked. An absolute
+# path, a .. part or a path under .git is refused; a missing source is a one-line skip. File contents
+# are never printed. A path whose parent directory resolves, through a symlink, outside the repo (or the
+# clone) is refused, whichever --rev the clone starts at.
+# The real path of the nearest existing ancestor of $1 (symlinks resolved), plus the rest.
+real_under() {
+    local d="$1" rest=""
+    while [ ! -d "$d" ]; do rest="/$(basename "$d")$rest"; d="$(dirname "$d")"; done
+    echo "$(cd -P "$d" && pwd)$rest"
+}
+inside() { case "$1/" in "$2"/*) return 0 ;; *) return 1 ;; esac; }
+if [ -f "$dest/.clone-links" ]; then
+    real_repo="$(cd -P "$repo" && pwd)"
+    real_dest="$(cd -P "$dest" && pwd)"
+    while IFS= read -r p || [ -n "$p" ]; do
+        p="${p%$'\r'}"
+        case "$p" in "" | "#"*) continue ;; esac
+        case "$p" in
+            /*) echo "clone.sh: refused link '$p': absolute path" >&2; continue ;;
+        esac
+        case "/$p/" in
+            */../* | */./* | */.git/* | *//*) echo "clone.sh: refused link '$p': .., . or .git part" >&2; continue ;;
+        esac
+        if ! inside "$(real_under "$(dirname "$repo/$p")")" "$real_repo"; then
+            echo "clone.sh: refused link '$p': a parent directory is a symlink that leaves the repo" >&2; continue
+        fi
+        if ! inside "$(real_under "$(dirname "$dest/$p")")" "$real_dest"; then
+            echo "clone.sh: refused link '$p': a parent directory in the clone leaves the clone" >&2; continue
+        fi
+        [ -e "$repo/$p" ] || [ -L "$repo/$p" ] || { echo "clone.sh: note: link '$p' is missing in the source, skipped" >&2; continue; }
+        if ! git -C "$repo" check-ignore -q -- "$p"; then
+            echo "clone.sh: refused link '$p': not ignored by git (tracked or unignored)" >&2; continue
+        fi
+        [ ! -e "$dest/$p" ] && [ ! -L "$dest/$p" ] || { echo "clone.sh: refused link '$p': exists in the clone" >&2; continue; }
+        mkdir -p "$dest/$(dirname "$p")"
+        ln -s "$repo/$p" "$dest/$p"
+        echo "clone.sh: linked $p -> $repo/$p" >&2
+    done <"$dest/.clone-links"
+fi
 # A repo that pins its tools with mise: trust the clone's mise.toml, or mise refuses to run there.
 if [ -f "$dest/mise.toml" ] && command -v mise >/dev/null 2>&1; then
     mise trust -q "$dest/mise.toml" >/dev/null

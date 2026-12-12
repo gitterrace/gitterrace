@@ -32,7 +32,7 @@ t BLOCK containment "$REPO" bash '{"command":"dd if=/dev/zero of=/etc/hosts bs=1
 t ALLOW containment "$REPO" bash '{"command":"rm -rf ../sibling/zz"}' "sibling repo in the org"
 t ALLOW containment "$REPO" bash '{"command":"rm -rf /tmp/zz"}' "/tmp scratch"
 t ALLOW containment "$REPO" bash '{"command":"rm -f target/debug/zz"}' "relative path in the repo"
-t ALLOW containment "$REPO" bash '{"command":"cp '"$HOME"'/.zshrc /tmp/backup"}' "backup OUT to tmp: source is read"
+t ALLOW containment "$REPO" bash '{"command":"cp '"$HOME"'/.zshrc '"$HOME"'/.jcode/scratch/backup"}' "backup OUT to scratch: source is read"
 t ALLOW containment "$REPO" bash '{"command":"cat '"$HOME"'/.zshrc"}' "a READ outside the org"
 # if= is a READ, so an out-of-org source with an in-scratch destination is fine.
 t ALLOW containment "$REPO" bash '{"command":"dd if=/etc/hosts of=/tmp/x"}' "dd if= out, of= to scratch"
@@ -572,7 +572,7 @@ t ALLOW workspace_test "$REPO" bash '{"command":"cargo test -p core"}' "scoped t
 # already above; this is the third construct that had to be taught, after shell
 # quotes and `guard_cmd_head`'s own truncation: `guard_cmd_unquoted` must be
 # composed with `guard_cmd_head` to strip it.
-t ALLOW workspace_test "$REPO" bash '{"command": "cat > /tmp/n.txt <<EOF\nnotes quoting cargo nextest run --workspace as prose\nEOF"}' "the flag named as prose in a heredoc"
+t ALLOW workspace_test "$REPO" bash '{"command": "cat > '"$HOME"'/.jcode/scratch/n.txt <<EOF\nnotes quoting cargo nextest run --workspace as prose\nEOF"}' "the flag named as prose in a heredoc"
 # The SAME class in a QUOTED ARGUMENT, e.g. a `git commit -m "..."` whose
 # value names the flag. The heredoc case above cannot stand in for it, because the
 # two are stripped by different halves (`guard_cmd_head` truncates at `<<`,
@@ -638,7 +638,7 @@ t ALLOW bare_cargo_bypasses_make "$REPO" bash '{"command":"cargo fmt"}' "non-com
 t ADVISE long_run_detached "$REPO" bash '{"command":"make check"}' "a long gate in the foreground" GUARD_LONG_TARGETS_RE='check|test|lint' GUARD_DETACHED_RE='bg-run\.sh'
 t ADVISE long_run_detached "$REPO" bash '{"command":"make lint"}' "the other long target" GUARD_LONG_TARGETS_RE='check|test|lint' GUARD_DETACHED_RE='bg-run\.sh'
 t ALLOW long_run_detached "$REPO" bash '{"command":"make check","run_in_background":true}' "already detached by the harness" GUARD_LONG_TARGETS_RE='check|test|lint' GUARD_DETACHED_RE='bg-run\.sh'
-t ALLOW long_run_detached "$REPO" bash '{"command":"nohup make check > /tmp/x.log 2>&1 &"}' "hand-detached is the same intent" GUARD_LONG_TARGETS_RE='check|test|lint' GUARD_DETACHED_RE='bg-run\.sh'
+t ALLOW long_run_detached "$REPO" bash '{"command":"nohup make check > '"$HOME"'/.jcode/scratch/x.log 2>&1 &"}' "hand-detached is the same intent" GUARD_LONG_TARGETS_RE='check|test|lint' GUARD_DETACHED_RE='bg-run\.sh'
 t ALLOW long_run_detached "$REPO" bash '{"command":"make fmt"}' "a SHORT target must not be nagged" GUARD_LONG_TARGETS_RE='check|test|lint' GUARD_DETACHED_RE='bg-run\.sh'
 t ALLOW long_run_detached "$REPO" bash '{"command":"make docs-check"}' "a similarly-named short target" GUARD_LONG_TARGETS_RE='check|test|lint' GUARD_DETACHED_RE='bg-run\.sh'
 t ALLOW long_run_detached "$REPO" bash '{"command":"scripts/dev/bg-run.sh gate -- make check"}' "already detached through the runner" GUARD_LONG_TARGETS_RE='check|test|lint' GUARD_DETACHED_RE='bg-run\.sh'
@@ -646,7 +646,7 @@ t ADVISE long_run_detached "$REPO" bash '{"command":"make gate-merged"}' "an ins
 t ALLOW long_run_detached "$REPO" bash '{"command":"make check"}' "under the build lock" GUARD_LONG_TARGETS_RE='check|test|lint' GUARD_DETACHED_RE='bg-run\.sh' GUARD_BUILD_LOCK_ENV=EXAMPLE_BUILD_LOCK EXAMPLE_BUILD_LOCK=4242
 
 t BLOCK pipe_masks_exit_code "$REPO" bash '{"command":"make check | tail -5 && echo ok"}' "make | tail && ..."
-t ALLOW pipe_masks_exit_code "$REPO" bash '{"command":"make fmt > /tmp/g.log 2>&1; echo $?"}' "redirect and read the code"
+t ALLOW pipe_masks_exit_code "$REPO" bash '{"command":"make fmt > '"$HOME"'/.jcode/scratch/g.log 2>&1; echo $?"}' "redirect and read the code"
 t ALLOW pipe_masks_exit_code "$REPO" bash '{"command":"make fmt | tail -5"}' "pipe with no && gate"
 # A real pipeline is ONE line. This multi-line case is PROSE: the word cargo
 # in one line, a quoted "| head" in the next, a trailing && in the third.
@@ -664,7 +664,7 @@ t ALLOW no_silent_failure "$REPO" bash '{"command":"git show HEAD --stat | tail 
 t ALLOW no_silent_failure "$REPO" bash '{"command":"git log --oneline | head -3"}' "READ piped to head is normal"
 t ALLOW no_silent_failure "$REPO" bash '{"command":"grep -rn foo src | head -5"}' "grep piped to head is normal"
 t ALLOW no_silent_failure "$REPO" bash '{"command":"set -o pipefail; git commit -F msg | tail -1"}' "pipefail preserves the status"
-t ALLOW no_silent_failure "$REPO" bash '{"command":"git commit -F msg | tee /tmp/o"}' "tee keeps the whole message"
+t ALLOW no_silent_failure "$REPO" bash '{"command":"git commit -F msg | tee '"$HOME"'/.jcode/scratch/o"}' "tee keeps the whole message"
 t ADVISE no_silent_failure "$REPO" bash '{"command":"example add x | tail -1"}' "the product CLI write | tail (GUARD_WRITE_CMDS_RE)" GUARD_WRITE_CMDS_RE='example[[:space:]]+(add|edit|delete)'
 t ALLOW no_silent_failure "$REPO" bash '{"command":"example list | tail -5"}' "a product CLI read piped to tail is normal" GUARD_WRITE_CMDS_RE='example[[:space:]]+(add|edit|delete)'
 t ALLOW no_silent_failure "$REPO" bash '{"command":"example add x | tail -1"}' "an install whose CLI is another" GUARD_WRITE_CMDS_RE='other[[:space:]]+add'
@@ -760,7 +760,7 @@ t ALLOW read_size "$REPO" bash '{"command":"cat small.log"}' "read-size: cat of 
 t ALLOW read_size "$REPO" bash '{"command":"cat big.log | grep 7"}' "read-size: a piped cat"
 t ALLOW read_size "$REPO" bash '{"command":"head -n 20 big.log"}' "read-size: head with a count"
 t ALLOW read_size "$REPO" bash '{"command":"tail -50 big.log"}' "read-size: tail with a count"
-t ALLOW read_size "$REPO" bash '{"command":"cat big.log > /tmp/zz-copy"}' "read-size: cat redirected away from the session"
+t ALLOW read_size "$REPO" bash '{"command":"cat big.log > '"$HOME"'/.jcode/scratch/zz-copy"}' "read-size: cat redirected away from the session"
 t ALLOW read_size "$REPO" bash '{"command":"cat big.log lane-accept-out.txt"}' "read-size: a command naming lane-accept output"
 t ALLOW read_size "$REPO" bash '{"command":"cat lane-accept-diff.txt"}' "read-size: a lane-accept diff file by cat"
 t ALLOW read_size "$REPO" bash '{"command":"echo cat big.log"}' "read-size: the verb as data"
@@ -923,3 +923,49 @@ else
     FAILED=1
 fi
 CASES=$((CASES + 2))
+
+echo "scratch_names -- a checkout holds no .scratch-* litter: scratch goes to the scratch dir"
+t BLOCK scratch_names "$REPO" write '{"file_path":"'"$REPO"'/.scratch-notes/plan.md"}' "a write under .scratch-notes"
+t BLOCK scratch_names "$REPO" edit '{"file_path":"'"$REPO"'/.scratch-plan.md"}' "an edit of a root .scratch- file"
+t BLOCK scratch_names "$REPO" write '{"file_path":"'"$REPO"'/.wt-scratch/x.txt"}' "a write under .wt-scratch"
+t ALLOW scratch_names "$REPO" write '{"file_path":"'"$REPO"'/.runs/out.log"}' "a write under .runs, the run folder"
+t BLOCK scratch_names "$REPO" bash '{"command":"echo hi > .scratch-note.md"}' "a redirect into .scratch-note.md"
+t BLOCK scratch_names "$REPO" bash '{"command":"mkdir -p .scratch-run && touch .scratch-run/a"}' "mkdir of .scratch-run"
+t ALLOW scratch_names "$REPO" write '{"file_path":"'"$REPO"'/docs/scratch-notes.md"}' "an ordinary doc named scratch"
+t ALLOW scratch_names "$REPO" bash '{"command":"rg scratch- docs"}' "a read that names scratch"
+t BLOCK scratch_names "$REPO" write '{"file_path":"/tmp/x/notes.md"}' "a write under /tmp"
+t BLOCK scratch_names "$REPO" write '{"file_path":"/private/tmp/x.md"}' "a write under /private/tmp"
+t BLOCK scratch_names "$REPO" bash '{"command":"echo hi > /tmp/out.txt"}' "a redirect into /tmp"
+t BLOCK scratch_names "$REPO" write '{"file_path":"'"$REPO"'/scratch-plan.md"}' "a scratch-named file in the repo root"
+t BLOCK scratch_names "$REPO" bash '{"command":"echo hi > tmp-out.txt"}' "a redirect into a tmp-named root file"
+t ALLOW scratch_names "$REPO" write '{"file_path":"/Volumes/zz/scratch/a.md"}' "the session scratch dir" GUARD_SCRATCH_DIR=/Volumes/zz/scratch
+t ALLOW scratch_names "$REPO" write '{"file_path":"/tmp/zz-scratch/a.md"}' "a scratch dir that sits under /tmp" GUARD_SCRATCH_DIR=/tmp/zz-scratch
+t ALLOW scratch_names "$REPO" write '{"file_path":"/tmp/zz-roots/a.md"}' "a scratch root under /tmp" GUARD_SCRATCH_ROOTS=/tmp/zz-roots
+t BLOCK scratch_names "$REPO" write '{"file_path":"/tmp/zz-j/a.md"}' "a harness variable alone opens nothing" JCODE_SCRATCH_DIR=/tmp/zz-j
+t ALLOW scratch_names "$REPO" write '{"file_path":"/Volumes/zz/roots/a.md"}' "a scratch root from GUARD_SCRATCH_ROOTS" GUARD_SCRATCH_ROOTS=/Volumes/zz/roots
+t ALLOW scratch_names "$REPO" write '{"file_path":"'"$HOME"'/.jcode/scratch/lane/a.md"}' "the default ~/.jcode/scratch"
+t ALLOW scratch_names "$REPO" bash '{"command":"echo hi > '"$HOME"'/.jcode/scratch/a.txt"}' "a redirect into ~/.jcode/scratch"
+t ALLOW scratch_names "$REPO" write '{"file_path":"'"$REPO"'/docs/tmp/a.md"}' "a tmp dir below the root is an ordinary path"
+t BLOCK scratch_names "$REPO" bash '{"command":"cp a.txt /tmp/x"}' "cp a source into /tmp"
+t BLOCK scratch_names "$REPO" bash '{"command":"cp -r src dst /private/tmp/x"}' "cp with flags and two sources into /private/tmp"
+t BLOCK scratch_names "$REPO" bash '{"command":"mv a.txt /tmp/x"}' "mv a source into /tmp"
+t BLOCK scratch_names "$REPO" bash '{"command":"mv -f a.txt /tmp/x"}' "mv with a flag into /tmp"
+t BLOCK scratch_names "$REPO" bash '{"command":"cp -t /tmp/d a.txt"}' "cp -t names the target first"
+t BLOCK scratch_names "$REPO" bash '{"command":"install -m 644 a.txt /tmp/x"}' "install a source into /tmp"
+t BLOCK scratch_names "$REPO" bash '{"command":"touch a.txt /tmp/x"}' "touch a later operand in /tmp"
+t BLOCK scratch_names "$REPO" bash '{"command":"echo hi | tee a.log /tmp/x"}' "tee a later file in /tmp"
+t BLOCK scratch_names "$REPO" bash '{"command":"echo hi 2>/tmp/err"}' "a stderr redirect into /tmp"
+t BLOCK scratch_names "$REPO" bash '{"command":"make > /tmp/out && cp a .scratch-x"}' "a chained cp into .scratch-x"
+t BLOCK scratch_names "$REPO" bash '{"command":"cp a.txt scratch-copy.txt"}' "cp into a root scratch- file"
+t ALLOW scratch_names "$REPO" bash '{"command":"cp /tmp/in.txt out.txt"}' "cp reads /tmp, writes a file"
+t ALLOW scratch_names "$REPO" bash '{"command":"mv a.txt docs/b.txt"}' "mv inside the repo"
+t ALLOW scratch_names "$REPO" bash '{"command":"cp a.txt '"$HOME"'/.jcode/scratch/a.txt"}' "cp into the default scratch dir"
+t ALLOW scratch_names "$REPO" bash '{"command":"cp a.txt /tmp/zz-scratch/a"}' "cp into a scratch dir under /tmp" GUARD_SCRATCH_DIR=/tmp/zz-scratch
+t BLOCK scratch_names "$REPO" bash '{"command":"echo hi > \"/tmp/my notes/a.txt\""}' "a quoted /tmp path with a space"
+t BLOCK scratch_names "$REPO" bash '{"command":"echo hi > $TMPDIR/out.txt"}' 'a redirect into $TMPDIR' GUARD_TMPDIR=/var/folders/zz/T
+t BLOCK scratch_names "$REPO" bash '{"command":"echo hi > \"${TMPDIR}/my out.txt\""}' 'a redirect into a quoted ${TMPDIR} path with a space' GUARD_TMPDIR=/var/folders/zz/T
+t BLOCK scratch_names "$REPO" bash '{"command":"cp a.txt \"$TMPDIR/x\""}' 'cp into $TMPDIR' GUARD_TMPDIR=/var/folders/zz/T
+t BLOCK scratch_names "$REPO" write '{"file_path":"/var/folders/zz/T/x.md"}' "a write under the TMPDIR path" GUARD_TMPDIR=/var/folders/zz/T
+t ALLOW scratch_names "$REPO" bash '{"command":"echo hi > $TMPDIR/zz-scratch/a"}' 'a scratch dir under $TMPDIR' GUARD_TMPDIR=/var/folders/zz/T GUARD_SCRATCH_DIR=/var/folders/zz/T/zz-scratch
+t ALLOW scratch_names "$REPO" bash '{"command":"touch tmpl/a.txt"}' "tmpl/ is not a tmp name"
+t ALLOW scratch_names "$REPO" write '{"file_path":"'"$REPO"'/tmpl/a.txt"}' "a write under tmpl/"

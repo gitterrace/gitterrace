@@ -27,6 +27,7 @@
 # (/Users/, /home/ but not the /home/user remap target, and the copy's own path).
 # Exit: 0 identical, 1 differing, 2 a setup error with a remedy line.
 set -uo pipefail
+export GIT_PAGER=cat PAGER=cat  # a pager on a terminal blocks a tool nobody is watching
 
 die() { # die <what failed> <remedy>
   echo "repro-check: $1" >&2
@@ -103,7 +104,7 @@ if [ -n "${version}" ]; then
   epoch=$(bash "${here}/release-date.sh" --repo "${root}" --epoch "${version}") ||
     die "no release date for ${version}" "fetch the tags, or leave --version out"
 else
-  epoch=$(git -C "${root}" log -1 --format=%ct HEAD 2>/dev/null) ||
+  epoch=$(git --no-pager -C "${root}" log -1 --format=%ct HEAD 2>/dev/null) ||
     die "no commit at HEAD in ${root}" "commit the tree first"
 fi
 

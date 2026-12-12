@@ -121,6 +121,13 @@ targets = []
 # untracked and unignored may sit at the root or anywhere inside a scratch_free folder.
 allow = []
 scratch_free = [".agents"]
+# The root budget: at most this many tracked top-level entries (0 = no count). Set it to the
+# current count and only ever lower it, so the root cannot regrow while `allow` still fits.
+max = 0
+# gitignore-base: every line of lint/gitignore-base.txt must stand in the product's .gitignore.
+# A base line the product must not carry, or must keep tracked, goes here as "LINE -- reason"
+# (the reason is required). Widening.
+gitignore_exempt = []
 
 [commit]
 types = ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert"]
@@ -128,6 +135,11 @@ types = ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "c
 allow_prefix = "SCHWARZWALD_"
 # The branch hooks/commit-dates.sh (a reference-transaction hook) keeps in landing order.
 main = "main"
+# Stricter subject rules (all off by default): the text after `type: ` may not start with a capital
+# letter, the subject may not end with a period, and it may not pass subject_max columns (0 = no limit).
+subject_lowercase = false
+subject_no_period = false
+subject_max = 0
 
 [denylist]
 # The private denylist is seeded once and the tracker grows: past max_age_hours (0 = never)
@@ -210,6 +222,17 @@ markdownlint = ""
 # first failure fails the hook. Trusted product code, reviewed as [run] steps are.
 markdown_exclude = []
 pre_commit_checks = []
+# commit_msg_checks: commands run through bash from the repo root by the commit-msg hook after the kit's
+# own rules, with the message file as $1. A failure refuses the commit. Trusted product code.
+commit_msg_checks = []
+# hooks-wiring: dir is the tracked hooks folder core.hooksPath names (make setup sets it). It holds
+# the four kit shims (hooks-wiring.py --write makes them) and nothing else unless a pre_commit_checks
+# command calls it or it is listed in extra (a pre-push, say). kit is where the copy's hooks live.
+dir = "scripts/hooks"
+kit = "vendor/schwarzwald/kit/hooks"
+extra = []
+# shims: the kit shims the folder holds. Others are a typo, never a pass.
+shims = ["pre-commit", "commit-msg", "reference-transaction"]
 
 [kit]
 # kit-stale: the kit checkout whose dist/ the copy is compared against. Empty: $SCHWARZWALD_KIT,

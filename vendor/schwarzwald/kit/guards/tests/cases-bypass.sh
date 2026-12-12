@@ -101,7 +101,7 @@ ALLOW@ALLOW@REPO@git status
 ALLOW@ALLOW@REPO@git diff
 ALLOW@ALLOW@REPO@ls
 ALLOW@ALLOW@REPO@grep 'git stash' docs
-ALLOW@ALLOW@REPO@cat > $TMPDIR/x.txt <<'EOF'\ngit stash\nEOF
+ALLOW@ALLOW@REPO@cat > $HOME/.jcode/scratch/x.txt <<'EOF'\ngit stash\nEOF
 ALLOW@ALLOW@REPO@git commit -F - <<'MSG' -- a.txt\nnever git stash\nMSG
 ALLOW@ALLOW@REPO@python3 - <<'PY'\nprint("git stash")\nPY
 ALLOW@ALLOW@REPO@python3 -c 'print(1)'

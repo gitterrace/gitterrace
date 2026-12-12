@@ -1,0 +1,2 @@
+[hooks]
+shims = ["pre-commit", "commit-msg", "reference-transaction"]

@@ -14,6 +14,7 @@
 # then run this: with no such commit yet the date is HEAD's committer date and the lint fails
 # after the bump if that day differs.
 set -euo pipefail
+export GIT_PAGER=cat PAGER=cat  # a pager on a terminal blocks a tool nobody is watching
 
 repo=""
 args=()

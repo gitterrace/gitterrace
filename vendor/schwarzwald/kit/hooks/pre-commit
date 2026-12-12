@@ -39,9 +39,9 @@ warn_partial_stage() {
   local dirty='' p
   while IFS= read -r p; do
     [[ -n ${p} ]] || continue
-    git diff --quiet -- "${p}" 2>/dev/null || dirty="${dirty}  ${p}
+    git --no-pager diff --quiet -- "${p}" 2>/dev/null || dirty="${dirty}  ${p}
 "
-  done < <(git diff --cached --name-only --diff-filter=ACMR)
+  done < <(git --no-pager diff --cached --name-only --diff-filter=ACMR)
   [[ -n ${dirty} ]] || return 0
   printf 'pre-commit: warning: staged paths also have unstaged edits, only the staged part is committed:\n%s' "${dirty}" >&2
 }
@@ -77,10 +77,13 @@ markdown_staged() {
       [[ -n ${g} ]] && case ${f} in ${g}) skip=1 ;; esac
     done <<<"${ex}"
     [[ ${skip} == 1 ]] || md+=("${f}")
-  done < <(git diff --cached --name-only --diff-filter=ACMR -- '*.md')
+  done < <(git --no-pager diff --cached --name-only --diff-filter=ACMR -- '*.md')
   [[ ${#md[@]} -gt 0 ]] || return 0
   if [[ -z ${pin} ]]; then echo "pre-commit: markdown lint skipped, [run] markdownlint pins no version" >&2; return 0; fi
-  if ! command -v npx >/dev/null 2>&1; then echo "pre-commit: markdown lint skipped, npx (markdownlint-cli2) is not installed" >&2; return 0; fi
+  if ! command -v npx >/dev/null 2>&1; then
+    echo "pre-commit: refused. npx (for markdownlint-cli2) is not installed, so staged markdown cannot be checked. Install it: mise install node (pinned in mise.toml), then commit through mise exec --." >&2
+    return 1
+  fi
   local out
   out=$(npx --yes "markdownlint-cli2@${pin}" "${md[@]}" 2>&1) && return 0
   printf '%s\n' "${out}" | grep -E '^[^ ]+\.md:[0-9]+' | head -20 >&2
@@ -89,12 +92,13 @@ markdown_staged() {
 }
 
 # shell_staged <excludes>: the staged *.sh as the index holds them (not the working copy) through
-# shfmt. A missing shfmt skips with a note, like npx above, never a silent pass.
+# shfmt. A missing shfmt refuses the commit, like npx above, never a silent pass.
 shell_staged() {
   local ex=$1 f g skip out bad=0
   if ! command -v shfmt >/dev/null 2>&1; then
-    if [[ -n $(git diff --cached --name-only --diff-filter=ACMR -- '*.sh') ]]; then
-      echo "pre-commit: shell format check skipped, shfmt is not installed" >&2
+    if [[ -n $(git --no-pager diff --cached --name-only --diff-filter=ACMR -- '*.sh') ]]; then
+      echo "pre-commit: refused. shfmt is not installed, so staged shell cannot be checked. Install it: mise install shfmt (pinned in mise.toml), then commit through mise exec --." >&2
+      return 1
     fi
     return 0
   fi
@@ -105,16 +109,18 @@ shell_staged() {
       [[ -n ${g} ]] && case ${f} in ${g}) skip=1 ;; esac
     done <<<"${ex}"
     [[ ${skip} == 1 ]] && continue
-    out=$(git show ":${f}" | shfmt -d -i 2 --filename "${f}" 2>&1) && continue
+    out=$(git --no-pager show ":${f}" | shfmt -d -i 2 --filename "${f}" 2>&1) && continue
     printf '%s\n' "${out}" | head -20 >&2
     bad=1
-  done < <(git diff --cached --name-only --diff-filter=ACMR -- '*.sh')
+  done < <(git --no-pager diff --cached --name-only --diff-filter=ACMR -- '*.sh')
   [[ ${bad} == 0 ]] && return 0
   echo "pre-commit: refused. Staged shell is not shfmt -i 2 clean. Run shfmt -w -i 2 on it and stage again." >&2
   return 1
 }
 
 landing_check || exit 1
+# A forged author is refused here, for every product: the guard reads its prefix from lint.toml.
+(cd "${top}" && bash "$(dirname "${BASH_SOURCE[0]}")/author-guard.sh") || exit 1
 warn_partial_stage
 cfg=$(hook_config) || exit 1
 markdown_staged "$(sed -n 's/^pin=//p' <<<"${cfg}")" "$(sed -n 's/^exclude=//p' <<<"${cfg}")" || exit 1

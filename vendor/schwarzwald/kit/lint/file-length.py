@@ -61,11 +61,7 @@ def self_test() -> bool:
     return config.self_check(RULE, ok, "an over-cap file must fail and an in-cap one pass")
 
 
-def main(argv: list[str]) -> int:
-    root, _ = config.take_repo(argv)
-    cfg = config.load(root)
-    if not self_test():
-        return 2
+def scan(root: Path, cfg: dict, _rest: list[str]) -> int:
     s = cfg["lines"]
     bad, seen = [], 0
     width = s["max_code_width"]
@@ -73,13 +69,8 @@ def main(argv: list[str]) -> int:
     if width and (root / ALLOWED).exists():
         allowed = json.loads((root / ALLOWED).read_text(encoding="utf-8")).get("wide_allowed", {})
     # Only what git tracks: a lane's scratch or a half-written file is not the repo's yet.
-    for rel in config.tracked(root, cfg["scope"]["exclude"] + s["exclude"], untracked=False):
-        if not config.matches(rel, s["globs"]):
-            continue
-        try:
-            text = (root / rel).read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            continue
+    rels = config.tracked(root, cfg["scope"]["exclude"] + s["exclude"], untracked=False)
+    for rel, text in config.texts(root, [r for r in rels if config.matches(r, s["globs"])]):
         seen += 1
         bad += problems(rel, text, s["max_lines"], s["max_width"])
         if width:
@@ -88,4 +79,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(config.run(sys.argv[1:], self_test, scan))

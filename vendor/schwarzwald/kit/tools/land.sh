@@ -54,11 +54,19 @@
 # landing's session (LAND_SESSION, else the pid) while it runs, and a second land.sh on the same
 # repository is refused unless the holder's pid is gone.
 #
+# The hooks/main-guard.sh arm (opt-in) refuses any update of main without a one-time token. Just
+# before the ff merge, bless_main writes <git-common-dir>/main-guard-token: the exact new sha, the
+# ref and an expiry 60 s ahead. The hook empties it as it accepts that one update. An environment
+# variable would be forgeable, a token bound to a sha is not reusable. It guards against mistakes,
+# not against a determined writer of .git, and it fails open when the hook is not installed or
+# hooks are bypassed.
+#
 # After a sanctioned history rewrite of main that keeps the content (a reword):
 #   land.sh --rewritten <repo> <old-tip> <new-tip>
 # moves land-tip to the new tip and lists the rewritten commits in the landed ledger. It refuses
 # unequal trees, a new tip that is not main, and an old tip that is not land-tip.
 set -euo pipefail
+export GIT_PAGER=cat PAGER=cat  # a pager on a terminal blocks a tool nobody is watching
 # --sent-back <repo> <sha> <reason>: record a refused tip, then exit. Keyed by the tree, so the
 # same content re-offered under another commit is refused too.
 if [[ ${1:-} == --sent-back ]]; then
@@ -159,7 +167,7 @@ fetch_remote_main() {
   git rev-parse --verify -q 'FETCH_HEAD^{commit}' || { echo "no commit fetched"; return 1; }
 }
 # landed_log <git log args...>: sha, author|committer identity, the dates, the subject
-landed_log() { git log --format='%h %an <%ae>|%cn <%ce> %ad|%cd %s' --date=iso "$@"; }
+landed_log() { git --no-pager log --format='%h %an <%ae>|%cn <%ce> %ad|%cd %s' --date=iso "$@"; }
 # landing_cfg <land.toml>: print the [landing] gate commands, a "--" marker, the messages command
 # (with {base} left in), a "--" marker, then the time-dependent `fresh` commands, NUL separated. Nothing for an empty or missing file.
 landing_cfg() {
@@ -233,7 +241,7 @@ cache_key() { # cache_key <base> <gate-changed>: a hash of everything but the co
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
   {
     git rev-parse 'HEAD^{tree}'
-    git log --format=%B "$1..HEAD" | git hash-object --stdin
+    git --no-pager log --format=%B "$1..HEAD" | git hash-object --stdin
     printf 'full=%s change=%s\n' "$full_gate" "$2"
     if [ -s scripts/land-check.sh ]; then git hash-object scripts/land-check.sh; fi
     git hash-object "$here/land.sh"
@@ -276,6 +284,15 @@ gate_step() {
   [ -z "$k" ] || cache_store "$cdir" "$k" "== $cmd"$'\n'"$out"$'\n'
 }
 
+# bless_main <sha>: the one-time token hooks/main-guard.sh reads, for the ff merge of <sha> into the
+# current branch of the current directory (the main checkout). Written just before the merge.
+bless_main() {
+  local ref gc
+  ref=$(git symbolic-ref -q HEAD) || return 0
+  gc=$(git rev-parse --git-common-dir) && gc=$(cd "$gc" && pwd -P) || return 0
+  blessed="$gc/main-guard-token"
+  printf '%s %s %s\n' "$1" "$ref" "$(($(date +%s) + 60))" >"$blessed"
+}
 # run_gate <base>: the product's gate, in the current directory (a temporary clone holding the
 # result exactly as main would get it). Exits refusing on a red gate, or on no gate without
 # --no-gate.
@@ -291,7 +308,7 @@ run_gate() {
   fi
   # The gate is main's, read from the base commit in the target repository, never from the
   # result tree: a candidate that edits land.toml or land-check.sh would otherwise pick its gate.
-  changed=$(git diff --name-only "$base" HEAD -- "${GATE_FILES[@]}")
+  changed=$(git --no-pager diff --name-only "$base" HEAD -- "${GATE_FILES[@]}")
   if [ -n "$changed" ] && [ "$gate_change" = 0 ]; then
     echo "refused: the landing changes the landing gate ($(echo "$changed" | tr '\n' ' ')). Pass --gate-change to land it, and the candidate's gate judges it." >&2; exit 1
   fi
@@ -304,7 +321,7 @@ run_gate() {
     # The candidate's own gate judges a gate change, shown in full first: a reviewer reads exactly
     # what judged the landing. Main's commands still run where their first file still exists.
     echo "gate change: the candidate's gate judges this landing. The gate files differ from main:" >&2
-    git diff "$base" HEAD -- "${GATE_FILES[@]}" >&2
+    git --no-pager diff "$base" HEAD -- "${GATE_FILES[@]}" >&2
     cfg=schwarzwald/config/land.toml
   fi
   # A fresh clone has no core.hooksPath. A gate that checks the hooks are wired would refuse every
@@ -386,7 +403,9 @@ tipfile="$common/land-tip" ledger="$common/landed"
 # The lock is taken with noclobber (O_EXCL) and released on exit. A holder whose pid is gone left
 # it by a crash, so its lock is taken over.
 owner="$common/GATE-OWNER" locked=0 tmp=""
-cleanup() { [ -z "$tmp" ] || rm -rf "$tmp"; [ "$locked" = 0 ] || rm -f "$owner"; }
+# A token the hook did not spend (the merge failed, a signal) is emptied on every exit path.
+blessed=""
+cleanup() { [ -z "$blessed" ] || : >"$blessed"; [ -z "$tmp" ] || rm -rf "$tmp"; [ "$locked" = 0 ] || rm -f "$owner"; }
 trap cleanup EXIT
 take_lock() { ( set -C; printf '%s %s\n' "$$" "${LAND_SESSION:-pid}" >"$owner" ) 2>/dev/null; }
 if ! take_lock; then
@@ -430,7 +449,7 @@ if [ "$plan_mode" = 1 ]; then
   [ -n "$lastsha" ] && [ "$(git -C "$clone" rev-parse --verify --end-of-options "$lastsha^{commit}")" = "$old" ] || { echo "refused: stale plan, it ends at ${lastsha:-nothing}, the clone HEAD is $(git rev-parse --short "$old")" >&2; exit 1; }
   while read -r s _; do
     [ -z "$s" ] && continue
-    subj=$(git -C "$clone" log -1 --format=%s --end-of-options "$s")
+    subj=$(git --no-pager -C "$clone" log -1 --format=%s --end-of-options "$s")
     if partial "$subj"; then echo "refused: $s '$subj' is a partial step. Squash it into its change." >&2; exit 3; fi
   done <"$plan"
   tmp=$(mktemp -d)
@@ -440,7 +459,7 @@ if [ "$plan_mode" = 1 ]; then
   export GIT_AUTHOR_NAME=$name GIT_AUTHOR_EMAIL=$email GIT_COMMITTER_NAME=$name GIT_COMMITTER_EMAIL=$email LAND_TOOL=1
   cd "$tmp/w"
   git checkout -q --detach "$base"
-  t=$(date +%s); b=$(git log -1 --format=%ct "$base"); zone=$(date +%z)
+  t=$(date +%s); b=$(git --no-pager log -1 --format=%ct "$base"); zone=$(date +%z)
   [ "$t" -gt "$b" ] || t=$((b + 1))
   stamp=""
   while read -r s mode _; do
@@ -459,7 +478,7 @@ if [ "$plan_mode" = 1 ]; then
   cd "$repo"
   [ -z "$(git status --porcelain)" ] || { echo "main tree is dirty" >&2; exit 1; }
   git fetch -q "$tmp/w" "$new"
-  git merge -q --ff-only "$new" >/dev/null 2>&1 || { echo "refused: not a fast-forward" >&2; exit 1; }
+  bless_main "$new"; git merge -q --ff-only "$new" >/dev/null 2>&1 || { echo "refused: not a fast-forward" >&2; exit 1; }
   [ "$(git -C "$repo" rev-parse main)" = "$new" ] || { echo "refused: main did not move to $(git rev-parse --short "$new"), nothing recorded" >&2; exit 1; }
   git rev-list "$base..$new" >>"$ledger"
   if [ "$lands_only" = 1 ]; then git rev-parse HEAD >"$tipfile"; fi
@@ -472,13 +491,13 @@ git fetch -q -- "$clone" "$(git -C "$clone" rev-parse --verify --end-of-options 
 full=$(git rev-parse --verify --end-of-options "$sha^{commit}")
 [ "$(git rev-list --count "$full^!")" = 1 ] || { echo "not a single commit" >&2; exit 1; }
 # One change, one commit: a fixup, a re-bless or a style pass belongs inside its change.
-subj=$(git log -1 --format=%s "$full")
+subj=$(git --no-pager log -1 --format=%s "$full")
 if partial "$subj"; then
   echo "refused: '$subj' is a partial step. Squash it into its change and send that." >&2; exit 3
 fi
 # Skip if the same change is already on main.
-pid=$(git show "$full" | git patch-id --stable | cut -d' ' -f1)
-if grep -qx "$pid" < <(git log --format=%H -200 main | xargs -I{} sh -c 'git show {} | git patch-id --stable' | cut -d' ' -f1); then
+pid=$(git --no-pager show "$full" | git patch-id --stable | cut -d' ' -f1)
+if grep -qx "$pid" < <(git --no-pager log --format=%H -200 main | xargs -I{} sh -c 'git --no-pager show {} | git patch-id --stable' | cut -d' ' -f1); then
   echo "already on main: $sha"; exit 0
 fi
 before=$(git rev-parse HEAD)
@@ -487,10 +506,10 @@ git merge-base --is-ancestor "$before" "$full" || { echo "refused: $sha is not b
 parent=$(git rev-parse "$full^")
 [ "$parent" = "$before" ] || { echo "refused: $sha has an ancestor not on main: $(git rev-parse --short "$parent") sits between main's tip $(git rev-parse --short "$before") and it. Land that first, or send a rebased single commit." >&2; exit 1; }
 now=$(date +%s)
-last=$(git log -1 --format=%ct)
+last=$(git --no-pager log -1 --format=%ct)
 [ "$now" -gt "$last" ] || now=$((last + 1))
 zone=$(date +%z)
-name=$(git log -1 --format=%an "$full") email=$(git log -1 --format=%ae "$full")
+name=$(git --no-pager log -1 --format=%an "$full") email=$(git --no-pager log -1 --format=%ae "$full")
 # The landing is built and gated in a temporary clone of main; main moves only by a fast-forward
 # once the gate is green, so a red gate leaves it untouched.
 tmp=$(mktemp -d)
@@ -502,7 +521,7 @@ if ! git cherry-pick --no-commit "$full" >/dev/null 2>&1; then
   echo "conflict: rebase $sha onto main $(git -C "$repo" rev-parse --short HEAD) first" >&2; exit 2
 fi
 # The message goes through -F, not -C: -C would keep the old author date.
-git log -1 --format=%B "$full" | LAND_TOOL=1 GIT_AUTHOR_NAME=$name GIT_AUTHOR_EMAIL=$email \
+git --no-pager log -1 --format=%B "$full" | LAND_TOOL=1 GIT_AUTHOR_NAME=$name GIT_AUTHOR_EMAIL=$email \
   GIT_COMMITTER_NAME=$name GIT_COMMITTER_EMAIL=$email \
   GIT_AUTHOR_DATE="$now $zone" GIT_COMMITTER_DATE="$now $zone" \
   git commit -q --no-verify --cleanup=whitespace -F -
@@ -512,7 +531,7 @@ landed=$(git rev-parse HEAD)
 cd "$repo"
 [ -z "$(git status --porcelain)" ] || { echo "main tree is dirty" >&2; exit 1; }
 git fetch -q "$tmp/w" "$landed"
-git merge -q --ff-only "$landed" >/dev/null 2>&1 || { echo "refused: main moved during the gate, not a fast-forward" >&2; exit 1; }
+bless_main "$landed"; git merge -q --ff-only "$landed" >/dev/null 2>&1 || { echo "refused: main moved during the gate, not a fast-forward" >&2; exit 1; }
 [ "$(git rev-parse main)" = "$landed" ] || { echo "refused: main did not move to $(git rev-parse --short "$landed"), nothing recorded" >&2; exit 1; }
 new=$(git rev-parse --short HEAD)
 git rev-parse HEAD >>"$ledger"

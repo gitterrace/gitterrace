@@ -28,6 +28,9 @@ esac
 guard_adapter_init "${BASH_SOURCE[0]}"
 [ -f "$GUARD_ENGINE" ] || exit 0
 
+# The session's own scratch dir, translated for the rules (they read GUARD_* only).
+export GUARD_SCRATCH_DIR="${JCODE_SCRATCH_DIR:-}"
+
 REQUEST=$(guard_adapter_request post_tool "${JCODE_HOOK_TOOL_NAME:-}" \
     "${JCODE_HOOK_CWD:-$PWD}" "${JCODE_HOOK_TOOL_INPUT:-}" "${JCODE_HOOK_STATUS:-ok}")
 

@@ -1,0 +1,24 @@
+{
+  // The markdownlint rule set every product shares. A product's .markdownlint-cli2.jsonc names this
+  // file in config.extends and adds only its own rules (front matter titles) and its own ignores.
+  // markdownlint-cli2 extends the `config` object only, so customRules and ignores stay in the
+  // product. The prose-length line limit is set here once. configs/drift.py asserts the extends
+  // path and that no base rule is changed in the product.
+  "default": true,
+  "MD013": false,
+  "prose-length": { "line_length": 80 },
+  "MD003": { "style": "atx" },
+  "MD004": { "style": "dash" },
+  "MD049": { "style": "underscore" },
+  "MD050": { "style": "asterisk" },
+  "MD046": { "style": "fenced" },
+  "MD040": true,
+  "MD022": true,
+  "MD031": { "list_items": false },
+  "MD038": false,
+  "MD024": { "siblings_only": true },
+  "MD033": false,
+  "MD034": false,
+  "MD036": false,
+  "MD060": false
+}

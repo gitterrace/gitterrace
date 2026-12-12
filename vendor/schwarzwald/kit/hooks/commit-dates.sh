@@ -36,7 +36,7 @@ while read -r old new ref; do
   span=${new}
   [[ -n ${old} ]] && span="${old}..${new}"
   # Fail closed: a git log that fails refuses the update instead of finding nothing.
-  if ! log=$(git log --reverse --format='%h %at %ct %P' "${span}"); then
+  if ! log=$(git --no-pager log --reverse --format='%h %at %ct %P' "${span}"); then
     printf 'reference-transaction: refused %s: git log %s failed, the dates cannot be checked.\n' "${ref}" "${span}" >&2
     status=1
     continue
@@ -45,7 +45,7 @@ while read -r old new ref; do
     while read -r h at ct parent _; do
       [[ -n ${h} ]] || continue
       pt=0
-      if [[ -n ${parent} ]] && ! pt=$(git log -1 --format=%ct "${parent}"); then
+      if [[ -n ${parent} ]] && ! pt=$(git --no-pager log -1 --format=%ct "${parent}"); then
         echo "${h}(parent-unreadable)"
         continue
       fi

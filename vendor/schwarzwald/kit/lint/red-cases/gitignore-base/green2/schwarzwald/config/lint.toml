@@ -1,0 +1,3 @@
+[root]
+allow = []
+gitignore_exempt = [".runs/ -- run scripts live in .runs and are tracked"]

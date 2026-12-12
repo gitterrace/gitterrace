@@ -1,0 +1,10 @@
+.DS_Store
+.scratch-*
+.wt/
+.wt-scratch/
+.runs/
+.wrangler/
+# product
+build/
+# the synced kit copy tracks a fixture the base alone would hide
+!vendor/schwarzwald/kit/lint/red-cases/gitignore-base/red3/.scratch-kept.txt

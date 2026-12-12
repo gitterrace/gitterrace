@@ -1,0 +1,5 @@
+[root]
+# Three tracked entries against a budget of two: the count fails though all are allowed.
+# (The case lint.toml itself is untracked, so it does not count.)
+allow = ["README.md", "docs", "extra.md"]
+max = 2

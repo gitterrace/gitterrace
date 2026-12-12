@@ -146,17 +146,10 @@ def self_test() -> bool:
     return config.self_check(RULE, good, "a planted stand-in must fail and clean text must pass")
 
 
-def main(argv: list[str]) -> int:
+def scan_files(root: Path, cfg: dict, argv: list[str]) -> int:
     # --files A B ...: only these paths (a hook's staged files), filtered the same way as a full
     # scan. The census floor is the full scan's to check: a hook may stage one file.
-    only = None
-    if "--files" in argv:
-        i = argv.index("--files")
-        argv, only = argv[:i], set(argv[i + 1 :])
-    root, _ = config.take_repo(argv)
-    cfg = config.load(root)
-    if not self_test():
-        return 2
+    only = set(argv[argv.index("--files") + 1 :]) if "--files" in argv else None
     scope = cfg["scope"]
     names = [
         r for r in config.tracked(root, scope["exclude"])
@@ -165,25 +158,15 @@ def main(argv: list[str]) -> int:
         and (only is None or r in only)
     ]
     hits, seen = [], 0
-    for rel in names:
-        try:
-            text = (root / rel).read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            continue
+    for rel, text in config.texts(root, names):
         seen += 1
         hits += scan(rel, text)
     if only is None and seen < scope["min_files"]:
         print(f"FAIL [{RULE}] only {seen} files scanned, the census is broken")
         return 1
-    if hits:
-        print(f"FAIL [{RULE}] {len(hits)} dash stand-in(s)")
-        for h in hits[:60]:
-            print(f"  {h}")
-        print("  Rewrite with a period, comma, colon or parentheses. Notation goes in backticks.")
-        return 1
-    print(f"PASS [{RULE}] no dash stand-in in {seen} files")
-    return 0
+    return config.report(RULE, hits, f"{len(hits)} dash stand-in(s)", f"no dash stand-in in {seen} files",
+                         "Rewrite with a period, comma, colon or parentheses. Notation goes in backticks.")
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(config.run(sys.argv[1:], self_test, scan_files))

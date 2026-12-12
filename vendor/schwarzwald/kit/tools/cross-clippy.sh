@@ -14,6 +14,7 @@
 # Docker, no rustup target), so an unrun check never reads as a pass. --dry-run prints the
 # command per target and runs nothing.
 set -uo pipefail
+export GIT_PAGER=cat PAGER=cat  # a pager on a terminal blocks a tool nobody is watching
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 usage() { sed -n '2,15s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 repo="" dry=0 targets=()

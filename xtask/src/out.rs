@@ -15,7 +15,7 @@ pub use common::out::{Mode, Out, files_in};
 /// width. Returns what differed (a file, or `file#block`); in [`Mode::Write`] those are the
 /// ones rewritten. A missing file, a missing or unclosed marker is an error.
 pub fn apply(root: &Path, outs: Vec<Out>, mode: Mode) -> Result<Vec<String>> {
-    Ok(common::out::apply_with(root, outs, mode, Some(wrap_if_md))?)
+    Ok(common::out::apply_with(root, outs, mode, Some(&wrap_if_md))?)
 }
 
 /// Generated markdown is wrapped at the prose width, every other file is written as it is.

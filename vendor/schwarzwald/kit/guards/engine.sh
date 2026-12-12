@@ -42,6 +42,8 @@ GUARD_ORG="${GUARD_REPO%/*}"
 # Agent scratch roots containment treats like $TMPDIR (literal, absolute, space-separated). The
 # session's own dir arrives as GUARD_SCRATCH_DIR from the adapter. Never $HOME itself.
 : "${GUARD_SCRATCH_ROOTS:=$HOME/.jcode/scratch}"
+# The per-user temp dir, for the rules that refuse scratch litter there (rules read GUARD_* only).
+: "${GUARD_TMPDIR:=${TMPDIR:-}}"
 
 # The fallback is the ONE deny list and heredoc splitter, shared so the healthy
 # engine can never be laxer than the degraded path. Unloadable means no verdict.
@@ -517,7 +519,7 @@ GUARD_MIN_RULES=10
 # Must EQUAL the shared file count in rules/: the selftest's degradation case deletes
 # exactly one file, so a lower floor cannot see it go. A product's own rule files are
 # counted apart, against GUARD_PRODUCT_RULE_FILES, so a missing one of THOSE is seen too.
-GUARD_SHARED_RULE_FILES=18
+GUARD_SHARED_RULE_FILES=19
 
 # Shared rules first, then each product rule dir (space-separated, relative to the product root:
 # the install's own product, never GUARD_REPO, which a caller may point at another checkout).

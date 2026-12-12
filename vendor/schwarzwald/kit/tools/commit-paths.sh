@@ -9,6 +9,7 @@
 # runs read-tree HEAD, adds only the given paths, commits, prints the new sha and deletes the
 # private index. It refuses an empty path list and any path outside the repository.
 set -euo pipefail
+export GIT_PAGER=cat PAGER=cat  # a pager on a terminal blocks a tool nobody is watching
 
 repo=.
 msg=

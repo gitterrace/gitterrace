@@ -116,41 +116,42 @@ skip() {
   else echo "SKIP $1: $2"; fi
 }
 has_md=$(git ls-files -- '*.md' | head -1)
-if [[ -f _typos.toml || -f .typos.toml ]]; then run typos typos "brew install typos-cli" typos; else noconf typos _typos.toml; fi
+if [[ -f _typos.toml || -f .typos.toml ]]; then run typos typos "mise install typos" typos; else noconf typos _typos.toml; fi
 if [[ -f .vale.ini ]]; then
-  run vale vale "brew install vale" vale_run
+  run vale vale "mise install vale" vale_run
 elif [[ -n ${has_md} ]]; then skip vale "markdown is tracked but .vale.ini is missing"; fi
 if [[ -f .gitleaks.toml ]]; then
-  run gitleaks gitleaks "brew install gitleaks" gitleaks detect --no-banner -c .gitleaks.toml
+  run gitleaks gitleaks "mise install gitleaks" gitleaks detect --no-banner -c .gitleaks.toml
 else noconf gitleaks .gitleaks.toml; fi
 md_files() { git ls-files -z -- '*.md' | xargs -0 -I{} printf './%s\0' {} | xargs -0 "$@"; }
 if [[ -n ${mdl} && -n ${has_md} ]]; then
   run markdownlint npx "install node, then npx fetches markdownlint-cli2" md_files npx --yes "markdownlint-cli2@${mdl}" --
 elif [[ -n ${has_md} ]]; then skip markdownlint "markdown is tracked but [run] markdownlint pins no version"; fi
 if [[ -n $(git ls-files -- '*.sh' | head -1) ]]; then
-  run shellcheck shellcheck "brew install shellcheck" sh_files shellcheck -o all -e "${sc_exclude}"
-  run shfmt shfmt "brew install shfmt" sh_files shfmt -d -i "${indent}"
+  run shellcheck shellcheck "mise install shellcheck" sh_files shellcheck -o all -e "${sc_exclude}"
+  run shfmt shfmt "mise install shfmt" sh_files shfmt -d -i "${indent}"
 fi
 if [[ -n $(git ls-files -- '*.py' | head -1) ]]; then
   if [[ -f ruff.toml || -f .ruff.toml || -f pyproject.toml ]]; then
-    run ruff-check ruff "brew install ruff" ruff check .
-    run ruff-format ruff "brew install ruff" ruff format --check .
+    run ruff-check ruff "mise install ruff" ruff check .
+    run ruff-format ruff "mise install ruff" ruff format --check .
   else noconf ruff ruff.toml; fi
 fi
-[[ -d .github/workflows ]] && run actionlint actionlint "brew install actionlint" actionlint
+[[ -d .github/workflows ]] && run actionlint actionlint "mise install actionlint" actionlint
 
 # Drift: the tool configs keep to the shared bases.
 [[ -f ${part}/configs/drift.py ]] && run drift "${py}" "install python 3.11" "${py}" "${part}/configs/drift.py" --repo .
 
 # The shared lints, each proved on its red case by red.py.
 lint="${part}/lint"
-for rule in internal-refs personal-data denylist-parked own-shas actions-pin no-fail-fast dash-standins make-targets make-help make-deps file-length script-orphans root-entries docs-a11y shortcut-switch changelog commit-dates predictable-temp dist-trust; do
+for rule in internal-refs personal-data denylist-parked own-shas actions-pin no-fail-fast dash-standins make-targets make-help make-deps file-length script-orphans root-entries gitignore-base hooks-wiring docs-a11y shortcut-switch changelog commit-dates predictable-temp dist-trust no-pager; do
   [[ -f ${lint}/${rule}.py ]] && run "${rule}" "${py}" "install python 3.11" "${py}" "${lint}/${rule}.py" --repo .
 done
 [[ -f ${lint}/red.py ]] && run lint-red "${py}" "install python 3.11" "${py}" "${lint}/red.py" --repo .
+[[ -f ${lint}/hooks-wiring_test.sh ]] && run hooks-wiring-test bash "install bash" bash "${lint}/hooks-wiring_test.sh"
 [[ -f ${lint}/run_test.sh ]] && run run-drift-step bash "install bash" bash "${lint}/run_test.sh"
 [[ -f ${part}/hooks/commit-msg_test.sh ]] && run commit-msg-hook bash "install bash" bash "${part}/hooks/commit-msg_test.sh"
-for t in stale-index commit-dates; do
+for t in stale-index commit-dates reference-transaction; do
   [[ -f ${part}/hooks/${t}_test.sh ]] && run "${t}-hook" bash "install bash" bash "${part}/hooks/${t}_test.sh"
 done
 [[ -f ${part}/guards/tests/suite.sh ]] && run guards bash "install bash" bash "${part}/guards/tests/suite.sh"

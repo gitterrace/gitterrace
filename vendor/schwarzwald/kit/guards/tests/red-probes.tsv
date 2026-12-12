@@ -102,3 +102,4 @@ guard_bigpy_chunks_judged	rules/fallback/fail-closed.sh	_gf_judge || { rc=1; bre
 guard_bigpy_typed_size	engine.sh	GUARD_JUDGE_CMD="${GUARD_CMD:-}"$'\n'"$GUARD_SCRIPT_JUDGE"	a short command naming a 50 KB harmless .py	GUARD_JUDGE_CMD="${GUARD_CMD:-}"$'\n'"$GUARD_SCRIPT_BODIES"	cases-rules
 better_tools_installed	rules/66-better-tools.sh	command -v "$better" >/dev/null 2>&1 || continue	better-tools: the better tool is not installed	:	cases-rules
 better_tools_anchor	rules/66-better-tools.sh	guard_cmd_is "$old([[:space:]]|$)" || continue	better-tools: grep in prose is not an invocation	guard_cmd_has "$old" || continue	cases-rules
+scratch_names	rules/16-scratch-names.sh	*/.scratch-* | */.wt-scratch	a write under .scratch-notes	*/zzz-scratch-*	cases-rules

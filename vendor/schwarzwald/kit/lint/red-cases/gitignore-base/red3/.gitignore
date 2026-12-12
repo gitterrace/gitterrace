@@ -1,0 +1,10 @@
+.DS_Store
+.scratch-*
+.wt/
+.wt-scratch/
+.runs/
+.wrangler/
+# product
+build/
+# re-included in this tree so a copy carries it; the base alone still hides it
+!.scratch-kept.txt

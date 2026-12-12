@@ -1,0 +1,15 @@
+# The gitleaks base. A product's .gitleaks.toml carries these lines and adds its own allowlists
+# after them. configs/drift.py asserts each one. It is not extended with `[extend] path`: on
+# gitleaks 8.30.1 an allowlist with targetRules in the extended file is lost (the manifest then
+# reads as leaks again), and extend.path is refused beside extend.useDefault. A path-only allowlist
+# survives extend but would hide every secret in the manifest, so the carried form is the safe one.
+[extend]
+useDefault = true
+
+# The kit copy's manifest holds a sha256 per file, which the generic key rule reads as a key. Only
+# that rule is skipped there: any other rule (an AWS key, a token) still scans the file. The old
+# copies sit at shared/ and theme/ in history.
+[[allowlists]]
+description = "kit manifest digests read as generic keys; every other rule still scans the file"
+targetRules = ["generic-api-key"]
+paths = ['''^(vendor/schwarzwald/kit|schwarzwald/kit|shared/schwarzwald|theme/schwarzwald)/manifest\.json$''']

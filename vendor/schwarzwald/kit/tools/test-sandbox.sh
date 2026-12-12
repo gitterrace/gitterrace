@@ -19,6 +19,7 @@
 #   3. git's global and system config are replaced by a private file (user t <t@t>, no hooksPath, no
 #      signing), so the real repo's hooks and identity cannot reach a test commit either.
 # The real repo stays reachable, read-only, through `sandbox_real`.
+export GIT_PAGER=cat PAGER=cat  # a pager on a terminal blocks a tool nobody is watching
 
 if [ -n "${TEST_SANDBOX_LOADED:-}" ]; then
     # shellcheck disable=SC2317

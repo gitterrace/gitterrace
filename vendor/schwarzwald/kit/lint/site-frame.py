@@ -11,8 +11,9 @@ site`). A page fails on:
      right inside main, styled by the product's x.css; their count is held to `[frame] x_max`,
      a ratchet that only goes down.
   3. An inline style (a style attribute or element) or an inline event handler.
-  4. A script that is not site/theme.js (once, in the head) or site/outline.js (once, ending the
-     body), by its sha256, or a page without both. `<html data-theme>` names one of the themes.
+  4. A script that is not site/theme.js (once, in the head), site/outline.js (once, ending the
+     body) or site/viewer.js (once, after outline.js, on a page with a .shots row and only there),
+     by its sha256, or a page without them. `<html data-theme>` names one of the themes.
   5. A Content-Security-Policy meta that differs from site/csp.txt.
   6. The head's stylesheets: separate links in frame order (fonts, tokens, frame.css, landing.css
      on a landing only, x.css) or one bundled stylesheet that holds frame.css (and landing.css on
@@ -21,7 +22,7 @@ site`). A page fails on:
      which must stay as text.
 A landing page's main is the product's own: only the header, footer, policy, inline styles
 and the script hash are read there, and its x- classes are not counted. A landing may also carry
-inline scripts inside main that hash to `[frame] script_hashes`; the meta policy then is csp.txt
+site/landing.js once (the carousel tabs) and inline scripts inside main that hash to `[frame] script_hashes`; the meta policy then is csp.txt
 with those hashes added to script-src, and a declared hash no page uses fails.
 The part's own stylesheets fail on a colour literal in frame.css or landing.css, or a var()
 naming a custom property the token files (site/tokens/*.css) do not define.
@@ -64,7 +65,7 @@ CLASSES = {
 SINGLE = {"skip", "top", "bar", "brand", "logo", "gh", "frame", "legal", "foot", "brandcol", "license", "version",
           "edit", "cols", "theme", "find", "docnav", "menus", "docsmenu", "more", "rail",
           "pager", "pitch", "inst", "groups"}
-SCRIPTS = ("theme", "outline")
+SCRIPTS = ("theme", "outline", "viewer", "landing")
 INLINE = {"a", "code", "em", "strong", "abbr", "kbd", "br", "span"}
 SCHEMES = {"(prefers-color-scheme:dark)", "(prefers-color-scheme:light)"}
 THEMES = ("kandel", "elz", "hochburg", "schauinsland")
@@ -159,6 +160,11 @@ def expected(site: Path) -> tuple[dict[str, str], str]:
     built one the hashes."""
     shas, policy = {}, (site / "csp.txt").read_text(encoding="utf-8").strip()
     for name in SCRIPTS:
+        if name == "viewer" and not (site / "viewer.js").exists():
+            continue  # a site part from before the viewer: no page may carry it
+        if name == "landing" and not (site / "landing.js").exists():
+            policy = policy.replace(" 'sha256-{landing}'", "")   # a part from before landing.js
+            continue
         sha = outline_hash((site / f"{name}.js").read_text(encoding="utf-8"))
         recorded = site / f"{name}.sha256"
         if recorded.exists() and recorded.read_text().strip() != sha:
@@ -292,14 +298,21 @@ def page_problems(html: str, sha: dict[str, str], policy: str, extra: list[str] 
         except ValueError as e:
             out.append(f"a script[type=application/ld+json] is not JSON: {e}")
     scripts = [s for s in t.root.find("script") if s not in data]
+    landing_seen = False
     for s in scripts:
         h = outline_hash(s.text)
         if "src" in s.attrs:
             out.append("a script with src: only the inline frame scripts run")
+        elif h == sha.get("landing"):
+            if kind != "landing" or not any(a.tag == "main" for a in ancestors(s)):
+                out.append("site/landing.js outside a landing's main: only a landing carries it")
+            elif landing_seen:
+                out.append("site/landing.js twice")
+            landing_seen = True
         elif h in sha.values():
             continue
         elif h not in extra:
-            out.append("an inline script that is not site/theme.js, site/outline.js or a [frame] script_hashes entry")
+            out.append("an inline script that is not site/theme.js, site/outline.js, site/viewer.js or a [frame] script_hashes entry")
         elif kind != "landing" or not any(a.tag == "main" for a in ancestors(s)):
             out.append("a product script outside a landing's main: only a landing carries one")
         elif used is not None:
@@ -307,8 +320,10 @@ def page_problems(html: str, sha: dict[str, str], policy: str, extra: list[str] 
     head = one(t.root.find("head"))
     if not head or [outline_hash(s.text) for s in head.find("script") if s not in data] != [sha["theme"]]:
         out.append("the head does not hold site/theme.js, once")
-    if [outline_hash(s.text) for s in children(body) if s.tag == "script" and s not in data] != [sha["outline"]]:
-        out.append("the body does not end with site/outline.js, once")
+    tail = [outline_hash(s.text) for s in children(body) if s.tag == "script" and s not in data]
+    want = [sha["outline"]] + ([sha["viewer"]] if "viewer" in sha and t.root.find(cls="shots") else [])
+    if tail != want:
+        out.append("the body does not end with site/outline.js, once, then site/viewer.js once if and only if the page has a .shots row")
     out += stylesheet_problems(head, kind, site, root)
     shape = [str(k) for k in children(body) if k.tag != "script"]
     if shape != ["a.skip", "header.top", "div.frame"]:

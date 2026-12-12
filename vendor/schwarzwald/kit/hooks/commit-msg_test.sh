@@ -68,4 +68,29 @@ expect "free text after Merge is refused" refused "Merge anything at all"
 expect "free text after fixup! is refused" refused "fixup! wip"
 expect "free text after Revert is refused" refused "Revert the scrolling"
 
+# A product's stricter subject rules (lowercase, no trailing period, 72 columns, its own
+# types) run in the kit hook: [commit] subject_* and types in lint.toml, and [hooks]
+# commit_msg_checks for any other rule. The kit shim alone accepts all of these.
+mkdir -p "${d}/schwarzwald/config"
+cfg() { printf '%s\n' "$1" >"${d}/schwarzwald/config/lint.toml"; }
+expect "kit alone: a capital first letter passes" ok "fix: Add the thing"
+expect "kit alone: a trailing period passes" ok "fix: add the thing."
+expect "kit alone: a 90 column subject passes" ok "fix: $(printf 'x%.0s' $(seq 85))"
+expect "kit alone: the perf type passes" ok "perf: add the thing"
+cfg $'[commit]\nsubject_lowercase = true\nsubject_no_period = true\nsubject_max = 72\ntypes = ["feat", "fix", "docs"]'
+expect "a product rule refuses a capital first letter" refused "fix: Add the thing"
+expect "a product rule refuses a trailing period" refused "fix: add the thing."
+expect "a product rule refuses a long subject" refused "fix: $(printf 'x%.0s' $(seq 85))"
+expect "a product's own types refuse perf" refused "perf: add the thing"
+expect "a product rule still passes a good subject" ok "fix(web): add the thing"
+expect "a product rule leaves a git merge subject alone" ok "Merge branch 'Main-Line.' into x"
+cfg $'[hooks]\ncommit_msg_checks = ["grep -q WIP \\"$1\\" && exit 1 || exit 0"]'
+expect "a product commit_msg_checks command can refuse" refused $'fix: x\n\nWIP body'
+expect "a product commit_msg_checks command can pass" ok $'fix: x\n\nDone body'
+cfg $'[hooks]\ncommit_msg_checks = ["true\\nexit 1"]'
+expect "a multi-line commit_msg_checks command is refused, not flattened" refused $'fix: x\n\nbody'
+msgout=$(bash "${HOOK}" "${d}/msg" 2>&1 || true)
+if [[ ${msgout} == *"one line"* ]]; then echo "ok   the multi-line refusal says so"; else echo "FAIL the multi-line refusal is unclear: ${msgout}"; fail=1; fi
+rm -f "${d}/schwarzwald/config/lint.toml"
+
 exit "${fail}"

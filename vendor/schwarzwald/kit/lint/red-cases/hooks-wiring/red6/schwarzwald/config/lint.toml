@@ -1,0 +1,2 @@
+[hooks]
+pre_commit_checks = ["bash scripts/hooks/guard.sh --skip-pre-push"]

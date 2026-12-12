@@ -15,5 +15,9 @@ pub mod localtime;
 pub mod log;
 #[cfg(feature = "out")]
 pub mod out;
+#[cfg(feature = "page")]
+pub mod page;
 #[cfg(feature = "width")]
 pub mod width;
+#[cfg(feature = "xtask")]
+pub mod xtask;

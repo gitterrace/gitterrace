@@ -272,6 +272,7 @@ border-radius:var(--radius);background:var(--bg);color:var(--fg);font:var(--text
 .find{position:static}
 .find .hits{left:var(--space-6);right:var(--space-6);width:auto}}
 @media (max-width:399px){.bar{gap:var(--space-3)}.find input{width:88px}}
+@media (max-width:359px){.find input{width:64px}}
 
 /* A list page: a group label, then each entry as its title and one muted line. */
 .groups section+section{margin-top:var(--space-8)}
@@ -354,3 +355,22 @@ footer a:hover{color:var(--fg)}
 gap:var(--space-8) var(--space-6)}}
 @media (max-width:399px){.cols{grid-template-columns:minmax(0,1fr)}}
 @media print{.top,.docnav,.rail,.menus,.pager{display:none!important}}
+/* Image viewer (viewer.js): a screenshot opens over the page, fitted to the window and centred.
+   The shot is a still frame: it fades in only when the visitor allows motion. */
+.shots img{cursor:zoom-in}
+.viewer{position:fixed;inset:0;z-index:70;display:grid;place-items:center;
+padding:var(--space-4);background:var(--bg)}
+.viewer[hidden]{display:none}
+.viewer img{max-width:100%;max-height:calc(100dvh - 4*var(--space-6));width:auto;height:auto;
+object-fit:contain;border:var(--border);border-radius:var(--radius)}
+.viewer .cap{position:absolute;bottom:var(--space-3);left:0;right:0;margin:0;text-align:center;
+font-size:var(--text-xs);color:var(--muted)}
+.viewer button{position:absolute;display:grid;place-items:center;width:44px;height:44px;padding:0;
+border:var(--border);border-radius:var(--radius);background:var(--bg);color:var(--fg);
+font:inherit;font-size:var(--text-xl);line-height:1;cursor:pointer}
+.viewer button:focus-visible{outline:2px solid var(--active);outline-offset:2px}
+.viewer .prev{left:var(--space-3);top:50%;margin-top:-22px}
+.viewer .next{right:var(--space-3);top:50%;margin-top:-22px}
+.viewer .close{top:var(--space-3);right:var(--space-3)}
+@media (prefers-reduced-motion:no-preference){.viewer:not([hidden]){animation:viewer-in .15s ease-out}}
+@keyframes viewer-in{from{opacity:0}to{opacity:1}}

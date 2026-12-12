@@ -67,21 +67,17 @@ def self_test() -> bool:
     return ok
 
 
-def main(argv: list[str]) -> int:
-    root, _ = config.take_repo(argv)
-    cfg = config.load(root)
-    if not self_test():
-        return 2
+def scan(root: Path, cfg: dict, _rest: list[str]) -> int:
     bad, seen = [], 0
-    for rel in config.tracked(root, cfg["scope"]["exclude"]):
-        if not rel.endswith((".sh", ".py")) or EXEMPT.search(rel) or not (root / rel).is_file():
-            continue
+    rels = [r for r in config.tracked(root, cfg["scope"]["exclude"])
+            if r.endswith((".sh", ".py")) and not EXEMPT.search(r) and (root / r).is_file()]
+    for rel, text in config.texts(root, rels, "replace"):
         seen += 1
-        bad += problems(rel, (root / rel).read_text(encoding="utf-8", errors="replace"))
+        bad += problems(rel, text)
     return config.report(RULE, bad, f"{len(bad)} predictable temp name(s)",
                          f"no fixed or pid-named temp paths ({seen} files)",
                          "Use mktemp, or a per-user 0700 dir.")
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(config.run(sys.argv[1:], self_test, scan))

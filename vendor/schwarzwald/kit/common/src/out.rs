@@ -77,7 +77,7 @@ pub enum Mode {
 
 /// Rewrites a text body before it is compared or written: `(path, body) -> body`. The path is
 /// relative to the root, and for a [`Out::Dir`] entry it is `dir/name`.
-pub type Normalize = fn(&str, &str) -> String;
+pub type Normalize<'a> = &'a dyn Fn(&str, &str) -> String;
 
 /// Why [`apply`] or a directory walk failed.
 #[derive(Debug)]
@@ -142,7 +142,7 @@ pub fn apply_with(
     root: &Path,
     outs: Vec<Out>,
     mode: Mode,
-    normalize: Option<Normalize>,
+    normalize: Option<Normalize<'_>>,
 ) -> Result<Vec<String>> {
     let finish = |path: &str, body: String| match normalize {
         Some(f) => f(path, &body),
@@ -217,7 +217,13 @@ pub fn apply_with(
 
 /// Replace the body of block `id`. A blank line always closes a non-empty block: a block ending in
 /// a list would otherwise absorb the END marker as a lazy continuation of the last item.
-fn splice(path: &str, text: &str, id: &str, body: &str) -> Result<String> {
+///
+/// `path` only names the file in an error.
+///
+/// # Errors
+///
+/// [`Error::Marker`] when the BEGIN or END marker of `id` is absent.
+pub fn splice(path: &str, text: &str, id: &str, body: &str) -> Result<String> {
     let begin = format!("<!-- BEGIN GENERATED: {id} -->\n");
     let end = format!("<!-- END GENERATED: {id} -->");
     let missing = |marker: &str| Error::Marker {
@@ -540,17 +546,53 @@ mod tests {
                 Out::block("page.md", "a", "blk"),
             ]
         };
-        apply_with(tmp.path(), outs(), Mode::Write, Some(shout)).expect("write");
+        apply_with(tmp.path(), outs(), Mode::Write, Some(&shout)).expect("write");
         let read = |p: &str| std::fs::read_to_string(tmp.path().join(p)).expect("read");
         assert_eq!(read("a.md"), "UP");
         assert_eq!(read("a.txt"), "as is");
         assert_eq!(read("d/b.md"), "DIR");
         assert!(read("page.md").contains("-->\nBLK\n\n<!-- END GENERATED: a"));
         assert_eq!(
-            apply_with(tmp.path(), outs(), Mode::Check, Some(shout)).expect("check"),
+            apply_with(tmp.path(), outs(), Mode::Check, Some(&shout)).expect("check"),
             NONE
         );
         assert_eq!(apply(tmp.path(), outs(), Mode::Check).expect("check").len(), 3);
+    }
+
+    /// A normalizer may capture state, such as a wrap width.
+    #[test]
+    fn normalizer_may_capture_state() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let suffix = String::from("!");
+        let add = |_: &str, body: &str| format!("{body}{suffix}");
+        apply_with(tmp.path(), vec![Out::file("a.md", "x")], Mode::Write, Some(&add)).expect("write");
+        assert_eq!(
+            std::fs::read_to_string(tmp.path().join("a.md")).expect("read"),
+            "x!"
+        );
+    }
+
+    /// No normalizer is the identity: bytes reach the file unchanged.
+    #[test]
+    fn no_normalizer_leaves_bytes_unchanged() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let body = "Two  spaces\n\n\n  indented \n";
+        apply(tmp.path(), vec![Out::file("a.md", body)], Mode::Write).expect("write");
+        assert_eq!(
+            std::fs::read_to_string(tmp.path().join("a.md")).expect("read"),
+            body
+        );
+        let again = apply_with(tmp.path(), vec![Out::file("a.md", body)], Mode::Check, None);
+        assert_eq!(again.expect("check"), NONE);
+    }
+
+    /// The public `splice` takes the path for its errors and the id for its block.
+    #[test]
+    fn public_splice_names_the_path_in_its_error() {
+        let ok = splice("p.md", PAGE, "a", "new").expect("splice");
+        assert!(ok.contains("-->\nnew\n\n<!-- END GENERATED: a"));
+        let err = splice("p.md", PAGE, "zz", "x").expect_err("marker");
+        assert!(err.to_string().contains("p.md"));
     }
 
     #[test]

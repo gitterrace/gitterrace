@@ -5,7 +5,8 @@ Each `red-cases/<script>/` (the lint's file name without `.py`) holds `red/` and
 into a fresh repository with one commit, puts the product's lint.toml in place when `--repo`
 names a product (so the cases run against that product's real config), fills `{HEAD}` with the
 commit's sha, and runs the rule. A file named `message` is checked as a commit message, the
-rest as the tree. A rule that passes its red case is a dead guard.
+rest as the tree. An optional `reason.expect` holds text the red case's output must contain, so it
+fails for its reason, not any. A rule that passes its red case is a dead guard.
 
   red.py [--repo DIR] [script...]   exit 0 when every case goes the way it must
 """
@@ -43,6 +44,8 @@ def run_case(rule: str, case: Path, product: Path | None) -> int:
         root = d
         git(root, "init", "-q")
         shutil.copytree(case, root, dirs_exist_ok=True)
+        expect = case / "reason.expect"  # optional: text a red case must print, so it fails for its reason
+        (root / "reason.expect").unlink(missing_ok=True)
         long = root / "long.marker"  # marker: becomes a 601-line file, one over the default cap
         if long.exists():
             long.unlink()
@@ -89,8 +92,21 @@ def run_case(rule: str, case: Path, product: Path | None) -> int:
             fifo.unlink()
             os.mkfifo(Path(outer) / "fifo")
             (root / "link.txt").symlink_to(Path(outer) / "fifo")
+        forced = root / "forced.marker"  # marker: `.runs/kept.txt` is tracked although the base ignores it
+        if forced.exists():
+            forced.unlink()
         git(root, "add", "-A")
+        if forced.exists() or (root / ".runs/kept.txt").exists():
+            git(root, "add", "-f", ".runs/kept.txt")
         git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "case")
+        tags = root / "tags.marker"  # marker: one annotated tag per line, on the case commit
+        if tags.exists():
+            names = tags.read_text(encoding="utf-8").split()
+            tags.unlink()
+            git(root, "rm", "-q", "--cached", "tags.marker")
+            for t in names:
+                git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "tag", "-a", "-m", t, t,
+                    env_extra={"GIT_COMMITTER_DATE": "2026-01-01T12:00:00Z"})
         old = root / "stale-denylist.marker"  # marker: the case wants a stale private denylist
         stray = root / "stray.marker"  # marker: after the commit it lies untracked at the root
         if stray.exists():
@@ -147,6 +163,9 @@ def run_case(rule: str, case: Path, product: Path | None) -> int:
                                text=True, timeout=60)
         except subprocess.TimeoutExpired:
             return 124
+        if expect.exists() and r.returncode == 1 and expect.read_text().strip() not in r.stdout + r.stderr:
+            print(f"{rule}: {case.name} fails, but not with `{expect.read_text().strip()}`: {r.stderr.strip()[:200]}")
+            return 125
         return r.returncode
 
 

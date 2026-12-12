@@ -43,6 +43,18 @@ deps_channel() {
     printf '%s\n' "$c"
 }
 
+# deps_pin <tool> [table...]: the version the pin table pins for <tool>, or - for none. The table
+# is doctor-tools.table next to this file, plus any product table named after it, so an installer
+# reads the same pin doctor.sh and the CI install step read. Exits 1 when the tool is not listed.
+deps_pin() {
+    local tool=$1 here
+    shift
+    here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+    local args=() t
+    for t in "$@"; do args+=(--extra "$t"); done
+    python3 "$here/pin-table.py" ${args[@]+"${args[@]}"} get "$tool"
+}
+
 # Is the pinned toolchain installed? rustup run fails when it is not, without installing it.
 deps_toolchain_ok() {
     local c

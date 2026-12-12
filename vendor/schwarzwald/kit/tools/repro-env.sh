@@ -23,6 +23,7 @@
 # The root is --root, else the git toplevel of --repo (default the cwd), else the cwd.
 # Exit: 0, 2 on a setup error (a path with whitespace cannot go into RUSTFLAGS) with a remedy line.
 set -euo pipefail
+export GIT_PAGER=cat PAGER=cat  # a pager on a terminal blocks a tool nobody is watching
 
 die() { # die <what failed> <remedy>
   echo "repro-env: $1" >&2
@@ -59,7 +60,7 @@ if [ -z "${epoch}" ]; then
     epoch=$(bash "${here}/release-date.sh" --repo "${repo}" --epoch "${name}") ||
       die "release-date.sh found no date for ${name}" "fetch the tags, or build an untagged tree without a version"
   else
-    epoch=$(git -C "${repo}" log -1 --format=%ct HEAD 2>/dev/null) ||
+    epoch=$(git --no-pager -C "${repo}" log -1 --format=%ct HEAD 2>/dev/null) ||
       die "no commit at HEAD in ${repo}" "commit first, or pass --epoch N"
   fi
 fi

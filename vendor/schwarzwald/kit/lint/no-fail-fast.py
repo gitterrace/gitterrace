@@ -137,11 +137,7 @@ def self_test() -> bool:
     return config.self_check(RULE, ok, "planted fail-fast runs must fail and the clean ones pass")
 
 
-def main(argv: list[str]) -> int:
-    root, _ = config.take_repo(argv)
-    cfg = config.load(root)
-    if not self_test():
-        return 2
+def scan(root: Path, cfg: dict, _rest: list[str]) -> int:
     bad, seen = [], 0
     nextest = root / ".config/nextest.toml"
     if nextest.is_file() and NEXTEST_FAIL_FAST.search(nextest.read_text(encoding="utf-8", errors="replace")):
@@ -163,4 +159,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(config.run(sys.argv[1:], self_test, scan))

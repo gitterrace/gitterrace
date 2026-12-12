@@ -15,6 +15,7 @@
 #
 # Exit: 0 done, 1 a PATH was refused or could not be moved, 2 bad arguments.
 set -euo pipefail
+export GIT_PAGER=cat PAGER=cat  # a pager on a terminal blocks a tool nobody is watching
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 
 keep_min=$((${BIN_KEEP_HOURS:-24} * 60))

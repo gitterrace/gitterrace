@@ -1,9 +1,10 @@
 [package]
 name = "schwarzwald-common"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.94"
 publish = false
+license = "MIT"
 description = "Product-neutral code the products share. Every module sits behind its own feature."
 
 [lib]
@@ -17,7 +18,9 @@ localtime = []
 chrono = ["localtime", "dep:chrono"]
 log = []
 out = []
+page = []
 tracing = ["log", "dep:tracing-subscriber"]
+xtask = ["out"]
 width = ["dep:unicode-width", "dep:unicode-segmentation"]
 
 [dependencies]

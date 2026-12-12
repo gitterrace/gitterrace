@@ -1,0 +1,4 @@
+[hooks]
+pre_commit_checks = ["bash scripts/hooks/guard.sh"]
+extra = ["pre-push"]
+shims = ["pre-commit", "commit-msg", "post-commit", "reference-transaction"]

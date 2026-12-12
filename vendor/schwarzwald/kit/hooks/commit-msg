@@ -32,4 +32,22 @@ rc=0
 for rule in internal-refs personal-data own-shas; do
   out=$("$py" "${lint}/${rule}.py" --repo "${root}" --message "${msg}" 2>&1) || { printf '%s\n' "${out}" >&2; rc=1; }
 done
+# The product's own message checks ([hooks] commit_msg_checks in lint.toml): commands run through bash
+# from the repo root with the message file as $1, after the kit's. A product keeps stricter rules
+# here, and the kit shim runs them: the product hook is chained, never replaced.
+conf="${root}/schwarzwald/config/lint.toml"
+if [[ -f ${conf} ]]; then
+  while IFS= read -r c; do
+    [[ -n ${c} ]] || continue
+    if [[ ${c} == "!multiline: "* ]]; then
+      echo "commit-msg: a commit_msg_checks command must be one line (put a longer script in a file and call it): ${c#!multiline: }" >&2
+      rc=1
+      continue
+    fi
+    (cd "${root}" && bash -c "${c}" commit-msg "${msg}") || { echo "commit-msg: check failed: ${c}" >&2; rc=1; }
+  done < <("$py" -c '
+import sys, tomllib
+for c in tomllib.load(open(sys.argv[1], "rb")).get("hooks", {}).get("commit_msg_checks", []): print("!multiline: " + c.splitlines()[0] if "\n" in c.strip() else c)
+' "${conf}")
+fi
 exit "${rc}"

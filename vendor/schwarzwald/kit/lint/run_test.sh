@@ -61,4 +61,9 @@ for rule in make-help make-targets file-length; do
     fail=1
   fi
 done
+# Every install hint names the mise pin, never brew: the tools are pinned in mise.toml.
+if grep -nE 'brew install' "${here}/run.sh" "${here}/changelog.py"; then
+  echo "FAIL an install hint names brew, not mise"
+  fail=1
+else echo "ok   install hints name mise"; fi
 exit "${fail}"

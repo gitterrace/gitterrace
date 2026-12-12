@@ -24,6 +24,7 @@
 # file. With no such commit the tagged commit itself is used, and HEAD for an untagged version,
 # with a note on stderr. A TAG that does not exist is exit 1, a bad flag or no argument exit 2.
 set -euo pipefail
+export GIT_PAGER=cat PAGER=cat  # a pager on a terminal blocks a tool nobody is watching
 
 repo=""
 only=""
@@ -91,12 +92,12 @@ elif [[ ${ref} == HEAD && -n ${RELEASE_AT:-} ]]; then
 fi
 if [[ -z ${epoch} ]]; then
   re="^[[:space:]]*\"?version\"?[[:space:]]*[:=][[:space:]]*\"${version//./\\.}\""
-  bump=$(git log -G"${re}" --format=%H --reverse "${ref}" -- . ':(exclude)*.lock' ':(exclude)*lock.json' | sed -n 1p)
+  bump=$(git --no-pager log -G"${re}" --format=%H --reverse "${ref}" -- . ':(exclude)*.lock' ':(exclude)*lock.json' | sed -n 1p)
   if [[ -z ${bump} ]]; then
     echo "release-date: no commit sets version ${version}, using ${fallback}" >&2
     bump=${ref}
   fi
-  epoch=$(git log -1 --format=%ct "${bump}")
+  epoch=$(git --no-pager log -1 --format=%ct "${bump}")
 fi
 if day=$(date -u -d "@${epoch}" +%Y-%m-%d 2>/dev/null); then :; else day=$(date -u -r "${epoch}" +%Y-%m-%d); fi
 pin=""

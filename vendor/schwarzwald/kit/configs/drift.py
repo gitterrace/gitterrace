@@ -16,6 +16,8 @@
     - Cargo.toml: every [workspace.lints] entry of workspace-lints.toml is there at the same level or
       a stricter one (allow, warn, deny, forbid).
     - sgconfig.yml: carries every line of sgconfig-base.yml.
+    - .vale.ini, .markdownlint-cli2.jsonc, .gitleaks.toml, .prettierrc.json, .editorconfig: see
+      base_configs.py, which this runs.
 Python 3.11 or newer, standard library only. Reads the shared files next to it."""
 import argparse
 import re
@@ -25,6 +27,9 @@ from pathlib import Path
 import tomllib
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE / 'lib'))
+import base_configs  # noqa: E402
+
 STYLES = 'schwarzwald/styles'
 # The kit sits at vendor/schwarzwald/kit or schwarzwald/kit. Run from a product's copy, the copy's
 # own place is the answer. Run from a schwarzwald checkout (dist/configs), the product names one of
@@ -177,7 +182,7 @@ def vale_ini_problems(repo):
 
 
 def problems(repo):
-    out = vale_ini_problems(repo)
+    out = vale_ini_problems(repo) + base_configs.problems(repo)
     out += vale_problems(repo) if (repo / '.vale.ini').is_file() or (repo / STYLES).is_dir() else []
     if (repo / 'ruff.toml').is_file():
         prod = load(repo / 'ruff.toml')

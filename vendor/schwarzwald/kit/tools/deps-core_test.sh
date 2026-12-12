@@ -45,5 +45,17 @@ rc=$?
 mkdir -p "$d/bin"
 out=$(run "deps_need late have late-tool-zz; printf '#!/bin/sh\n' >'$d/bin/late-tool-zz'; chmod +x '$d/bin/late-tool-zz'; PATH='$d/bin':\$PATH; deps_rescan; deps_report after") || bad "rescan kept a gap that was installed: $out"
 
+# deps_pin reads the pin table: the kit rows, a product's own rows after them, an unknown tool fails.
+# gitleaks is pinned in mise.toml (the one pin home for mise tools), not in the table. The test
+# names its own fixture through SCHWARZWALD_MISE_TOML: a tools copy has no mise.toml beside it.
+printf '[tools]\ngitleaks = "8.30.1"\n' >"$d/mise.toml"
+want=8.30.1
+out=$(SCHWARZWALD_MISE_TOML="$d/mise.toml" run 'deps_pin gitleaks')
+[ "$out" = "$want" ] || bad "deps_pin gitleaks: $out want $want"
+printf 'xcodegen required xcodegen 2.45.3 project files\n' >"$d/product.table"
+out=$(SCHWARZWALD_MISE_TOML="$d/mise.toml" run "deps_pin xcodegen '$d/product.table'")
+[ "$out" = 2.45.3 ] || bad "deps_pin of a product row: $out"
+run 'deps_pin no-such-tool-zz' >/dev/null && bad "deps_pin passed for an unknown tool"
+
 [ "$fails" = 0 ] && echo "deps-core_test: ok" || echo "deps-core_test: $fails failed"
 exit $((fails > 0))

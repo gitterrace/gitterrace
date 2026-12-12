@@ -37,6 +37,22 @@ def subject_ok(subject: str, types: list[str]) -> bool:
     return bool(inner) and subject_ok(inner.groups()[-1], types)
 
 
+def stricter(subject: str, cfg: dict) -> list[str]:
+    """What a product's own subject rules refuse, for a subject of the `type: text` form. A merge,
+    revert or fixup subject is git's own wording and stays out of it."""
+    if MERGE.match(subject) or REVERT.match(subject) or FIXUP.match(subject):
+        return []
+    out = []
+    text = subject.split(": ", 1)[-1]
+    if cfg["subject_lowercase"] and text[:1].isupper():
+        out.append("the text after the type starts with a capital letter")
+    if cfg["subject_no_period"] and subject.endswith("."):
+        out.append("the subject ends with a period")
+    if cfg["subject_max"] and len(subject) > cfg["subject_max"]:
+        out.append(f"the subject is {len(subject)} columns, the limit is {cfg['subject_max']}")
+    return out
+
+
 def self_test() -> bool:
     types = config.DEFAULTS["commit"]["types"]
     good = ["fix(web): one rule", "docs: x", "feat(web)!: new route", "Merge branch 'x'", ""]
@@ -61,7 +77,13 @@ def main(argv: list[str]) -> int:
     lines = config.message_lines(Path(args[1]).read_text(encoding="utf-8", errors="replace"))
     subject = next((x for x in lines if x.strip()), "")
     if subject_ok(subject, cfg["types"]):
-        return 0
+        why = stricter(subject, cfg)
+        if not why:
+            return 0
+        print(f"FAIL [{RULE}] this product's subject rules refuse the subject: {'; '.join(why)}")
+        print(f"  Got: {subject}")
+        print(f"  ({cfg['allow_prefix']}ALLOW_FREE_SUBJECT=1 overrides.)")
+        return 1
     print(f'FAIL [{RULE}] the subject must be "type(scope): subject", type one of: {" ".join(cfg["types"])}')
     print(f"  Got: {subject}")
     print(f"  ({cfg['allow_prefix']}ALLOW_FREE_SUBJECT=1 overrides.)")

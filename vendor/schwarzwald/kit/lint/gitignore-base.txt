@@ -1,0 +1,7 @@
+# The shared base every product .gitignore carries (lint/gitignore-base.py). A product adds its own below.
+.DS_Store
+.scratch-*
+.wt/
+.wt-scratch/
+.runs/
+.wrangler/
