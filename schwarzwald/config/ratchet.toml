@@ -46,10 +46,10 @@ web_format_html = 3
 web_page_bytes = 50657
 # The heaviest built page of each kind in raw bytes (xtask site guard 9). Lower it when a cut
 # lands, never raise it. The changelog page grows with every release, so it is not measured.
-# Raised once from 19000 to 19783 (the page grew from 18572 to 19355 bytes, +783) by the owner's
+# Raised once from 19000 to 19729 (the page grew from 18572 to 19301 bytes, +729) by the owner's
 # choice A on 2026-12-11: one more hashed inline landing script (657 B), so a tab click does
 # not jump the page.
-site_bytes_landing = 19783
+site_bytes_landing = 19729
 # Raised once from 50929 by an owner decision on 2026-12-08: a column label on every docs table
 # cell keeps the tables readable on a phone.
 site_bytes_docs = 54162
