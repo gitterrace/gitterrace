@@ -221,5 +221,218 @@ export default [
   "key": "summary",
   "case": "click-controls",
   "selector": "details.card.files > summary"
+ },
+ {
+  "family": "browse",
+  "key": "a /",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /?rev",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /blame/*",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /blame/*#LN",
+  "reason": "in-page jump to a line or heading, no request is made"
+ },
+ {
+  "family": "browse",
+  "key": "a /blob/*",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /blob/*#doc",
+  "reason": "in-page jump to a line or heading, no request is made"
+ },
+ {
+  "family": "browse",
+  "key": "a /commit/<id>",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /commit/<id>#p/*",
+  "reason": "in-page jump to a file section or a path in the rail, no request is made"
+ },
+ {
+  "family": "browse",
+  "key": "a /history/doc.md",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /history/small.txt",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /log/<id>",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /log/<id>?q",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /log/HEAD",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /log/HEAD?lanes&view",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /log/HEAD?q",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /log/HEAD?view",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /refs",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /refs?rev",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /search?glob&rev",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /stats",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /stats/hotspots?q",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /stats/hotspots?q [data-name]",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /stats?rev",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /tree/*",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /tree/<id>",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /tree/HEAD",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a /worktree",
+  "reason": "plain navigation, every link is followed by the crawler test"
+ },
+ {
+  "family": "browse",
+  "key": "a external",
+  "reason": "leaves the app, there is nothing of ours to press"
+ },
+ {
+  "family": "browse",
+  "key": "button",
+  "reason": "not pressed by any case yet"
+ },
+ {
+  "family": "browse",
+  "key": "button [data-base]",
+  "case": "basket-send-all",
+  "selector": "#basketbtn"
+ },
+ {
+  "family": "browse",
+  "key": "button.actbtn",
+  "case": "settings",
+  "selector": ".actbtn.top"
+ },
+ {
+  "family": "browse",
+  "key": "button.branch",
+  "case": "menus-one-way",
+  "selector": "#refbtn"
+ },
+ {
+  "family": "browse",
+  "key": "button.copy",
+  "reason": "not pressed by any case yet"
+ },
+ {
+  "family": "browse",
+  "key": "button.ghost",
+  "reason": "not pressed by any case yet"
+ },
+ {
+  "family": "browse",
+  "key": "button.reponame",
+  "case": "repo-switch",
+  "selector": "#repobtn"
+ },
+ {
+  "family": "browse",
+  "key": "button.theme",
+  "case": "header-theme",
+  "selector": "#theme"
+ },
+ {
+  "family": "browse",
+  "key": "input[type=radio]",
+  "reason": "not pressed by any case yet"
+ },
+ {
+  "family": "browse",
+  "key": "input[type=search]",
+  "case": "keyboard-walk",
+  "selector": "#q"
+ },
+ {
+  "family": "browse",
+  "key": "input[type=text]",
+  "case": "log-filter",
+  "selector": "#logq"
+ },
+ {
+  "family": "browse",
+  "key": "select.segsel",
+  "reason": "not pressed by any case yet"
+ },
+ {
+  "family": "browse",
+  "key": "summary.helpbtn",
+  "case": "log-filter-help",
+  "selector": ".filter-help > .helpbtn"
  }
 ];
