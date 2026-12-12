@@ -4,25 +4,9 @@
   // headings and link definitions are exempt, since they cannot wrap. Rewrap hand-written prose
   // with `npx prettier --write FILE` (.prettierrc.json is the kit's base), then `make docs-gen`.
   "config": {
-    "default": true,
-    "MD013": false,
-    "MD003": { "style": "atx" },
-    "MD004": { "style": "dash" },
-    "MD049": { "style": "underscore" },
-    "MD050": { "style": "asterisk" },
-    "MD046": { "style": "fenced" },
-    "MD040": true,
-    "MD022": true,
-    "MD031": { "list_items": false },
-    "MD038": false,
-    "MD024": { "siblings_only": true },
-    "MD033": false,
-    "MD034": false,
-    "MD036": false,
-    "MD060": false
+    "extends": "./vendor/schwarzwald/kit/configs/markdownlint-base.jsonc"
   },
   "customRules": ["./vendor/schwarzwald/kit/configs/markdownlint/prose-length.cjs"],
-  "prose-length": { "line_length": 80 },
   // Every markdown file in the tree, so a new page is linted without a list to update. Only
   // vendored and generated-elsewhere trees are left out.
   "globs": ["**/*.md"],
