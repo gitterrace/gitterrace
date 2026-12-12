@@ -138,11 +138,11 @@ sweep_one() {
     local bdir dest
     bdir=$HOME/Backups/gitterrace-backups/$name-$(date +%Y%m%d-%H%M)
     mkdir -p "$bdir"
-    git -C "$c" bundle create -q "$bdir/$name.bundle" --all 2>/dev/null &&
-      git -C "$c" bundle verify -q "$bdir/$name.bundle" >/dev/null 2>&1 || {
-        echo "kept $name: cannot bundle it"
-        return 1
-      }
+    if ! git -C "$c" bundle create -q "$bdir/$name.bundle" --all 2>/dev/null ||
+      ! git -C "$c" bundle verify -q "$bdir/$name.bundle" >/dev/null 2>&1; then
+      echo "kept $name: cannot bundle it"
+      return 1
+    fi
     dest=$(trash_root)/gitterrace-wt-$(date +%Y%m%d)/$name-$(date +%s)
     mkdir -p "$(dirname "$dest")"
     mv -- "$c" "$dest"
@@ -306,7 +306,7 @@ self_test() {
   # patterns are split so this check does not match itself; the self-test's own temp cleanup
   # (the trap on "$t") is the one allowed rm.
   local pat="rm -r""f|-dele""te|rm -f""r"
-  if grep -nE "$pat" "$0" | grep -vE '^[0-9]+: *#' | grep -vF '"$t"'; then
+  if grep -nE "$pat" "$0" | grep -vE '^[0-9]+: *#' | grep -vF "\"\$t\""; then
     st_fail "the script deletes: it must only move"
   fi
   # bundles before moving: a clone whose bundle cannot be made stays.

@@ -21,6 +21,7 @@ All notable changes are listed here. The format follows
 - xtask: write the doc blocks from one table
 - xtask: share one budget guard between bytes and requests
 - Drop unused work::ENABLED
+- index: keep the store fixes inside the conventions test
 
 ### Fixed
 
@@ -69,6 +70,7 @@ All notable changes are listed here. The format follows
 - web: save the Actions form from a missing actions.toml
 - lint: type the new lint helpers and wait on the find status
 - lint: run the conventions test in commits-check for Rust changes
+- scripts: make the bundle-or-keep step in sweep-run an if
 
 <!-- END GENERATED: unreleased -->
 
