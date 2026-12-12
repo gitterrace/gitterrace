@@ -111,7 +111,16 @@ export function checks(env) {
         const p = await ctx.newPage({ viewport: { width: 1440, height: 900 } });
         const seen = new Set();
         for (const url of pages) {
+          // A tree or blob page fetches its insight card after first paint: wait for it, or a
+          // slow engine sees the page without the card's links and the table looks stale.
+          const card = /^\/(tree|blob)\//.test(url)
+            ? p.waitForResponse((x) => x.url().includes('/api/insight/'), { timeout: 10000 })
+            : null;
           await p.goto(`${srv.base}${url}`, { waitUntil: 'load' });
+          if (card) {
+            await card;
+            await p.waitForLoadState('networkidle');
+          }
           for (const k of await p.evaluate(keysInPage, CLICKABLE)) seen.add(k);
           if (open && await p.$('[data-open-all]:not([disabled])')) {
             await p.click('[data-open-all]');
