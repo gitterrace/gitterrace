@@ -81,6 +81,18 @@ self_test() {
     echo "land-run self-test: a refused land lost its clone" >&2
     exit 1
   }
+  # A landed clone's land-pass records reach the repo, which the sweep would otherwise orphan.
+  git init -q -b main "$t/home"
+  git init -q -b main "$t/home/.wt/d"
+  mkdir -p "$t/home/.wt/d/.git/land-pass"
+  echo pass >"$t/home/.wt/d/.git/land-pass/abc123"
+  echo pass >"$t/home/.wt/d/.git/land-pass/tree-def456"
+  printf '#!/usr/bin/env bash\nexit 0\n' >"$stub"
+  TEST_LAND_SH=$stub bash "$0" "$t/home" "$t/home/.wt/d" abc123 2>/dev/null
+  [ -f "$t/home/.git/land-pass/abc123" ] && [ -f "$t/home/.git/land-pass/tree-def456" ] || {
+    echo "land-run self-test: a landing left its land-pass record in the clone" >&2
+    exit 1
+  }
   rm -rf "$t"
   echo "land-run self-test: ok"
 }
@@ -97,6 +109,14 @@ self_test() {
 clone=$(clone_arg "$@")
 repo=$(cd "$(repo_arg "$@")" && pwd)
 bash "${TEST_LAND_SH:-$here/../../vendor/schwarzwald/kit/tools/land.sh}" "$@"
+# The gate records its pass in the clone's .git, which the sweep removes and pre-push never
+# sees. Copy the records home first.
+src=$(git -C "$clone" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+if [ -n "$src" ] && [ -d "$src/land-pass" ]; then
+  dst=$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)
+  mkdir -p "$dst/land-pass"
+  cp -p "$src"/land-pass/* "$dst/land-pass/"
+fi
 # The sweep is the repo's own copy and runs from the repo, so neither this script nor its cwd
 # keeps the clone busy or vanishes under it. A shell the caller left inside the clone still
 # keeps it, which the sweep names.
