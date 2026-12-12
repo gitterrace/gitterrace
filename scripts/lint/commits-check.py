@@ -42,7 +42,7 @@ def lint_step(name: str) -> list[str]:
 
 # The binary a gate needs when its command is `bash -c ...`, for the skip note.
 TOOLS = {"pyright": "npx", "tsc": "npm", "vale-rs": "vale", "vale-md": "vale"}
-# Gates that never skip: a lane without the tool fails, so a format error cannot land quietly.
+# Gates that never skip: a checkout without the tool fails, so a format error cannot land quietly.
 REQUIRED = {"ruff-check": "ruff", "ruff-format": "ruff"}
 RUFF_HINT = "install ruff (brew install ruff, or pipx install ruff) or put it in .tools/bin"
 # (gate, command, the suffixes or path prefixes that select it; empty selects on any change)
@@ -509,7 +509,7 @@ def self_test() -> int:
     # red before: a Rust change reached the landing gate without the conventions test
     ok = ok and "conventions" in [n for n, _ in selected(["crates/a/src/x.rs"])]
     ok = ok and "conventions" not in [n for n, _ in selected(["a.py"])]
-    # red before: a lane without ruff skipped the ruff gates and a format error landed
+    # red before: a checkout without ruff skipped the ruff gates and a format error landed
     keep, _, miss = split_gates(selected(["a.py"]), which=lambda _n: None)
     ok = ok and miss == ["ruff-check", "ruff-format"] and "ruff-format" not in [g[0] for g in keep]
     _, _, miss = split_gates(selected(["a.py"]), which=lambda n: "/x/" + n)

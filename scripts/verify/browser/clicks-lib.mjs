@@ -59,7 +59,7 @@ function keysInPage({ sel, fold }) {
 const FILTERS = ['period', 'bots', 'ws', 'merges', 'generated', 'ignore', 'q'];
 
 /**
- * The pages of each family, one block per family so lanes append without touching each other.
+ * The pages of each family, one block per family so two changes append without touching each other.
  * `open` is whether the page has an Open all to press so the loaded diffs are seen too.
  */
 const FAMILIES = {
