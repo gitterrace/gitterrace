@@ -13,9 +13,6 @@
 #[cfg(feature = "count-work")]
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Whether this build counts. False in a shipped binary.
-pub const ENABLED: bool = cfg!(feature = "count-work");
-
 /// One kind of counted work.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Counter {
