@@ -76,6 +76,7 @@ All notable changes are listed here. The format follows
 - scripts: make the bundle-or-keep step in sweep-run an if
 - site: drop the 72 px find input stopgap under 360 px
 - site: narrow each page's policy meta to the scripts it carries
+- site: write the host header policy from the pages the site has
 
 <!-- END GENERATED: unreleased -->
 
