@@ -157,22 +157,26 @@ export default [
  {
   "family": "diff",
   "key": "button [data-base]",
-  "reason": "not pressed by any case yet"
+  "case": "basket-send-all",
+  "selector": "#basketbtn"
  },
  {
   "family": "diff",
   "key": "button.branch",
-  "reason": "not pressed by any case yet"
+  "case": "menus-one-way",
+  "selector": "#refbtn"
  },
  {
   "family": "diff",
   "key": "button.dt-next",
-  "reason": "not pressed by any case yet"
+  "case": "click-controls",
+  "selector": ".dt-next"
  },
  {
   "family": "diff",
   "key": "button.dt-prev",
-  "reason": "not pressed by any case yet"
+  "case": "click-controls",
+  "selector": ".dt-prev"
  },
  {
   "family": "diff",
@@ -182,12 +186,14 @@ export default [
  {
   "family": "diff",
   "key": "button.reponame",
-  "reason": "not pressed by any case yet"
+  "case": "repo-switch",
+  "selector": "#repobtn"
  },
  {
   "family": "diff",
   "key": "button.theme",
-  "reason": "not pressed by any case yet"
+  "case": "header-theme",
+  "selector": "#theme"
  },
  {
   "family": "diff",
@@ -197,7 +203,8 @@ export default [
  {
   "family": "diff",
   "key": "input[type=search]",
-  "reason": "not pressed by any case yet"
+  "case": "diff-find",
+  "selector": "input[type=search]"
  },
  {
   "family": "diff",
@@ -212,6 +219,7 @@ export default [
  {
   "family": "diff",
   "key": "summary",
-  "reason": "not pressed by any case yet"
+  "case": "click-controls",
+  "selector": "details.card.files > summary"
  }
 ];
