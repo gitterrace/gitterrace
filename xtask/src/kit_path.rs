@@ -10,15 +10,12 @@ mod tests {
     const KIT: &str = "vendor/schwarzwald/kit";
 
     /// Files that may quote the old path: the kit itself (it accepts both layouts), recorded
-    /// output that names paths as data, this guard, whose cases plant the old path, and
-    /// `_typos.toml`, which must carry the kit's typos base word for word (drift checks it), so
-    /// it keeps the base's `schwarzwald/kit/**` exclude for products on the old layout.
-    const SKIP: [&str; 5] = [
+    /// output that names paths as data, and this guard, whose cases plant the old path.
+    const SKIP: [&str; 4] = [
         "vendor/schwarzwald/kit/",
         "tests/bench/results/",
         "CHANGELOG.md",
         "xtask/src/kit_path.rs",
-        "_typos.toml",
     ];
 
     /// Every `(file, line)` whose text names `schwarzwald/kit` other than as part of `KIT`.

@@ -2,12 +2,13 @@
 useDefault = true
 
 # The kit copy's manifest holds a sha256 per file, which the generic key rule reads as a key. Only
-# that rule is skipped there: any other rule (an AWS key, a token) still scans the file. The old
-# copies sit at shared/ and theme/ in history.
+# that rule is skipped there: any other rule (an AWS key, a token) still scans the file. The path
+# is matched by shape, not by naming a root: the copy's manifest at vendor/, and the older places
+# a product's history still holds (shared/, theme/, and the copy without its vendor/ prefix).
 [[allowlists]]
 description = "kit manifest digests read as generic keys; every other rule still scans the file"
 targetRules = ["generic-api-key"]
-paths = ['''^(vendor/schwarzwald/kit|schwarzwald/kit|shared/schwarzwald|theme/schwarzwald)/manifest\.json$''']
+paths = ['''^(vendor/|shared/|theme/)?schwarzwald/(kit/)?manifest\.json$''']
 
 [[allowlists]]
 description = "known false positives, each as narrow as it can be"
