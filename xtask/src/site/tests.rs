@@ -77,7 +77,7 @@ fn the_demo_note_and_the_destinations_say_what_they_are() {
     assert!(page.contains(&format!(">v{version}</a>")), "footer version is not {version}");
 }
 
-/// The landing runs the kit's two scripts and no script of its own, and carries no button
+/// The landing runs the kit's three scripts and no script of its own, and carries no button
 /// outside the kit's theme picker, so without script nothing on the page is a dead control.
 #[test]
 fn the_landing_runs_only_the_kit_scripts_and_has_no_dead_control() {
@@ -86,9 +86,12 @@ fn the_landing_runs_only_the_kit_scripts_and_has_no_dead_control() {
     let main = main.split_once("</main>").map_or("", |m| m.0);
     assert!(!main.contains("<button"), "{main}");
     let run = page.matches("<script>").count();
-    assert_eq!(run, 2, "theme.js and outline.js only");
+    assert_eq!(run, 3, "theme.js, landing.js and outline.js only");
     assert!(page.contains(&format!("<script>{}</script>", frame::THEME_JS)));
     assert!(page.contains(&format!("<script>{}</script>", frame::OUTLINE_JS)));
+    let main_end = page.find("</main>").unwrap_or(0);
+    let at = page.find(&format!("<script>{}</script>", frame::LANDING_JS));
+    assert!(at.is_some_and(|i| i < main_end), "landing.js sits inside main");
 }
 
 #[test]

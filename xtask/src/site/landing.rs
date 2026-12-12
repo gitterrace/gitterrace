@@ -10,6 +10,7 @@ use pulldown_cmark::{Parser, html};
 use crate::facts::Workspace;
 use crate::readme_agents_md;
 use crate::site::docs::{Links, fences};
+use crate::site::frame;
 
 /// The landing page's words, one `##` section per block, each sentence here once.
 pub(crate) const LANDING: &str = "docs/landing.md";
@@ -110,6 +111,7 @@ struct Landing<'a> {
     handoff_links: &'a [(&'a str, &'a str, &'a str)],
     send: (&'a str, &'a str),
     promises: &'a str,
+    script: &'a str,
 }
 
 /// The landing page's body, its h1 first. `read` reads a repository file.
@@ -143,6 +145,7 @@ pub(crate) fn body(
         handoff_links: &DESTINATIONS,
         send: pair(CROPS[0])?,
         promises: &md(promises, links)?,
+        script: frame::LANDING_JS,
     }
     .render()?;
     Ok(format!("{html}\n"))

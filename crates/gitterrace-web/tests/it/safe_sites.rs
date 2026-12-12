@@ -158,6 +158,7 @@ const SITE_SITES: &[(&str, &str, &str)] = &[
     ("docnav.html", "d.current", "xtask site/docnav.rs: a fixed attribute or empty"),
     ("landing.html", "handoff", "xtask site/landing.rs: pulldown-cmark of landing.md"),
     ("landing.html", "promises", "xtask site/landing.rs: pulldown-cmark of landing.md"),
+    ("landing.html", "script", "xtask site/frame.rs LANDING_JS: the kit script, CSP-hashed"),
     ("landing.html", "why", "xtask site/landing.rs: pulldown-cmark of landing.md"),
     ("page.html", "bar", "xtask site/bar.rs bar"),
     ("page.html", "csp", "xtask site/frame.rs meta_policy: the kit csp.txt, a constant"),

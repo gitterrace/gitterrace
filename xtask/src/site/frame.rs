@@ -12,6 +12,9 @@ use crate::site::bar;
 pub(crate) const THEME_JS: &str = include_str!("../../../vendor/schwarzwald/kit/site/theme.js");
 /// The kit's body script (outline, menus, Copy, the theme picker, search), inlined byte for byte.
 pub(crate) const OUTLINE_JS: &str = include_str!("../../../vendor/schwarzwald/kit/site/outline.js");
+/// The kit's landing script (the carousel's views), inlined byte for byte inside the landing's
+/// `main`: the policy names its hash.
+pub(crate) const LANDING_JS: &str = include_str!("../../../vendor/schwarzwald/kit/site/landing.js");
 /// The kit's Content-Security-Policy, the host's header as written.
 pub(crate) const CSP: &str = include_str!("../../../vendor/schwarzwald/kit/site/csp.txt");
 /// The site's default theme, on `<html data-theme>` until the visitor picks another.
