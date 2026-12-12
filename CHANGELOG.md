@@ -75,6 +75,7 @@ All notable changes are listed here. The format follows
 - lint: run the conventions test in commits-check for Rust changes
 - scripts: make the bundle-or-keep step in sweep-run an if
 - site: drop the 72 px find input stopgap under 360 px
+- site: narrow each page's policy meta to the scripts it carries
 
 <!-- END GENERATED: unreleased -->
 
