@@ -11,6 +11,7 @@
 # unlanded, dirty or in use, so the sweep never fails the landing.
 # TEST_LAND_SH replaces land.sh in the self-test only.
 set -euo pipefail
+export GIT_PAGER=cat PAGER=cat
 here=$(cd "$(dirname "$0")" && pwd)
 
 # clone_arg <args...>: the <clone-dir> land.sh will use, for either call form.
@@ -27,8 +28,24 @@ repo_arg() {
   if [ "$plan" = 1 ]; then echo "${*: -4:1}"; else echo "${*: -3:1}"; fi
 }
 
+# pager_guard <fail-fn> <script>: a git pager stalls an unattended land, so the script exports
+# GIT_PAGER and PAGER, and every paging git call says --no-pager (a pager.<cmd> config beats
+# GIT_PAGER).
+pager_guard() {
+  local bad
+  grep -q '^export GIT_PAGER=cat PAGER=cat$' "$2" || "$1" "$2 lacks export GIT_PAGER=cat PAGER=cat"
+  bad=$(grep -nE '^[^#]*\bgit\b.* (log|diff|show) ' "$2" | grep -v -e '--no-pager' -e grep || true)
+  [ -z "$bad" ] || "$1" "paging git call without --no-pager in $2: $bad"
+}
+
+lr_fail() {
+  echo "land-run self-test: $*" >&2
+  exit 1
+}
+
 self_test() {
   local got
+  pager_guard lr_fail "$0"
   got=$(clone_arg /r /r/.wt/c 1234abc)
   [ "$got" = /r/.wt/c ] || {
     echo "land-run self-test: sha form picked '$got'" >&2

@@ -22,6 +22,7 @@
 # removed: the `make lint` ratchet on piled-up landed clones.
 # scripts/dev/land-run.sh runs it on the clone it just landed.
 set -euo pipefail
+export GIT_PAGER=cat PAGER=cat
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 
 # SWEEP_ROOT names the main checkout when this copy runs from a clone (land-run.sh sets it).
@@ -44,7 +45,7 @@ kept_reason() {
   # with no commit of its own it would pass every landed check below. The reflog is read whole
   # first: grep -q stops early, and under pipefail the SIGPIPE to git would read as no commit.
   local moves
-  moves=$(git -C "$c" log -g --format=%gs HEAD 2>/dev/null) || moves=""
+  moves=$(git --no-pager -C "$c" log -g --format=%gs HEAD 2>/dev/null) || moves=""
   grep -qE '^(commit|rebase|cherry-pick|merge|am|revert)' <<<"$moves" || {
     echo "no commit made in it yet"
     return
@@ -58,9 +59,10 @@ kept_reason() {
       }
       # a loop, not mapfile: the macOS bash 3.2 has none. A failed diff counts as unlanded.
       differs=0
-      names=$(git -C "$c" -c core.quotepath=off diff --name-only "$base" "$b") || differs=1
+      names=$(git --no-pager -C "$c" -c core.quotepath=off diff --name-only "$base" "$b") ||
+        differs=1
       while IFS= read -r p; do
-        [ -z "$p" ] || git -C "$c" diff --quiet "$b" "$m" -- "$p" || differs=1
+        [ -z "$p" ] || git --no-pager -C "$c" diff --quiet "$b" "$m" -- "$p" || differs=1
       done <<<"$names"
       if [ "$differs" = 1 ]; then
         echo "unlanded commits on $b"
@@ -74,7 +76,7 @@ kept_reason() {
   # Age floor: whatever else holds, a clone touched in the last 30 minutes is still in use.
   # .git is skipped because the sweep's own fetch writes there.
   local ct
-  ct=$(git -C "$c" log -1 --format=%ct HEAD 2>/dev/null) || ct=$(date +%s)
+  ct=$(git --no-pager -C "$c" log -1 --format=%ct HEAD 2>/dev/null) || ct=$(date +%s)
   if [ $(($(date +%s) - ct)) -lt $((MIN_AGE * 60)) ]; then
     echo "HEAD commit is younger than $MIN_AGE minutes"
     return
@@ -168,9 +170,20 @@ st_fail() {
   exit 1
 }
 
+# pager_guard <fail-fn> <script>: a git pager stalls an unattended land, so the script exports
+# GIT_PAGER and PAGER, and every paging git call says --no-pager (a pager.<cmd> config beats
+# GIT_PAGER).
+pager_guard() {
+  local bad
+  grep -q '^export GIT_PAGER=cat PAGER=cat$' "$2" || "$1" "$2 lacks export GIT_PAGER=cat PAGER=cat"
+  bad=$(grep -nE '^[^#]*\bgit\b.* (log|diff|show) ' "$2" | grep -v -e '--no-pager' -e grep || true)
+  [ -z "$bad" ] || "$1" "paging git call without --no-pager in $2: $bad"
+}
+
 t=""
 self_test() {
   local main out c sw old
+  pager_guard st_fail "$0"
   t=$(cd "$(mktemp -d)" && pwd -P)
   trap 'rm -rf "$t"' EXIT
   main=$t/main
