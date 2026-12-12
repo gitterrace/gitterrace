@@ -20,6 +20,7 @@ All notable changes are listed here. The format follows
 - web: move overlay placement and the actions note poll out of app.js
 - xtask: write the doc blocks from one table
 - xtask: share one budget guard between bytes and requests
+- Drop unused work::ENABLED
 
 ### Fixed
 
@@ -58,6 +59,14 @@ All notable changes are listed here. The format follows
 - release: make release-identity compare against the runner's build
 - site: keep the kit bar inside 320 px and read the viewport in the rail check
 - ci: set third-party apt sources aside before the index refresh
+- index: keep a cache set that still reads whole when a rebuild is asked for
+- index: refuse a write after the lock wait when a newer build owns the cache
+- index: bound the line-count cache so it cannot outgrow its own read limit
+- scripts: keep git pagers out of the land and sweep scripts
+- scripts: bundle and trash landed clones, never purge
+- dev: copy the land-pass record home before the clone is swept
+- lint: fail commits-check when ruff is missing for a touched .py file
+- web: save the Actions form from a missing actions.toml
 
 <!-- END GENERATED: unreleased -->
 
