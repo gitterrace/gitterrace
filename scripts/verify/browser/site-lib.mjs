@@ -183,6 +183,45 @@ async function siteTheme() {
   } finally { server.close(); }
 }
 
+// A click on a landing view link shows its slide without moving the page: scrollY holds, the
+// row of views stays on screen, the hash follows for deep links. A direct load with a slide's
+// hash keeps the row on screen too.
+async function landingTabs() {
+  const { server, url } = await serve();
+  const rowShown = (p) => p.$eval('.x-marks', (e) => {
+    const q = e.getBoundingClientRect();
+    return q.top >= 0 && q.bottom <= innerHeight;
+  });
+  try {
+    await eachLaunch(pw, browsers, async (b, browser) => {
+      const where = `landing-tabs ${browser}`;
+      const ctx = await b.newContext({ viewport: { width: 1100, height: 700 } });
+      const p = await ctx.newPage();
+      await p.goto(url + '/', { waitUntil: 'load' });
+      const hrefs = await p.$$eval('.x-marks a', (l) => l.map((a) => a.getAttribute('href')));
+      if (hrefs.length < 2) { r.fail(`${where}: ${hrefs.length} view links, the case is stale`); await ctx.close(); return; }
+      await p.evaluate(() => document.querySelector('.x-marks').scrollIntoView({ block: 'center' }));
+      await scrollSettled(p);
+      for (const h of hrefs) {
+        const y = await p.evaluate(() => scrollY);
+        await p.click(`.x-marks a[href="${h}"]`);
+        await scrollSettled(p);
+        const y2 = await p.evaluate(() => scrollY);
+        if (y2 !== y) r.fail(`${where} ${h}: the click moved the page from ${y} to ${y2}`);
+        else if (!await rowShown(p)) r.fail(`${where} ${h}: the row of views left the screen`);
+        else r.ok(`${where} ${h}: page held at ${y}, row shown`);
+      }
+      for (const h of hrefs) {
+        await p.goto(`${url}/${h}`, { waitUntil: 'load' });
+        await scrollSettled(p);
+        if (!await rowShown(p)) r.fail(`${where} load ${h}: the row of views is off screen`);
+        else r.ok(`${where} load ${h}: row shown`);
+      }
+      await ctx.close();
+    });
+  } finally { server.close(); }
+}
+
 // The landing page at phone widths: nothing on it reaches past the viewport. Every element is
 // measured, not just the ones that overflowed once: an element wider than the screen passes
 // only inside a box that scrolls or clips it on purpose (the install command, the window's
@@ -407,5 +446,5 @@ async function exportSwitch() {
   removeAll(join(other, '..'));
 }
 
-  return { markSeam, aboutPlace, siteTheme, landingNoSideways, exportFromDisk, exportSwitch, installTabs };
+  return { markSeam, aboutPlace, siteTheme, landingNoSideways, landingTabs, exportFromDisk, exportSwitch, installTabs };
 }
