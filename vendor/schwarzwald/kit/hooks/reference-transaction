@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# The kit's reference-transaction hook: every update to a ref passes through each arm, in turn.
+#   commit-dates.sh  main reads in the order it landed
+#   mass-delete.sh   a branch update may not drop most of the tree
+#   main-guard.sh    opt-in: the marked checkout moves main only by the land tool's fast-forward
+# Each arm gets the same stdin and argument. A product's shim execs this one file, so a new arm
+# reaches every product by a sync and no shim changes. Any arm that refuses fails the update.
+set -u
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+input=$(cat)
+status=0
+for arm in commit-dates.sh mass-delete.sh main-guard.sh; do
+  { printf '%s\n' "${input}" 2>/dev/null || true; } | bash "${here}/${arm}" "$@" || status=1
+done
+exit "${status}"
