@@ -13,6 +13,7 @@ All notable changes are listed here. The format follows
 - lint: fail when release.yml drifts from the dist config
 - release: compare the published binary with the runner's build
 - site: adopt the kit bar with the docs list under the Docs link
+- site: keep the landing page still when a view tab is clicked
 
 ### Changed
 
@@ -73,6 +74,7 @@ All notable changes are listed here. The format follows
 - lint: type the new lint helpers and wait on the find status
 - lint: run the conventions test in commits-check for Rust changes
 - scripts: make the bundle-or-keep step in sweep-run an if
+- site: drop the 72 px find input stopgap under 360 px
 
 <!-- END GENERATED: unreleased -->
 
