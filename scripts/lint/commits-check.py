@@ -166,9 +166,15 @@ GATES: list[Gate] = [
     # check runs on any range, not only on one that touches CHANGELOG.md.
     ("changelog", [PY, "scripts/lint/changelog-check.py"], ()),
     ("ast-grep", ["ast-grep", "scan", "--error"], (".rs", ".js", ".py")),
+    # The one build step here: cheap (only the testkit's test), and a common landing refusal.
+    (
+        "conventions",
+        ["cargo", "test", "-q", "--locked", "-p", "gitterrace-testkit", "--test", "conventions"],
+        (".rs",),
+    ),
 ]
 # Checks that need a build, so a range that touches .rs still has them to run afterwards.
-CARGO_ONLY = ("clippy", "conventions test", "cargo test")
+CARGO_ONLY = ("clippy", "cargo test")
 # Makefile lint scripts that are not a per-file-type gate here: run by their own target
 # (the stubbed-PATH example actions, the tracked-files check, this script's own self-test).
 CARGO_ONLY_LINTS = (
@@ -500,6 +506,9 @@ def self_test() -> int:
     ok = ok and "tsc" not in [n for n, _ in selected(["a.py"])]
     # red before: a script-only fix skipped the changelog its subject had moved
     ok = ok and "changelog" in [n for n, _ in selected(["scripts/bench/x.py"])]
+    # red before: a Rust change reached the landing gate without the conventions test
+    ok = ok and "conventions" in [n for n, _ in selected(["crates/a/src/x.rs"])]
+    ok = ok and "conventions" not in [n for n, _ in selected(["a.py"])]
     # red before: a lane without ruff skipped the ruff gates and a format error landed
     keep, _, miss = split_gates(selected(["a.py"]), which=lambda _n: None)
     ok = ok and miss == ["ruff-check", "ruff-format"] and "ruff-format" not in [g[0] for g in keep]

@@ -68,6 +68,7 @@ All notable changes are listed here. The format follows
 - lint: fail commits-check when ruff is missing for a touched .py file
 - web: save the Actions form from a missing actions.toml
 - lint: type the new lint helpers and wait on the find status
+- lint: run the conventions test in commits-check for Rust changes
 
 <!-- END GENERATED: unreleased -->
 
